@@ -25,6 +25,12 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    - Split and shape: `partition(test)` (a `Partition` with `passed()` and `failed()`),
      `pluck(property)`.
    - Text: `implode(glue)`, `implode(text, glue)`, `join(glue, finalGlue)`.
+   - Filter and map: `filter(test)`, `reject(test)`, `map(function)`, `flatMap(function)`.
+   - Loop and chain: `each(action)`, `eachWhile(test)`, `tap(action)`, `pipe(function)`,
+     `applyWhen(condition, callback)`, `applyUnless(condition, callback)` (each also takes an
+     `otherwise` callback).
+   - Combine: `concat(items)`, `zip(other, combiner)`.
+   - Reverse and pad: `reverse()`, `pad(size, value)`.
 5. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
    `AbstractEnumerableList<T>` and supply `get(int)` and `size()`.
 
@@ -48,6 +54,10 @@ EnumerableList<Integer> down = EnumerableList.range(3, 1);      // [3, 2, 1]
 EnumerableList<String> longestFirst = names.sortBy(String::length, SortDirection.DESC);
 Partition<String> split = names.partition(n -> n.startsWith("A"));  // passed: Ada, Alan
 String text = names.join(", ", " and ");                         // "Ada, Grace and Alan"
+EnumerableList<String> upper = names.filter(n -> n.length() > 3).map(String::toUpperCase);  // [GRACE, ALAN]
+EnumerableList<String> more = names.applyWhen(true, l -> l.concat(List.of("Linus")));
+EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + n);
+EnumerableList<String> padded = names.pad(5, "-");              // Ada, Grace, Alan, -, -
 
 try {
     names.sole(n -> n.startsWith("A"));                          // Ada and Alan
@@ -75,6 +85,9 @@ val down = EnumerableList.range(3, 1)                      // [3, 2, 1]
 val longestFirst = names.sortBy({ it.length }, SortDirection.DESC)
 val (startsWithA, others) = names.partition { it.startsWith("A") }  // Partition destructures
 val text = names.join(", ", " and ")                       // "Ada, Grace and Alan"
+val upper = names.filter { it.length > 3 }.map { it.uppercase() }  // [GRACE, ALAN]
+val tagged = names.zip(listOf(1, 2, 3)) { n, i -> "$i:$n" }
+val padded = names.pad(5, "-")
 
 try {
     names.sole { it.startsWith("A") }                      // Ada and Alan
@@ -104,6 +117,15 @@ try {
   read-only lists, and the two parts of a `Partition` are read-only lists. On a subtype of
   `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the subtype's extra
   members.
+- `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` return new read-only
+  lists; `each`, `eachWhile` and `tap` return the receiver itself, not a copy. A null `concat`
+  argument, `zip` list or combiner, callback or `otherwise` throws `NullPointerException`.
+- `applyWhen` and `applyUnless` callbacks must not return null; it throws. Use `tap` for side
+  effects. The names let Kotlin call them. `flatMap` throws `NullPointerException` naming the index
+  when the function returns null.
+- `zip` is as long as the longer side and passes null for the missing side. `pad` adds at the end
+  for a positive size and at the start for a negative size; a size that is too large throws
+  `IllegalArgumentException`.
 - `sortBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
   throws `NullPointerException` that names the index of the element. For nulls-first, multi-key or
   other orders use `sortUsing` with a `Comparator`.
@@ -125,6 +147,8 @@ try {
 - Kotlin: `sortBy { }` and `partition { }` resolve to the library members, and a `Partition`
   destructures with `val (passed, failed) = ...` (`component1`, `component2`). `intersect` and
   `distinct` stay the stdlib extensions: call `intersection` and `unique` for the library.
+- Kotlin: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
+  members and return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library and return unmodifiable results. `size` is a property in Kotlin.
 - A custom `AbstractEnumerableList` subclass cannot override the change methods (they are `final`).

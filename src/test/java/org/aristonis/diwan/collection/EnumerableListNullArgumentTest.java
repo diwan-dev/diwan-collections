@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListNullArgumentTest {
@@ -27,8 +30,10 @@ class EnumerableListNullArgumentTest {
 
     private static final List<NullCase> CASES = asList(
             new NullCase("sortBy(key)", "key", list -> list.sortBy(NULL_KEY)),
-            new NullCase("sortBy(key, direction)", "direction", list -> list.sortBy(s -> s, NULL_DIRECTION)),
-            new NullCase("sortBy(null, direction)", "key", list -> list.sortBy(NULL_KEY, SortDirection.ASC)),
+            new NullCase("sortBy(key, direction)", "direction",
+                    list -> list.sortBy(s -> s, NULL_DIRECTION)),
+            new NullCase("sortBy(null, direction)", "key",
+                    list -> list.sortBy(NULL_KEY, SortDirection.ASC)),
             new NullCase("sortUsing(order)", "order", list -> list.sortUsing(NULL_ORDER)),
             new NullCase("unique(key)", "key", list -> list.unique(NULL_KEY)),
             new NullCase("duplicates(value)", "value", list -> list.duplicates(NULL_KEY)),
@@ -42,12 +47,79 @@ class EnumerableListNullArgumentTest {
             new NullCase("join(glue, finalGlue)", "glue", list -> list.join(NULL_GLUE, "x")),
             new NullCase("join(glue, null)", "finalGlue", list -> list.join(",", NULL_GLUE)));
 
+    private static final Function<String, String> NULL_MAPPER = null;
+    private static final Function<String, Iterable<String>> NULL_EXPANDER = null;
+    private static final Consumer<String> NULL_ACTION = null;
+    private static final Consumer<EnumerableList<String>> NULL_TAP = null;
+    private static final Function<EnumerableList<String>, String> NULL_CALLBACK = null;
+    private static final UnaryOperator<EnumerableList<String>> NULL_OPERATOR = null;
+    private static final BiFunction<String, String, String> NULL_COMBINER = null;
+    private static final UnaryOperator<EnumerableList<String>> SAME = list -> list;
+
+    private static final List<NullCase> TRANSFORM_CASES = asList(
+            new NullCase("filter(test)", "test", list -> list.filter(NULL_TEST)),
+            new NullCase("reject(test)", "test", list -> list.reject(NULL_TEST)),
+            new NullCase("map(mapper)", "mapper", list -> list.map(NULL_MAPPER)),
+            new NullCase("flatMap(mapper)", "mapper", list -> list.flatMap(NULL_EXPANDER)),
+            new NullCase("each(action)", "action", list -> list.each(NULL_ACTION)),
+            new NullCase("eachWhile(test)", "test", list -> list.eachWhile(NULL_TEST)),
+            new NullCase("tap(action)", "action", list -> list.tap(NULL_TAP)),
+            new NullCase("pipe(callback)", "callback", list -> list.pipe(NULL_CALLBACK)),
+            new NullCase("applyWhen(true, null)", "callback",
+                    list -> list.applyWhen(true, NULL_OPERATOR)),
+            new NullCase("applyWhen(false, null)", "callback",
+                    list -> list.applyWhen(false, NULL_OPERATOR)),
+            new NullCase("applyWhen(true, callback, null)", "otherwise",
+                    list -> list.applyWhen(true, SAME, NULL_OPERATOR)),
+            new NullCase("applyWhen(false, callback, null)", "otherwise",
+                    list -> list.applyWhen(false, SAME, NULL_OPERATOR)),
+            new NullCase("applyWhen(true, null, otherwise)", "callback",
+                    list -> list.applyWhen(true, NULL_OPERATOR, SAME)),
+            new NullCase("applyWhen(false, null, otherwise)", "callback",
+                    list -> list.applyWhen(false, NULL_OPERATOR, SAME)),
+            new NullCase("applyUnless(true, null)", "callback",
+                    list -> list.applyUnless(true, NULL_OPERATOR)),
+            new NullCase("applyUnless(false, null)", "callback",
+                    list -> list.applyUnless(false, NULL_OPERATOR)),
+            new NullCase("applyUnless(true, callback, null)", "otherwise",
+                    list -> list.applyUnless(true, SAME, NULL_OPERATOR)),
+            new NullCase("applyUnless(false, callback, null)", "otherwise",
+                    list -> list.applyUnless(false, SAME, NULL_OPERATOR)),
+            new NullCase("applyUnless(true, null, otherwise)", "callback",
+                    list -> list.applyUnless(true, NULL_OPERATOR, SAME)),
+            new NullCase("applyUnless(false, null, otherwise)", "callback",
+                    list -> list.applyUnless(false, NULL_OPERATOR, SAME)),
+            new NullCase("concat(items)", "items", list -> list.concat(NULL_OTHERS)),
+            new NullCase("zip(other, combiner)", "other",
+                    list -> list.zip(NULL_OTHERS, (a, b) -> a)),
+            new NullCase("zip(items, null)", "combiner",
+                    list -> list.zip(asList("x"), NULL_COMBINER)));
+
+    /** A receiver that fails the test the moment any element or its size is read. */
+    private static final class UnreadableList extends AbstractEnumerableList<String> {
+
+        @Override
+        public String get(int index) {
+            throw new AssertionError("an element was read");
+        }
+
+        @Override
+        public int size() {
+            throw new AssertionError("the size was read");
+        }
+    }
+
     private static EnumerableList<String> strings(String... items) {
         return EnumerableList.of(asList(items));
     }
 
     private static void assertEveryCaseThrowsNamedParameter(EnumerableList<String> receiver) {
-        for (NullCase c : CASES) {
+        assertEveryCaseThrowsNamedParameter(CASES, receiver);
+    }
+
+    private static void assertEveryCaseThrowsNamedParameter(
+            List<NullCase> cases, EnumerableList<String> receiver) {
+        for (NullCase c : cases) {
             NullPointerException e = assertThrows(
                     NullPointerException.class, () -> c.call().accept(receiver), c.member());
             assertEquals(c.parameter(), e.getMessage(), c.member());
@@ -167,5 +239,137 @@ class EnumerableListNullArgumentTest {
 
         assertEquals("a,null", list.implode(","));
         assertEquals("a-null", list.join(",", "-"));
+    }
+
+    // transform, flow and combine members: null arguments
+
+    @Test
+    void transformMembersThrowNamedNullPointerExceptionOnNonEmptyReceiver() {
+        EnumerableList<String> list = strings("b", "a", "b");
+
+        assertEveryCaseThrowsNamedParameter(TRANSFORM_CASES, list);
+    }
+
+    @Test
+    void transformMembersThrowNamedNullPointerExceptionOnEmptyReceiver() {
+        EnumerableList<String> list = strings();
+
+        assertEveryCaseThrowsNamedParameter(TRANSFORM_CASES, list);
+    }
+
+    @Test
+    void transformMembersCheckArgumentsBeforeReadingAnyElement() {
+        EnumerableList<String> list = new UnreadableList();
+
+        assertEveryCaseThrowsNamedParameter(TRANSFORM_CASES, list);
+    }
+
+    @Test
+    void transformMembersLeaveTheReceiverUnchangedAfterEachFailingCall() {
+        EnumerableList<String> list = strings("b", "a", "b");
+
+        for (NullCase c : TRANSFORM_CASES) {
+            assertThrows(NullPointerException.class, () -> c.call().accept(list), c.member());
+            assertEquals(asList("b", "a", "b"), list, c.member());
+        }
+    }
+
+    @Test
+    void applyWhenWithNullOtherwiseNeverCallsTheCallbacks() {
+        AtomicInteger calls = new AtomicInteger();
+        EnumerableList<String> list = strings("a", "b");
+
+        NullPointerException e = assertThrows(
+                NullPointerException.class, () -> list.applyWhen(false, l -> {
+                    calls.incrementAndGet();
+                    return l;
+                }, NULL_OPERATOR));
+
+        assertEquals("otherwise", e.getMessage());
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    void applyWhenWithNullCallbackNeverCallsOtherwise() {
+        AtomicInteger calls = new AtomicInteger();
+        EnumerableList<String> list = strings("a", "b");
+
+        NullPointerException e = assertThrows(
+                NullPointerException.class, () -> list.applyWhen(false, NULL_OPERATOR, l -> {
+                    calls.incrementAndGet();
+                    return l;
+                }));
+
+        assertEquals("callback", e.getMessage());
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    void zipWithNullOtherNeverCallsTheCombiner() {
+        AtomicInteger calls = new AtomicInteger();
+        EnumerableList<String> list = strings("a", "b");
+
+        NullPointerException e = assertThrows(
+                NullPointerException.class, () -> list.zip(NULL_OTHERS, (a, b) -> {
+                    calls.incrementAndGet();
+                    return a;
+                }));
+
+        assertEquals("other", e.getMessage());
+        assertEquals(0, calls.get());
+    }
+
+    // null elements and a null pad value are data
+
+    @Test
+    void filterRejectMapAndFlatMapAcceptNullElementsWithNullSafeFunctions() {
+        EnumerableList<String> list = strings("a", null, "b");
+
+        assertEquals(asList("a", "b"), list.filter(s -> s != null));
+        assertEquals(asList((String) null), list.reject(s -> s != null));
+        assertEquals(asList("a", "none", "b"), list.map(s -> s == null ? "none" : s));
+        assertEquals(asList("a", null, null, null, "b", null), list.flatMap(s -> asList(s, null)));
+    }
+
+    @Test
+    void eachAndEachWhileVisitNullElements() {
+        EnumerableList<String> list = strings("a", null, "b");
+        List<String> seen = new ArrayList<>();
+
+        assertDoesNotThrow(() -> list.each(seen::add));
+        assertEquals(asList("a", null, "b"), seen);
+
+        List<String> seenWhile = new ArrayList<>();
+        assertDoesNotThrow(() -> list.eachWhile(s -> {
+            seenWhile.add(s);
+            return true;
+        }));
+        assertEquals(asList("a", null, "b"), seenWhile);
+    }
+
+    @Test
+    void concatAcceptsNullElementsInReceiverAndArgument() {
+        EnumerableList<String> list = strings("a", null);
+        Iterable<String> items = asList(null, "c");
+
+        assertEquals(asList("a", null, null, "c"), list.concat(items));
+    }
+
+    @Test
+    void zipAcceptsNullElementsInReceiverAndArgument() {
+        EnumerableList<String> list = strings("a", null, "b");
+        Iterable<String> other = asList("x", null, "z");
+
+        EnumerableList<String> result = list.zip(other, (left, right) -> left + "|" + right);
+
+        assertEquals(asList("a|x", "null|null", "b|z"), result);
+    }
+
+    @Test
+    void reverseAndPadAcceptNullElementsAndANullPadValue() {
+        EnumerableList<String> list = strings("a", null, "b");
+
+        assertEquals(asList("b", null, "a"), list.reverse());
+        assertEquals(asList("a", null, "b", null, null), list.pad(5, null));
     }
 }

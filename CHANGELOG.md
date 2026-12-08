@@ -14,7 +14,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SortDirection`, the direction of `sortBy`.
 - `Partition<T>`, the result of `partition`, with `passed`, `failed`, `component1` and
   `component2`.
+- Fourteen default methods on `EnumerableList`: `filter`, `reject`, `map`, `flatMap`, `each`,
+  `eachWhile`, `tap`, `pipe`, `applyWhen` (two forms), `applyUnless` (two forms), `concat`,
+  `reverse`, `zip` and `pad`.
 - A `codeSize` Gradle task.
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `map`, `filter`,
+  `flatMap` and `zip` calls now reach the library member and return an `EnumerableList`
+  (read-only), and `reverse()` returns a new list instead of reversing in place.
 
 ## [0.1.0] - 2026-12-08
 

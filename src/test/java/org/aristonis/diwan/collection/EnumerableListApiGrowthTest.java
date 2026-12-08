@@ -15,11 +15,14 @@ class EnumerableListApiGrowthTest {
 
     private static final List<String> NEW_NAMES = Arrays.asList(
             "sortBy", "sortUsing", "unique", "duplicates", "diff",
-            "intersection", "partition", "pluck", "implode", "join");
+            "intersection", "partition", "pluck", "implode", "join",
+            "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
+            "applyWhen", "applyUnless", "concat", "reverse", "zip", "pad");
 
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
-            "intersect", "diffUsing", "diffAssoc", "intersectUsing");
+            "intersect", "diffUsing", "diffAssoc", "intersectUsing",
+            "when", "unless", "reversed");
 
     private static List<Method> declaredNamed(Class<?> type, String name) {
         return Arrays.stream(type.getDeclaredMethods())
@@ -63,9 +66,30 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
+    void applyWhenHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "applyWhen").size());
+    }
+
+    @Test
+    void applyUnlessHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "applyUnless").size());
+    }
+
+    @Test
     void singleOverloadNewMembersAreDeclaredOnEnumerableList() {
-        for (String name : Arrays.asList("sortUsing", "diff", "intersection", "partition", "pluck", "join")) {
+        for (String name : Arrays.asList(
+                "sortUsing", "diff", "intersection", "partition", "pluck", "join",
+                "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
+                "concat", "reverse", "zip", "pad")) {
             assertEquals(1, declaredNamed(EnumerableList.class, name).size(), name + " overload count");
+        }
+    }
+
+    @Test
+    void everyNewNameHasAtLeastOneDeclaredMemberOnEnumerableList() {
+        for (String name : NEW_NAMES) {
+            assertFalse(declaredNamed(EnumerableList.class, name).isEmpty(),
+                    name + " is not declared");
         }
     }
 

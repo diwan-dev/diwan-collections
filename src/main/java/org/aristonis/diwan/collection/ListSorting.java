@@ -61,7 +61,7 @@ final class ListSorting {
      */
     static <T> EnumerableList<T> sortUsing(List<T> source, Comparator<? super T> order) {
         Objects.requireNonNull(order, "order");
-        List<T> copy = new ArrayList<>(source);
+        List<T> copy = ListReshaping.copyOf(source);
         copy.sort(order);
         return EnumerableList.of(copy);
     }

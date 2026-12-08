@@ -109,6 +109,41 @@ String sentence = distinct.join(", ", " and ");                                 
 - Equality is `equals` and `hashCode`.
 - Ties keep their original order.
 
+### Transform and combine
+
+Transforming: `filter`, `reject`, `map` and `flatMap`. Side effects: `each`, `eachWhile` and
+`tap`. Pipelines: `pipe`, `applyWhen` and `applyUnless`. Combining: `concat`, `zip` and `pad`.
+`reverse` returns the items in reverse order.
+
+```java
+import java.util.List;
+import org.aristonis.diwan.collection.EnumerableList;
+
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+// [Grace, Alan]
+EnumerableList<String> longNames = names.filter(n -> n.length() > 3);
+// [3, 5, 4]
+EnumerableList<Integer> lengths = names.map(String::length);
+// [Alan, Grace, Ada]
+EnumerableList<String> reversed = names.applyWhen(true, l -> l.reverse());
+// [Ada, Grace, Alan, Linus]
+EnumerableList<String> extended = names.concat(List.of("Linus"));
+// [Ada:36, Grace:85, Alan:54]
+EnumerableList<String> pairs = names.zip(List.of(36, 85, 54), (n, age) -> n + ":" + age);
+// [-, -, Ada, Grace, Alan]
+EnumerableList<String> padded = names.pad(-5, "-");
+```
+
+- Every list result is a new read-only list.
+- `each`, `eachWhile` and `tap` return the same list.
+- A null argument throws `NullPointerException`.
+- A null result of a `flatMap`, `applyWhen` or `applyUnless` callback throws
+  `NullPointerException`.
+- `zip` uses the length of the longer side, and `null` stands in for each missing item on the
+  shorter side.
+- `pad` takes a positive size to pad at the end and a negative size to pad at the start.
+- `map` and `pluck` are the same operation.
+
 ## Requirements
 
 - Java 17 or later at run time. The JAR is plain Java 17 bytecode.

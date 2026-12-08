@@ -22,6 +22,10 @@ EnumerableList<String> byLengthDesc = names.sortBy(String::length, SortDirection
 EnumerableList<String> distinct = names.unique();                      // first of each value
 Partition<String> split = names.partition(n -> n.startsWith("A"));     // split.passed(), split.failed()
 String text = names.implode(", ");                                     // "Ada, Grace, Alan"
+EnumerableList<String> shout = names.filter(n -> n.length() > 3).map(String::toUpperCase);  // [GRACE, ALAN]
+EnumerableList<String> shown = names.applyWhen(true, l -> l.concat(List.of("Linus")));
+EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + n);  // 1:Ada ...
+EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
 ```
 
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
@@ -40,10 +44,17 @@ Always:
 - Catch `ItemNotFoundException` (nothing found) and `MultipleItemsFoundException` (`sole` found more
   than one; `getCount()` gives how many). Both are unchecked and in the public package.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
-  argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode` and
-  `join`.
+  argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
+  `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
+  `applyUnless`, `concat` and `zip`.
 - Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
   new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
+  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` also return new
+  read-only lists; `each`, `eachWhile` and `tap` return the receiver itself.
+- `applyWhen` and `applyUnless` callbacks must not return null (use `tap` for side effects). The
+  names let Kotlin call them. `flatMap` throws `NullPointerException` naming the index when the
+  function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
+  adds at the end for a positive size and at the start for a negative size.
 - Expect `sortBy` to be stable, and to throw `NullPointerException` naming the index when the key
   of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`.
@@ -53,6 +64,8 @@ Always:
 - In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:
   `val (passed, failed) = names.partition { ... }`. `intersect` and `distinct` stay the stdlib
   extensions; use `intersection` and `unique` for the library.
+- In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` answer from the library and return an
+  `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.

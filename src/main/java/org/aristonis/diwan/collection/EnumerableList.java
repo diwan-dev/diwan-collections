@@ -8,9 +8,12 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
@@ -103,7 +106,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
     @SafeVarargs
     static <T> EnumerableList<T> make(T... items) {
         Objects.requireNonNull(items, "items");
-        // Copied element by element: handing the varargs array to another method fails -Xlint:varargs.
+        // Copied element by element: handing the varargs array to another method fails
+        // -Xlint:varargs.
         List<T> copy = new ArrayList<>(items.length);
         for (T item : items) {
             copy.add(item);
@@ -579,5 +583,272 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      */
     default String join(CharSequence glue, CharSequence finalGlue) {
         return ListJoining.join(this, glue, finalGlue);
+    }
+
+    /**
+     * Keeps the elements the test accepts.
+     *
+     * <p>The elements stay in their original order. A {@code null} element is passed to the test
+     * like any other.
+     *
+     * @param test the test an element must pass to stay
+     * @return a new read-only list of the accepted elements, in the original order
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default EnumerableList<T> filter(Predicate<? super T> test) {
+        return ListReshaping.filter(this, test);
+    }
+
+    /**
+     * Keeps the elements the test rejects.
+     *
+     * <p>The elements stay in their original order. A {@code null} element is passed to the test
+     * like any other.
+     *
+     * @param test the test an element must fail to stay
+     * @return a new read-only list of the rejected elements, in the original order
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default EnumerableList<T> reject(Predicate<? super T> test) {
+        return ListReshaping.reject(this, test);
+    }
+
+    /**
+     * Turns every element into one value.
+     *
+     * <p>This is the same operation as {@link #pluck(Function)} under the other name. The function
+     * result is kept for every element in order, so a {@code null} result stays in the list.
+     *
+     * @param <R> the value type
+     * @param mapper the function that gives the value of an element
+     * @return a new read-only list of the function results, in the original order
+     * @throws NullPointerException if {@code mapper} is {@code null}
+     */
+    default <R> EnumerableList<R> map(Function<? super T, ? extends R> mapper) {
+        return ListReshaping.map(this, mapper);
+    }
+
+    /**
+     * Turns every element into an iterable and joins the results into one list.
+     *
+     * <p>Each returned iterable is read once, and its elements are appended in order. A
+     * {@code null} element inside a returned iterable is kept. A {@code null} result throws
+     * {@code NullPointerException} with a message that names the index of the element.
+     *
+     * @param <R> the value type
+     * @param mapper the function that gives the iterable of an element
+     * @return a new read-only list of all the returned elements, in order
+     * @throws NullPointerException if {@code mapper} is {@code null}, or if it returns {@code null}
+     *     for an element
+     */
+    default <R> EnumerableList<R> flatMap(
+            Function<? super T, ? extends Iterable<? extends R>> mapper) {
+        return ListReshaping.flatMap(this, mapper);
+    }
+
+    /**
+     * Runs an action on every element, once and in order.
+     *
+     * <p>The list itself is returned, not a copy. An exception thrown by the action propagates to
+     * the caller. To stop early, use {@link #eachWhile(Predicate)}; this member cannot stop early.
+     *
+     * @param action the action run on each element
+     * @return this list itself
+     * @throws NullPointerException if {@code action} is {@code null}
+     */
+    default EnumerableList<T> each(Consumer<? super T> action) {
+        return ListFlow.each(this, action);
+    }
+
+    /**
+     * Runs a test on the elements in order while it returns {@code true}.
+     *
+     * <p>The walk stops after the first element the test rejects. The list itself is returned, not
+     * a copy. {@link #each(Consumer)} cannot stop early.
+     *
+     * @param test the test run on each element; {@code false} ends the walk
+     * @return this list itself
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default EnumerableList<T> eachWhile(Predicate<? super T> test) {
+        return ListFlow.eachWhile(this, test);
+    }
+
+    /**
+     * Hands this list to an action and returns this list.
+     *
+     * <p>The action receives the list itself, not a copy. Side effects in the middle of a chain
+     * belong here.
+     *
+     * @param action the action run on this list
+     * @return this list itself
+     * @throws NullPointerException if {@code action} is {@code null}
+     */
+    default EnumerableList<T> tap(Consumer<? super EnumerableList<T>> action) {
+        return ListFlow.tap(this, action);
+    }
+
+    /**
+     * Hands this list to a function and returns what the function returns.
+     *
+     * <p>The function receives the list itself. Its result is returned as is, including
+     * {@code null}.
+     *
+     * @param <R> the result type
+     * @param callback the function applied to this list
+     * @return the function result, unchanged
+     * @throws NullPointerException if {@code callback} is {@code null}
+     */
+    default <R> R pipe(Function<? super EnumerableList<T>, ? extends R> callback) {
+        return ListFlow.pipe(this, callback);
+    }
+
+    /**
+     * Applies a callback to this list when the condition is {@code true}, otherwise returns this
+     * list.
+     *
+     * <p>When the condition is {@code true} the result is the callback applied to this list, as
+     * returned. When it is {@code false} the result is this list itself. The callback is checked
+     * for {@code null} before the condition is read, even when it would not run. A callback that
+     * returns {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * <p>The name is {@code applyWhen} rather than {@code when} because {@code when} is a keyword
+     * in Kotlin.
+     *
+     * @param condition the flag choosing the branch
+     * @param callback the transformation run when the condition is {@code true}
+     * @return the callback result, or this list itself
+     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     */
+    default EnumerableList<T> applyWhen(
+            boolean condition, UnaryOperator<EnumerableList<T>> callback) {
+        return ListFlow.applyWhen(this, condition, callback);
+    }
+
+    /**
+     * Applies a callback to this list when the condition is {@code true}, otherwise applies a
+     * second callback.
+     *
+     * <p>The result is the callback applied to this list when the condition is {@code true}, and
+     * {@code otherwise} applied to this list when it is {@code false}. Both are checked for
+     * {@code null} before the condition is read, even when that branch does not run. A callback
+     * that returns {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * @param condition the flag choosing the branch
+     * @param callback the transformation run when the condition is {@code true}
+     * @param otherwise the transformation run when the condition is {@code false}
+     * @return the result of the chosen transformation
+     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}, or the
+     *     chosen transformation returns {@code null}
+     */
+    default EnumerableList<T> applyWhen(
+            boolean condition, UnaryOperator<EnumerableList<T>> callback,
+            UnaryOperator<EnumerableList<T>> otherwise) {
+        return ListFlow.applyWhen(this, condition, callback, otherwise);
+    }
+
+    /**
+     * Applies a callback to this list when the condition is {@code false}, otherwise returns this
+     * list.
+     *
+     * <p>When the condition is {@code false} the result is the callback applied to this list, as
+     * returned. When it is {@code true} the result is this list itself. The callback is checked
+     * for {@code null} before the condition is read, even when it would not run. A callback that
+     * returns {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * @param condition the flag choosing the branch
+     * @param callback the transformation run when the condition is {@code false}
+     * @return the callback result, or this list itself
+     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     */
+    default EnumerableList<T> applyUnless(
+            boolean condition, UnaryOperator<EnumerableList<T>> callback) {
+        return ListFlow.applyUnless(this, condition, callback);
+    }
+
+    /**
+     * Applies a callback to this list when the condition is {@code false}, otherwise applies a
+     * second callback.
+     *
+     * <p>The result is the callback applied to this list when the condition is {@code false}, and
+     * {@code otherwise} applied to this list when it is {@code true}. Both are checked for
+     * {@code null} before the condition is read, even when that branch does not run. A callback
+     * that returns {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * @param condition the flag choosing the branch
+     * @param callback the transformation run when the condition is {@code false}
+     * @param otherwise the transformation run when the condition is {@code true}
+     * @return the result of the chosen transformation
+     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}, or the
+     *     chosen transformation returns {@code null}
+     */
+    default EnumerableList<T> applyUnless(
+            boolean condition, UnaryOperator<EnumerableList<T>> callback,
+            UnaryOperator<EnumerableList<T>> otherwise) {
+        return ListFlow.applyUnless(this, condition, callback, otherwise);
+    }
+
+    /**
+     * Returns a new list holding the elements of this list followed by the elements of an iterable.
+     *
+     * <p>This list comes first, then the items in their iteration order. Null elements are kept.
+     * The iterable is read once, and an empty iterable or an empty list is fine. Concatenating a
+     * list with itself doubles it.
+     *
+     * @param items the elements to append, read once
+     * @return a new list with the elements of this list and then the items
+     * @throws NullPointerException if {@code items} is {@code null}
+     */
+    default EnumerableList<T> concat(Iterable<? extends T> items) {
+        return ListCombining.concat(this, items);
+    }
+
+    /**
+     * Returns a new list with the elements in opposite order.
+     *
+     * <p>The result is a copy and this list is left unchanged. Null elements are kept, and an empty
+     * list gives an empty list. This is not the JDK 21 {@code reversed} view of a list.
+     *
+     * @return a new list with the elements, last to first
+     */
+    default EnumerableList<T> reverse() {
+        return ListReshaping.reverse(this);
+    }
+
+    /**
+     * Combines this list with another iterable pair by pair through a function.
+     *
+     * <p>The longer side decides the length of the result. The combiner receives {@code null}
+     * for the side that has run out, and a {@code null} element is passed as it is. Two empty
+     * sides give an empty list, and both iterables are read once. To combine more than two lists,
+     * chain {@code zip} calls.
+     *
+     * @param other the iterable that gives the right side of each pair, read once
+     * @param combiner the function that builds one result from a left and a right element
+     * @param <U> the element type of the other iterable
+     * @param <R> the element type of the result
+     * @return a new list with one combined element per pair
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    default <U, R> EnumerableList<R> zip(
+            Iterable<? extends U> other, BiFunction<? super T, ? super U, ? extends R> combiner) {
+        return ListCombining.zip(this, other, combiner);
+    }
+
+    /**
+     * Returns a new list grown to at least the given number of elements with a value.
+     *
+     * <p>A positive size pads at the end and a negative size pads at the start. When the size,
+     * taken without its sign, is not larger than the element count, including a size of zero, the
+     * result is a plain copy. The value may be {@code null}.
+     *
+     * @param size the target element count; its sign picks the side that is padded
+     * @param value the value added, which may be {@code null}
+     * @return a new list padded to the target size, or a copy of this list
+     * @throws IllegalArgumentException if the size is too large for a list, including
+     *     {@link Integer#MIN_VALUE} and {@link Integer#MAX_VALUE}
+     */
+    default EnumerableList<T> pad(int size, T value) {
+        return ListReshaping.pad(this, size, value);
     }
 }

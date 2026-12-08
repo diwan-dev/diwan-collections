@@ -4,6 +4,7 @@ import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -37,6 +38,16 @@ class EnumerableListResultTest {
 
     private static EnumerableList<String> receiver() {
         return strings("a", "b", "a");
+    }
+
+    private static final String BOOM = "callback failed";
+
+    private static void assertPropagatesAndLeavesReceiver(
+            EnumerableList<String> list, Runnable call) {
+        IllegalStateException thrown = assertThrows(IllegalStateException.class, call::run);
+
+        assertEquals(BOOM, thrown.getMessage());
+        assertEquals(strings("a", "b", "a"), list);
     }
 
     private static <T> void assertReadOnly(EnumerableList<T> list, T element) {
@@ -272,5 +283,373 @@ class EnumerableListResultTest {
         assertFalse(parts.failed() instanceof ArrayBacked);
         assertEquals(strings("a"), parts.passed());
         assertEquals(strings("b"), parts.failed());
+    }
+
+    // read-only results of the transform and combine members
+
+    @Test
+    void filterResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.filter(e -> e.equals("a"));
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "a"), result);
+    }
+
+    @Test
+    void rejectResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.reject(e -> e.equals("a"));
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("b"), result);
+    }
+
+    @Test
+    void concatResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.concat(asList("c"));
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "b", "a", "c"), result);
+    }
+
+    @Test
+    void reverseResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.reverse();
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "b", "a"), result);
+    }
+
+    @Test
+    void padResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.pad(5, "z");
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "b", "a", "z", "z"), result);
+    }
+
+    @Test
+    void applyWhenResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.applyWhen(true, l -> l.filter(e -> e.equals("a")));
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "a"), result);
+    }
+
+    @Test
+    void applyUnlessResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.applyUnless(false, l -> l.reverse());
+
+        assertReadOnly(result, "x");
+        assertReceiverUntouched(list, result);
+        assertEquals(strings("a", "b", "a"), result);
+    }
+
+    @Test
+    void mapResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<Integer> result = list.map(e -> e.length());
+
+        assertReadOnly(result, 9);
+        assertEquals(asList(1, 1, 1), result);
+        assertEquals(strings("a", "b", "a"), list);
+    }
+
+    @Test
+    void flatMapResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.flatMap(e -> asList(e, e));
+
+        assertReadOnly(result, "x");
+        assertEquals(asList("a", "a", "b", "b", "a", "a"), result);
+        assertEquals(strings("a", "b", "a"), list);
+    }
+
+    @Test
+    void zipResultIsReadOnly() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.zip(asList(1, 2, 3), (left, right) -> left + right);
+
+        assertReadOnly(result, "x");
+        assertEquals(asList("a1", "b2", "a3"), result);
+        assertEquals(strings("a", "b", "a"), list);
+    }
+
+    // members that return the receiver
+
+    @Test
+    void eachReturnsTheReceiver() {
+        EnumerableList<String> list = receiver();
+        List<String> seen = new ArrayList<>();
+
+        EnumerableList<String> result = list.each(seen::add);
+
+        assertSame(list, result);
+        assertEquals(asList("a", "b", "a"), seen);
+    }
+
+    @Test
+    void eachWhileReturnsTheReceiver() {
+        EnumerableList<String> list = receiver();
+        List<String> seen = new ArrayList<>();
+
+        EnumerableList<String> result = list.eachWhile(e -> {
+            seen.add(e);
+            return !e.equals("b");
+        });
+
+        assertSame(list, result);
+        assertEquals(asList("a", "b"), seen);
+    }
+
+    @Test
+    void tapReturnsTheReceiver() {
+        EnumerableList<String> list = receiver();
+        List<EnumerableList<String>> seen = new ArrayList<>();
+
+        EnumerableList<String> result = list.tap(seen::add);
+
+        assertSame(list, result);
+        assertEquals(1, seen.size());
+        assertSame(list, seen.get(0));
+    }
+
+    @Test
+    void applyWhenWithFalseConditionReturnsTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.applyWhen(false, l -> l.reverse());
+
+        assertSame(list, result);
+    }
+
+    @Test
+    void applyUnlessWithTrueConditionReturnsTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        EnumerableList<String> result = list.applyUnless(true, l -> l.reverse());
+
+        assertSame(list, result);
+    }
+
+    // throwing callbacks
+
+    @Test
+    void eachCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.each(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void eachWhileCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.eachWhile(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void filterCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.filter(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void rejectCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.reject(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void mapCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.map(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void flatMapCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.flatMap(e -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void zipCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.zip(asList(1, 2, 3), (left, right) -> {
+                    throw new IllegalStateException(BOOM);
+                }));
+    }
+
+    @Test
+    void tapCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.tap(l -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void applyWhenCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.applyWhen(true, l -> { throw new IllegalStateException(BOOM); }));
+    }
+
+    @Test
+    void applyUnlessCallbackThatThrowsPropagatesAndLeavesTheReceiver() {
+        EnumerableList<String> list = receiver();
+
+        assertPropagatesAndLeavesReceiver(
+                list, () -> list.applyUnless(false, l -> {
+                    throw new IllegalStateException(BOOM);
+                }));
+    }
+
+    // independence from the source
+
+    @Test
+    void filterResultIgnoresLaterChangesToTheSource() {
+        List<String> source = new ArrayList<>(asList("a", "b", "c"));
+        EnumerableList<String> result = EnumerableList.of(source).filter(e -> !e.equals("b"));
+
+        source.add("a");
+        source.clear();
+
+        assertEquals(strings("a", "c"), result);
+    }
+
+    @Test
+    void concatResultIgnoresLaterChangesToTheSource() {
+        List<String> source = new ArrayList<>(asList("a", "b", "c"));
+        EnumerableList<String> result = EnumerableList.of(source).concat(asList("z"));
+
+        source.add("q");
+        source.set(0, "q");
+
+        assertEquals(strings("a", "b", "c", "z"), result);
+    }
+
+    @Test
+    void reverseResultIgnoresLaterChangesToTheSource() {
+        List<String> source = new ArrayList<>(asList("a", "b", "c"));
+        EnumerableList<String> result = EnumerableList.of(source).reverse();
+
+        source.add("q");
+        source.set(0, "q");
+
+        assertEquals(strings("c", "b", "a"), result);
+    }
+
+    @Test
+    void padResultIgnoresLaterChangesToTheSource() {
+        List<String> source = new ArrayList<>(asList("a", "b", "c"));
+        EnumerableList<String> result = EnumerableList.of(source).pad(4, "z");
+
+        source.add("q");
+        source.set(0, "q");
+
+        assertEquals(strings("a", "b", "c", "z"), result);
+    }
+
+    // subtype receivers give a plain list
+
+    @Test
+    void filterOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b", "a").filter(e -> e.equals("a"));
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("a", "a"), result);
+    }
+
+    @Test
+    void rejectOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b", "a").reject(e -> e.equals("a"));
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("b"), result);
+    }
+
+    @Test
+    void concatOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b").concat(asList("c"));
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("a", "b", "c"), result);
+    }
+
+    @Test
+    void reverseOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b").reverse();
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("b", "a"), result);
+    }
+
+    @Test
+    void padOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b").pad(3, "z");
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("a", "b", "z"), result);
+    }
+
+    @Test
+    void mapOnASubtypeGivesAPlainList() {
+        EnumerableList<Integer> result = new ArrayBacked("a", "bb").map(e -> e.length());
+
+        assertFalse(ArrayBacked.class.isInstance(result));
+        assertEquals(asList(1, 2), result);
+    }
+
+    @Test
+    void flatMapOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("a", "b").flatMap(e -> asList(e, e));
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("a", "a", "b", "b"), result);
+    }
+
+    @Test
+    void zipOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result =
+                new ArrayBacked("a", "b").zip(asList(1, 2), (left, right) -> left + right);
+
+        assertFalse(result instanceof ArrayBacked);
+        assertEquals(strings("a1", "b2"), result);
     }
 }
