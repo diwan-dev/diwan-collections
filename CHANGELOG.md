@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Fourteen default methods on `EnumerableList`: `sortBy` (two forms), `sortUsing`, `unique` (two
+  forms), `duplicates` (two forms), `diff`, `intersection`, `partition`, `pluck`, `implode` (two
+  forms) and `join`.
+- `SortDirection`, the direction of `sortBy`.
+- `Partition<T>`, the result of `partition`, with `passed`, `failed`, `component1` and
+  `component2`.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

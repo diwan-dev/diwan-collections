@@ -2,11 +2,13 @@ package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -19,6 +21,10 @@ import java.util.stream.Stream;
  * {@code List} and {@code Enumerable} contracts agree. An implementation normally extends
  * {@link AbstractEnumerableList}, which supplies the read-only behaviour, and provides
  * {@code get(int)} and {@code size()}.
+ *
+ * <p>The members that return a list return a new read-only list and never change the receiver. On
+ * a subtype of EnumerableList the result is a plain EnumerableList and keeps none of the subtype's
+ * extra members.
  *
  * @param <T> the element type
  */
@@ -356,5 +362,222 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
             index++;
         }
         return -1;
+    }
+
+    /**
+     * Returns the elements sorted by a key, smallest key first.
+     *
+     * <p>The sort is stable, so elements with equal keys keep their order. The key is computed once
+     * per element. Use {@link #sortBy(Function, SortDirection)} for descending order;
+     * nulls-first and multi-key orders go through {@link #sortUsing(Comparator)}.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of an element
+     * @return a new read-only list with the elements in ascending key order
+     * @throws NullPointerException if {@code key} is {@code null}, or if it returns {@code null}
+     *     for an element; the message names the index of that element
+     */
+    default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
+            Function<? super T, ? extends K> key) {
+        return ListSorting.sortBy(this, key, SortDirection.ASC);
+    }
+
+    /**
+     * Returns the elements sorted by a key in the given direction.
+     *
+     * <p>The sort is stable, so elements with equal keys keep their order; this holds for
+     * {@link SortDirection#DESC} too, which keeps the original order of equal keys. The key is
+     * computed once per element. Nulls-first and multi-key orders go through
+     * {@link #sortUsing(Comparator)}.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of an element
+     * @param direction the direction of the sort
+     * @return a new read-only list with the elements in key order
+     * @throws NullPointerException if {@code key} or {@code direction} is {@code null}, or if
+     *     {@code key} returns {@code null} for an element; the message names the index of that
+     *     element
+     */
+    default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
+            Function<? super T, ? extends K> key, SortDirection direction) {
+        return ListSorting.sortBy(this, key, direction);
+    }
+
+    /**
+     * Returns the elements sorted by a comparator.
+     *
+     * <p>The sort is stable, so elements the comparator treats as equal keep their order. The
+     * comparator decides how {@code null} elements sort; a failure it throws propagates as it is.
+     * A descending order is {@code Comparator.reverseOrder()}, a multi-key order is
+     * {@code Comparator.comparing(...).thenComparing(...)}, and a nulls-first order is
+     * {@code Comparator.nullsFirst(...)}.
+     *
+     * @param order the comparator that gives the order
+     * @return a new read-only list with the elements in the comparator's order
+     * @throws NullPointerException if {@code order} is {@code null}
+     */
+    default EnumerableList<T> sortUsing(Comparator<? super T> order) {
+        return ListSorting.sortUsing(this, order);
+    }
+
+    /**
+     * Returns the elements without repeats, keeping the first occurrence of each.
+     *
+     * <p>Two elements are the same when {@code equals} and {@code hashCode} agree, so {@code 1}
+     * and {@code 1L} differ and arrays compare by identity. A {@code null} element counts as one
+     * value.
+     *
+     * @return a new read-only list in which every element occurs once, in the original order
+     */
+    default EnumerableList<T> unique() {
+        return ListSetOperations.unique(this);
+    }
+
+    /**
+     * Returns the elements whose key has not been seen before, keeping the first of each key.
+     *
+     * <p>Keys are compared by {@code equals} and {@code hashCode}, and a {@code null} key counts
+     * as one value. The result holds the original elements, not the keys.
+     *
+     * @param key the function that gives the key of an element
+     * @return a new read-only list with one original element per distinct key, in the original
+     *     order
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default EnumerableList<T> unique(Function<? super T, ?> key) {
+        return ListSetOperations.unique(this, key);
+    }
+
+    /**
+     * Returns every occurrence of an element after its first.
+     *
+     * <p>Two elements are the same when {@code equals} and {@code hashCode} agree, so {@code 1}
+     * and {@code 1L} differ and arrays compare by identity. A {@code null} element counts as one
+     * value.
+     *
+     * @return a new read-only list of the repeated occurrences, in the original order
+     */
+    default EnumerableList<T> duplicates() {
+        return ListSetOperations.duplicates(this);
+    }
+
+    /**
+     * Maps each element first, then returns the mapped values of every occurrence after the first.
+     *
+     * <p>Mapped values are compared by {@code equals} and {@code hashCode}, and a {@code null}
+     * value counts as one value. The result holds the mapped values, not the original elements.
+     *
+     * @param <R> the mapped value type
+     * @param value the function that gives the value of an element
+     * @return a new read-only list of the mapped values that repeat, in the original order
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    default <R> EnumerableList<R> duplicates(Function<? super T, ? extends R> value) {
+        return ListSetOperations.duplicates(this, value);
+    }
+
+    /**
+     * Returns the elements that do not occur in another collection.
+     *
+     * <p>The list keeps its order and its repeats. The argument is any {@link Iterable}, walked
+     * once; a {@code null} in it matches {@code null} elements. Matching uses {@code equals} and
+     * {@code hashCode}, not the {@code contains} of this list.
+     *
+     * @param others the elements to leave out
+     * @return a new read-only list of the elements missing from {@code others}
+     * @throws NullPointerException if {@code others} is {@code null}
+     */
+    default EnumerableList<T> diff(Iterable<?> others) {
+        return ListSetOperations.diff(this, others);
+    }
+
+    /**
+     * Returns the elements that also occur in another collection.
+     *
+     * <p>The list keeps its order and its repeats. The argument is any {@link Iterable}, walked
+     * once; a {@code null} in it matches {@code null} elements. Matching uses {@code equals} and
+     * {@code hashCode}, not the {@code contains} of this list.
+     *
+     * @param others the elements to keep
+     * @return a new read-only list of the elements present in {@code others}
+     * @throws NullPointerException if {@code others} is {@code null}
+     */
+    default EnumerableList<T> intersection(Iterable<?> others) {
+        return ListSetOperations.intersection(this, others);
+    }
+
+    /**
+     * Splits the elements into those that pass a test and those that fail it.
+     *
+     * <p>The test is called once per element. Each part keeps the original order, and both parts
+     * always exist, even when one of them is empty.
+     *
+     * @param test the condition that decides which part an element goes to
+     * @return the passed and the failed elements as a {@link Partition}
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default Partition<T> partition(Predicate<? super T> test) {
+        return ListReshaping.partition(this, test);
+    }
+
+    /**
+     * Reads one value from every element.
+     *
+     * <p>The function result is kept for every element in order, so a {@code null} result stays in
+     * the list. A {@code null} element is passed to the function like any other.
+     *
+     * @param <R> the value type
+     * @param property the function that reads the value of an element
+     * @return a new read-only list of the function results, in the original order
+     * @throws NullPointerException if {@code property} is {@code null}
+     */
+    default <R> EnumerableList<R> pluck(Function<? super T, ? extends R> property) {
+        return ListReshaping.pluck(this, property);
+    }
+
+    /**
+     * Joins the text form of every element with one glue between neighbours.
+     *
+     * <p>Each element is written with {@code String.valueOf}, so a {@code null} element is written
+     * as the text {@code null}. An empty list gives an empty string and one element gives its text.
+     *
+     * @param glue the text written between two elements
+     * @return the joined text
+     * @throws NullPointerException if {@code glue} is {@code null}
+     */
+    default String implode(CharSequence glue) {
+        return ListJoining.implode(this, glue);
+    }
+
+    /**
+     * Joins the text a function gives for every element with one glue between neighbours.
+     *
+     * <p>Each function result is written with {@code String.valueOf}, so a {@code null} result is
+     * written as the text {@code null}. An empty list gives an empty string and one element gives
+     * its text.
+     *
+     * @param text the function that gives the text of an element
+     * @param glue the text written between two elements
+     * @return the joined text
+     * @throws NullPointerException if {@code text} or {@code glue} is {@code null}
+     */
+    default String implode(Function<? super T, ? extends CharSequence> text, CharSequence glue) {
+        return ListJoining.implode(this, text, glue);
+    }
+
+    /**
+     * Joins the text form of every element, with a different glue before the last element.
+     *
+     * <p>Each element is written with {@code String.valueOf}, so a {@code null} element is written
+     * as the text {@code null}. An empty list gives an empty string and one element gives its text.
+     * The final glue is used as given, even when it is empty.
+     *
+     * @param glue the text written between elements, except before the last
+     * @param finalGlue the text written before the last element
+     * @return the joined text
+     * @throws NullPointerException if {@code glue} or {@code finalGlue} is {@code null}
+     */
+    default String join(CharSequence glue, CharSequence finalGlue) {
+        return ListJoining.join(this, glue, finalGlue);
     }
 }

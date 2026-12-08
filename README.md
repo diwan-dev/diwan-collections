@@ -3,7 +3,8 @@
 Diwan Collections is a port of Laravel's `illuminate/collections` to Java. It provides read-only
 sequences that turn into plain JDK collections when you need them. It depends on the JDK only.
 
-Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
+Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`. The unreleased
+`SortDirection` and `Partition` types are added after 0.1.0. The five types of 0.1.0 are:
 
 - `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`,
   `count`, `isEmpty` and `findFirst`.
@@ -13,6 +14,9 @@ Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
 - `ItemNotFoundException`: thrown when a lookup finds no item.
 - `MultipleItemsFoundException`: thrown when `sole` finds more than one item. `getCount()` returns
   the number of items found.
+
+The sort and partition methods also use two types: `SortDirection` (the direction of `sortBy`)
+and `Partition<T>` (the result of `partition`).
 
 `diwan-database` depends on this artifact, so applications that use it already have these types.
 
@@ -79,6 +83,31 @@ EnumerableList<Integer> down = EnumerableList.range(3, 1);    // [3, 2, 1]
   `getCount()`) for more than one match.
 - A null predicate throws `NullPointerException`.
 - Every list is read-only.
+
+### Sort, sets and text
+
+Sorting: `sortBy` (with or without a `SortDirection`) and `sortUsing`. Sets: `unique`,
+`duplicates`, `diff` and `intersection`. Reshaping: `partition` and `pluck`. Text: `implode` and
+`join`.
+
+```java
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.Partition;
+import org.aristonis.diwan.collection.SortDirection;
+
+EnumerableList<String> names = EnumerableList.make("Grace", "Ada", "Alan", "Ada");
+EnumerableList<String> byLength = names.sortBy(String::length, SortDirection.DESC); // [Grace, Alan, Ada, Ada]
+EnumerableList<String> distinct = names.unique();                                   // [Grace, Ada, Alan]
+Partition<String> parts = names.partition(n -> n.startsWith("A"));                 // passed: [Ada, Alan, Ada]
+String text = names.implode(", ");                                                  // "Grace, Ada, Alan, Ada"
+String sentence = distinct.join(", ", " and ");                                     // "Grace, Ada and Alan"
+```
+
+- Every result is a new read-only list.
+- A null argument throws `NullPointerException`.
+- A null sort key throws `NullPointerException` that names the index of the item.
+- Equality is `equals` and `hashCode`.
+- Ties keep their original order.
 
 ## Requirements
 

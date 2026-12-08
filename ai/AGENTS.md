@@ -2,10 +2,10 @@
 
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
 turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
-`AbstractEnumerableList<T>`, with two exceptions, `ItemNotFoundException` and
-`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later, has
-no runtime dependencies, and works from Kotlin. All public types are in the package
-`org.aristonis.diwan.collection`.
+`AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
+`Partition<T>` and two exceptions, `ItemNotFoundException` and `MultipleItemsFoundException`.
+It runs on Java 17 or later and on Android 9 (API 28) or later, has no runtime dependencies, and
+works from Kotlin. All public types are in the package `org.aristonis.diwan.collection`.
 
 ## Entry points
 
@@ -18,6 +18,10 @@ EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 EnumerableList<Integer> tens = EnumerableList.times(3, i -> i * 10);   // i counts from 1
 EnumerableList<Integer> down = EnumerableList.range(3, 1);             // [3, 2, 1]
 String grace = names.sole(n -> n.startsWith("G"));
+EnumerableList<String> byLengthDesc = names.sortBy(String::length, SortDirection.DESC);
+EnumerableList<String> distinct = names.unique();                      // first of each value
+Partition<String> split = names.partition(n -> n.startsWith("A"));     // split.passed(), split.failed()
+String text = names.implode(", ");                                     // "Ada, Grace, Alan"
 ```
 
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
@@ -35,7 +39,20 @@ Always:
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
 - Catch `ItemNotFoundException` (nothing found) and `MultipleItemsFoundException` (`sole` found more
   than one; `getCount()` gives how many). Both are unchecked and in the public package.
-- Pass a non-null predicate or function. A null one throws `NullPointerException`.
+- Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
+  argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode` and
+  `join`.
+- Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
+  new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
+- Expect `sortBy` to be stable, and to throw `NullPointerException` naming the index when the key
+  of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
+  `Comparator`.
+- Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
+- On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
+  subtype's extra members.
+- In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:
+  `val (passed, failed) = names.partition { ... }`. `intersect` and `distinct` stay the stdlib
+  extensions; use `intersection` and `unique` for the library.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.

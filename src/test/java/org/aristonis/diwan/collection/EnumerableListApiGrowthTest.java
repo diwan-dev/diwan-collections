@@ -1,0 +1,112 @@
+package org.aristonis.diwan.collection;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+class EnumerableListApiGrowthTest {
+
+    private static final List<String> NEW_NAMES = Arrays.asList(
+            "sortBy", "sortUsing", "unique", "duplicates", "diff",
+            "intersection", "partition", "pluck", "implode", "join");
+
+    private static final List<String> EXCLUDED_NAMES = Arrays.asList(
+            "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
+            "intersect", "diffUsing", "diffAssoc", "intersectUsing");
+
+    private static List<Method> declaredNamed(Class<?> type, String name) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> method.getName().equals(name))
+                .collect(Collectors.toList());
+    }
+
+    private static List<String> publicMethodNames(Class<?> type) {
+        return Arrays.stream(type.getMethods())
+                .map(Method::getName)
+                .collect(Collectors.toList());
+    }
+
+    // Members on EnumerableList
+
+    @Test
+    void sortByHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "sortBy").size());
+    }
+
+    @Test
+    void sortByOverloadsAreDefaultMethods() {
+        for (Method method : declaredNamed(EnumerableList.class, "sortBy")) {
+            assertTrue(method.isDefault(), method + " is not a default method");
+        }
+    }
+
+    @Test
+    void uniqueHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "unique").size());
+    }
+
+    @Test
+    void duplicatesHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "duplicates").size());
+    }
+
+    @Test
+    void implodeHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "implode").size());
+    }
+
+    @Test
+    void singleOverloadNewMembersAreDeclaredOnEnumerableList() {
+        for (String name : Arrays.asList("sortUsing", "diff", "intersection", "partition", "pluck", "join")) {
+            assertEquals(1, declaredNamed(EnumerableList.class, name).size(), name + " overload count");
+        }
+    }
+
+    @Test
+    void everyNewMemberOnEnumerableListIsDefaultAndNotStatic() {
+        for (String name : NEW_NAMES) {
+            for (Method method : declaredNamed(EnumerableList.class, name)) {
+                assertTrue(method.isDefault(), method + " is not a default method");
+                assertFalse(Modifier.isStatic(method.getModifiers()), method + " is static");
+                assertFalse(Modifier.isAbstract(method.getModifiers()), method + " is abstract");
+            }
+        }
+    }
+
+    @Test
+    void excludedNamesAreNotDeclaredOnEnumerableList() {
+        for (String name : EXCLUDED_NAMES) {
+            assertTrue(declaredNamed(EnumerableList.class, name).isEmpty(), name + " is declared");
+        }
+    }
+
+    @Test
+    void excludedNamesAreNotPublicOnEnumerableList() {
+        List<String> publicNames = publicMethodNames(EnumerableList.class);
+
+        for (String name : EXCLUDED_NAMES) {
+            assertFalse(publicNames.contains(name), name + " is public");
+        }
+    }
+
+    @Test
+    void sortIsNotDeclaredOnEnumerableListItself() {
+        assertTrue(declaredNamed(EnumerableList.class, "sort").isEmpty());
+    }
+
+    // Enumerable
+
+    @Test
+    void enumerableDeclaresNoneOfTheNewNames() {
+        for (String name : NEW_NAMES) {
+            assertTrue(declaredNamed(Enumerable.class, name).isEmpty(), name + " is declared on Enumerable");
+        }
+    }
+}
