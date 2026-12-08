@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- `Enumerable<T>` in package `org.aristonis.diwan.collection`: a read-only sequence with `stream`,
+  `toList`, `toSet`, `toMap`, `groupBy`, `count`, `isEmpty` and `findFirst`.
+- `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`, with `EnumerableList.of`
+  to make a read-only copy.
+- `AbstractEnumerableList<T>`: a base class whose change methods are final and throw
+  `UnsupportedOperationException`; a subclass supplies `get(int)` and `size()`.
