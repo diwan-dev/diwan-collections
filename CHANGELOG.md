@@ -19,3 +19,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `firstOrFail`, `sole`, `containsWhere`, `doesntContainWhere`, `isNotEmpty` and `search`.
 - `ItemNotFoundException` and `MultipleItemsFoundException` (with `getCount()`), thrown by the
   access methods when no item or more than one item is found.
+- `ai/` folder with an `AGENTS.md` rules file and the skills `diwan-collections-usage` and
+  `diwan-collections-report-issue` for coding agents.

@@ -101,6 +101,12 @@ Run the build with the Gradle wrapper. Gradle 9.8.2 runs on JDK 21.
 ./gradlew testOn17
 ```
 
+## AI agents
+
+The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and one skill per task (usage,
+reporting an issue). Copy them into your project so an agent writes correct Diwan Collections
+code.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
