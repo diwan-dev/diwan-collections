@@ -1,0 +1,106 @@
+# Diwan Collections
+
+Diwan Collections is a port of Laravel's `illuminate/collections` to Java. It provides read-only
+sequences that turn into plain JDK collections when you need them. It depends on the JDK only.
+
+Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
+
+- `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`,
+  `count`, `isEmpty` and `findFirst`.
+- `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`.
+- `AbstractEnumerableList<T>`: a base class for `EnumerableList`. A subclass supplies `get(int)`
+  and `size()`, and every change method is final and throws `UnsupportedOperationException`.
+- `ItemNotFoundException`: thrown when a lookup finds no item.
+- `MultipleItemsFoundException`: thrown when `sole` finds more than one item. `getCount()` returns
+  the number of items found.
+
+`diwan-database` depends on this artifact, so applications that use it already have these types.
+
+## Install
+
+Gradle (Kotlin DSL):
+
+```kotlin
+implementation("org.aristonis:diwan-collections:0.1.0")
+```
+
+Maven:
+
+```xml
+<dependency>
+  <groupId>org.aristonis</groupId>
+  <artifactId>diwan-collections</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+## Types
+
+### EnumerableList
+
+`EnumerableList.of(list)` makes a read-only copy of any `List`. The result works as a `List` and
+as an `Enumerable`.
+
+```java
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.collection.EnumerableList;
+
+EnumerableList<String> names = EnumerableList.of(List.of("Ada", "Grace", "Alan"));
+Map<Integer, List<String>> byLength = names.groupBy(String::length);
+```
+
+Rules for `Enumerable`:
+
+- No method changes the sequence.
+- `toList`, `toSet`, `toMap` and `groupBy` return unmodifiable copies. Callers must not expect
+  them to be live views.
+- `findFirst` returns an `Optional`, and it is empty for an empty sequence.
+
+### Factories and access
+
+Factories: `empty`, `make`, `times`, `range`.
+
+Access methods: `findFirst(Predicate)`, `findLast`, `lastWhere`, `firstOrFail`, `sole`,
+`containsWhere`, `doesntContainWhere`, `isNotEmpty`, `search`.
+
+```java
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+String grace = names.sole(n -> n.startsWith("G"));          // "Grace"
+String first = names.firstOrFail(n -> n.length() > 3);      // "Grace"
+boolean hasAlan = names.containsWhere(n -> n.equals("Alan")); // true
+EnumerableList<Integer> down = EnumerableList.range(3, 1);    // [3, 2, 1]
+```
+
+- Optional results are empty for a null element.
+- `firstOrFail` and `sole` return a null element as null.
+- `firstOrFail` throws `ItemNotFoundException` when nothing matches.
+- `sole` throws `ItemNotFoundException` for no match, and `MultipleItemsFoundException` (with
+  `getCount()`) for more than one match.
+- A null predicate throws `NullPointerException`.
+- Every list is read-only.
+
+## Requirements
+
+- Java 17 or later at run time. The JAR is plain Java 17 bytecode.
+- Desktop and server applications on Java 17 or later, including Spring applications.
+- Android 9 (API 28) or later.
+- Kotlin code can use the types.
+
+## Build
+
+Run the build with the Gradle wrapper. Gradle 9.8.2 runs on JDK 21.
+
+```sh
+./gradlew testOn17
+```
+
+## AI agents
+
+The [`ai/`](ai/README.md) folder has an `AGENTS.md` rules file and one skill per task (usage,
+reporting an issue). Copy them into your project so an agent writes correct Diwan Collections
+code.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

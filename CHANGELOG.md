@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- `Enumerable<T>` in package `org.aristonis.diwan.collection`: a read-only sequence with `stream`,
+  `toList`, `toSet`, `toMap`, `groupBy`, `count`, `isEmpty` and `findFirst`.
+- `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`, with `EnumerableList.of`
+  to make a read-only copy.
+- `AbstractEnumerableList<T>`: a base class whose change methods are final and throw
+  `UnsupportedOperationException`; a subclass supplies `get(int)` and `size()`.
+- Factories on `EnumerableList`: `EnumerableList.empty`, `make`, `times` and `range`.
+- Access methods on `EnumerableList`: `findFirst(Predicate)`, `findLast`, `lastWhere`,
+  `firstOrFail`, `sole`, `containsWhere`, `doesntContainWhere`, `isNotEmpty` and `search`.
+- `ItemNotFoundException` and `MultipleItemsFoundException` (with `getCount()`), thrown by the
+  access methods when no item or more than one item is found.
+- `ai/` folder with an `AGENTS.md` rules file and the skills `diwan-collections-usage` and
+  `diwan-collections-report-issue` for coding agents.
