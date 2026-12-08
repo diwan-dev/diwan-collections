@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `SortDirection`, the direction of `sortBy`.
 - `Partition<T>`, the result of `partition`, with `passed`, `failed`, `component1` and
   `component2`.
+- A `codeSize` Gradle task.
 
 ## [0.1.0] - 2026-12-08
 
