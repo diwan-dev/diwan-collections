@@ -22,9 +22,6 @@ class ModuleDescriptorTest {
 
     private static final String MODULE_NAME = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
-    private static final String INTERNAL_PACKAGE = "org.aristonis.diwan.collection.internal";
-    private static final String DATABASE_MODULE = "org.aristonis.diwan.database";
-    private static final String ELOQUENT_MODULE = "org.aristonis.diwan.database.eloquent";
     private static final String DESCRIPTOR_FILE = "module-info.class";
 
     @Test
@@ -55,34 +52,19 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void internalPackageIsExportedOnlyToTheDatabaseModules() throws Exception {
+    void collectionExportsExactlyOnePackageToEveryone() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
         // Act
-        Optional<ModuleDescriptor.Exports> internal = descriptor.exports().stream()
-                .filter(exports -> exports.source().equals(INTERNAL_PACKAGE))
-                .findFirst();
+        Set<ModuleDescriptor.Exports> exports = descriptor.exports();
 
         // Assert
-        assertTrue(internal.isPresent());
-        assertTrue(internal.get().isQualified());
-        assertEquals(Set.of(DATABASE_MODULE, ELOQUENT_MODULE), internal.get().targets());
-    }
-
-    @Test
-    void onlyTheTwoPackagesAreExported() throws Exception {
-        // Arrange
-        ModuleDescriptor descriptor = readOwnDescriptor();
-
-        // Act
-        Set<String> exported = descriptor.exports().stream()
-                .map(ModuleDescriptor.Exports::source)
-                .collect(Collectors.toSet());
-
-        // Assert
-        assertEquals(2, descriptor.exports().size());
-        assertEquals(Set.of(COLLECTION_PACKAGE, INTERNAL_PACKAGE), exported);
+        assertEquals(1, exports.size());
+        ModuleDescriptor.Exports only = exports.iterator().next();
+        assertEquals(COLLECTION_PACKAGE, only.source());
+        assertFalse(only.isQualified());
+        assertTrue(only.targets().isEmpty());
     }
 
     @Test

@@ -45,8 +45,6 @@ Always:
 
 Never:
 
-- Import from `org.aristonis.diwan.collection.internal`. It is not public API: the module exports it
-  only to the Diwan database modules, and it can change in any release.
 - Cast an `EnumerableList` to a writable list, or wrap it to write through. It will not accept
   writes.
 - Override a change method in an `AbstractEnumerableList` subclass. They are `final`.

@@ -95,8 +95,6 @@ try {
   stdlib. The library's `findFirst`, `findLast()` and `lastWhere` return `Optional`, not a nullable.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library and return unmodifiable results. `size` is a property in Kotlin.
-- Never import from `org.aristonis.diwan.collection.internal`. It is not public API and the module
-  does not export it to your code.
 - A custom `AbstractEnumerableList` subclass cannot override the change methods (they are `final`).
   Add `RandomAccess` only if `get(int)` is constant time. On Java 21 and later, `reversed()` returns
   a plain read-only `List`, not an `EnumerableList`.
