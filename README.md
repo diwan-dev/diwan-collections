@@ -14,15 +14,9 @@ Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
 - `MultipleItemsFoundException`: thrown when `sole` finds more than one item. `getCount()` returns
   the number of items found.
 
-`Enumerable`, `EnumerableList` and `AbstractEnumerableList` moved here from the `diwan-database`
-core package, and `EnumerableList` gained factories and access methods. `diwan-database` depends
-on this artifact.
+`diwan-database` depends on this artifact, so applications that use it already have these types.
 
 ## Install
-
-Diwan Collections is not published yet. Until it is, run `./gradlew publishToMavenLocal` in this
-repository, add `mavenLocal()` to your repositories, and depend on `0.1.0-SNAPSHOT`. The `0.1.0`
-snippets below apply after the release.
 
 Gradle (Kotlin DSL):
 
