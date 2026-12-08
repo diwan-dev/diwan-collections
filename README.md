@@ -3,16 +3,20 @@
 Diwan Collections is a port of Laravel's `illuminate/collections` to Java. It provides read-only
 sequences that turn into plain JDK collections when you need them. It depends on the JDK only.
 
-Version 0.1.0 has three types, all in package `org.aristonis.diwan.collection`:
+Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`:
 
 - `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`,
   `count`, `isEmpty` and `findFirst`.
 - `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`.
 - `AbstractEnumerableList<T>`: a base class for `EnumerableList`. A subclass supplies `get(int)`
   and `size()`, and every change method is final and throws `UnsupportedOperationException`.
+- `ItemNotFoundException`: thrown when a lookup finds no item.
+- `MultipleItemsFoundException`: thrown when `sole` finds more than one item. `getCount()` returns
+  the number of items found.
 
-These types moved here from the `diwan-database` core package with no change. `diwan-database`
-depends on this artifact.
+`Enumerable`, `EnumerableList` and `AbstractEnumerableList` moved here from the `diwan-database`
+core package, and `EnumerableList` gained factories and access methods. `diwan-database` depends
+on this artifact.
 
 ## Install
 
@@ -58,6 +62,29 @@ Rules for `Enumerable`:
 - `toList`, `toSet`, `toMap` and `groupBy` return unmodifiable copies. Callers must not expect
   them to be live views.
 - `findFirst` returns an `Optional`, and it is empty for an empty sequence.
+
+### Factories and access
+
+Factories: `empty`, `make`, `times`, `range`.
+
+Access methods: `findFirst(Predicate)`, `findLast`, `lastWhere`, `firstOrFail`, `sole`,
+`containsWhere`, `doesntContainWhere`, `isNotEmpty`, `search`.
+
+```java
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
+String grace = names.sole(n -> n.startsWith("G"));          // "Grace"
+String first = names.firstOrFail(n -> n.length() > 3);      // "Grace"
+boolean hasAlan = names.containsWhere(n -> n.equals("Alan")); // true
+EnumerableList<Integer> down = EnumerableList.range(3, 1);    // [3, 2, 1]
+```
+
+- Optional results are empty for a null element.
+- `firstOrFail` and `sole` return a null element as null.
+- `firstOrFail` throws `ItemNotFoundException` when nothing matches.
+- `sole` throws `ItemNotFoundException` for no match, and `MultipleItemsFoundException` (with
+  `getCount()`) for more than one match.
+- A null predicate throws `NullPointerException`.
+- Every list is read-only.
 
 ## Requirements
 

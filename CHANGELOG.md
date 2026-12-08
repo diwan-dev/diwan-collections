@@ -14,3 +14,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to make a read-only copy.
 - `AbstractEnumerableList<T>`: a base class whose change methods are final and throw
   `UnsupportedOperationException`; a subclass supplies `get(int)` and `size()`.
+- Factories on `EnumerableList`: `EnumerableList.empty`, `make`, `times` and `range`.
+- Access methods on `EnumerableList`: `findFirst(Predicate)`, `findLast`, `lastWhere`,
+  `firstOrFail`, `sole`, `containsWhere`, `doesntContainWhere`, `isNotEmpty` and `search`.
+- `ItemNotFoundException` and `MultipleItemsFoundException` (with `getCount()`), thrown by the
+  access methods when no item or more than one item is found.
