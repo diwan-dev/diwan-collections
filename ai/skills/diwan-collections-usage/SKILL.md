@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList, finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -11,9 +11,12 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    not on Maven Central yet, run `./gradlew publishToMavenLocal` in the library repository, add
    `mavenLocal()` to your repositories and use `0.1.0-SNAPSHOT`.
 2. Import from `org.aristonis.diwan.collection` only.
-3. Make a list: `EnumerableList.of(list)` (read-only copy), `make(a, b, c)`, `empty()`,
-   `times(count, i -> ...)` (the index starts at 1) or `range(from, to)` (counts down when
-   `from > to`).
+3. Make a list: `EnumerableList.of(list)` (read-only copy), `EnumerableList.adopt(list)` (a
+   read-only view of a list you hand over, with no copy; do not change the list afterwards, and
+   use `of` when you keep the list), `make(a, b, c)`, `empty()`, `times(count, i -> ...)` (the
+   index starts at 1) or `range(from, to)` (counts down when `from > to`). To hand over an array,
+   use `adopt(Arrays.asList(array))` and do not change the array afterwards. Both forms compile
+   from Kotlin: `adopt(arrayListOf(1, 2, 3))` and `adopt(java.util.Arrays.asList("Ada", "Grace"))`.
 4. Read it as a `List`, or use the added methods:
    - Optional results: `findFirst(predicate)`, `findLast()`, `lastWhere(predicate)`.
    - Throwing results: `firstOrFail()`, `firstOrFail(predicate)`, `sole()`, `sole(predicate)`.
@@ -284,6 +287,9 @@ Rules:
 `reverse` and `partition`; return a read-only list with exactly those elements, not `this`.
 `sameness(Object)` returns the key that `unique()`, `duplicates()`, `diff` and `intersection`
 compare; it must be pure and accept null. Defaults: a plain read-only list, and the element itself.
+The default `newList` keeps the list it receives as the storage of the result, without a copy. The
+list is a working list that nothing else holds. An override that passes a list to
+`super.newList(list)` must pass one that nothing else changes.
 `mode()` calls `newList` once, also for an empty result, and `sameness` once per element. `mode(value)` and
 the scalar members (`sum`, `sumDouble`, `sumDecimal`, `avg`, `median`, `min`, `max`, `percentage`,
 `percentageDecimal`, `reduce`, `every`) call neither hook.
@@ -338,6 +344,8 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
 
 ## Pitfalls
 
+- `adopt` reads from your list: a later change to the list shows through in the result, and what
+  the result returns then is unspecified; copy with `of` if you keep the list.
 - A list is read-only. `add`, `remove`, `set`, `sort`, `clear`, `removeIf` and the other change
   methods throw `UnsupportedOperationException`, and so does `iterator().remove()`. `subList` is an
   unmodifiable view. To change data, copy into an `ArrayList`, change it, and call

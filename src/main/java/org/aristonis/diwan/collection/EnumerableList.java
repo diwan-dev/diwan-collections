@@ -74,10 +74,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
 
     /**
      * Returns a read-only list holding a copy of the given elements; it copies unless the list is
-     * already one this method returned.
+     * already one of the library's own read-only copies.
      *
      * <p>The copy keeps {@code null} elements and the order of the source; later changes to the
      * source do not show in the result.
+     *
+     * <p>A list returned by {@link #adopt(List)} reads from the list that was handed over and is
+     * not a copy, so this method copies it. To read a list you hand over without copying it, call
+     * {@link #adopt(List)}.
      *
      * @param elements the elements to copy; it may hold {@code null} elements
      * @param <T> the element type
@@ -91,6 +95,41 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
             return same;
         }
         return new CopiedEnumerableList<>(elements);
+    }
+
+    /**
+     * Returns a read-only list that reads from the given list without copying it.
+     *
+     * <p>The call hands the list over. The result holds no copy of the elements: {@code get} and
+     * {@code size} read the given list each time. Use this method for a list you have just built
+     * and will not touch again; use {@link #of(List)} when you keep the list or may change it.
+     *
+     * <p>After the call, do not change the given list, do not keep a reference that changes it
+     * later and do not pass a view of another list, such as the result of {@code subList}. A later
+     * change shows through and gives unspecified results; the result does not throw
+     * {@link java.util.ConcurrentModificationException}. The result is as thread-safe as the given
+     * list: hand it to another thread through a safe publication.
+     *
+     * <p>The result is {@link java.util.RandomAccess}, so pass an array-backed list such as an
+     * {@link java.util.ArrayList}; a {@code LinkedList} works but makes every read slow. To hand
+     * over an array, pass {@code Arrays.asList(array)}; the list writes through to the array, so
+     * do not change the array afterwards. {@code null} elements are kept.
+     *
+     * <p>A list this library made as its own read-only copy, or an earlier result of this method,
+     * comes back unchanged.
+     *
+     * @param elements the list to hand over; it may hold {@code null} elements
+     * @param <T> the element type
+     * @return a read-only list that reads from {@code elements}, or {@code elements} itself when
+     *     it is already a read-only list of this library
+     * @throws NullPointerException if {@code elements} is {@code null}
+     */
+    static <T> EnumerableList<T> adopt(List<T> elements) {
+        if (elements instanceof CopiedEnumerableList
+                || elements instanceof AdoptedEnumerableList) {
+            return (EnumerableList<T>) elements;
+        }
+        return new AdoptedEnumerableList<>(elements);
     }
 
     /**

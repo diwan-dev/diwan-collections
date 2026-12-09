@@ -55,6 +55,8 @@ EnumerableList<String> names = EnumerableList.of(List.of("Ada", "Grace", "Alan")
 Map<Integer, List<String>> byLength = names.groupBy(String::length);
 ```
 
+To read a list you have just built without a second copy, hand it over with `adopt`: `EnumerableList<String> view = EnumerableList.adopt(builtList);`. Do not change the list afterwards; use `of` when you keep it.
+
 Rules for `Enumerable`:
 
 - No method changes the sequence.

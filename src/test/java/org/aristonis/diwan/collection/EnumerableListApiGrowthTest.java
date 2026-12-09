@@ -61,6 +61,15 @@ class EnumerableListApiGrowthTest {
             "minUsing", "maxUsing", "reduceWithKeys", "reduceSpread", "reduceInto",
             "sumInt", "summarize", "some");
 
+    private static final Set<String> STATIC_FACTORY_NAMES = new TreeSet<>(Arrays.asList(
+            "of", "empty", "make", "times", "range", "adopt"));
+
+    private static final String ADOPTED_CLASS_NAME =
+            "org.aristonis.diwan.collection.AdoptedEnumerableList";
+
+    private static final String COPIED_CLASS_NAME =
+            "org.aristonis.diwan.collection.CopiedEnumerableList";
+
     private static List<Method> declaredNamed(Class<?> type, String name) {
         return Arrays.stream(type.getDeclaredMethods())
                 .filter(method -> method.getName().equals(name))
@@ -335,6 +344,38 @@ class EnumerableListApiGrowthTest {
         assertTrue(declaredNamed(EnumerableList.class, "sort").isEmpty());
     }
 
+    // Static factories
+
+    @Test
+    void publicStaticMethodsOnEnumerableListAreExactlyTheFactories() {
+        Set<String> publicStatic = Arrays.stream(EnumerableList.class.getDeclaredMethods())
+                .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .filter(method -> Modifier.isStatic(method.getModifiers()))
+                .filter(method -> !method.isSynthetic())
+                .map(Method::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        assertEquals(STATIC_FACTORY_NAMES, publicStatic);
+    }
+
+    @Test
+    void adoptIsDeclaredOnceOnEnumerableList() {
+        assertEquals(1, declaredNamed(EnumerableList.class, "adopt").size());
+    }
+
+    @Test
+    void adoptIsPublicAndStatic() {
+        Method adopt = declaredWith("adopt", List.class);
+
+        assertTrue(Modifier.isPublic(adopt.getModifiers()), "adopt is not public");
+        assertTrue(Modifier.isStatic(adopt.getModifiers()), "adopt is not static");
+    }
+
+    @Test
+    void adoptReturnsEnumerableList() {
+        assertSignature(EnumerableList.class, "adopt", List.class);
+    }
+
     // Enumerable
 
     @Test
@@ -378,5 +419,21 @@ class EnumerableListApiGrowthTest {
     void enumerableListDeclaresNoSamenessHook() {
         assertTrue(declaredNamed(EnumerableList.class, "sameness").isEmpty(),
                 "sameness is declared on EnumerableList");
+    }
+
+    // Non-public classes
+
+    @Test
+    void adoptedEnumerableListClassIsNotPublic() throws ClassNotFoundException {
+        Class<?> type = Class.forName(ADOPTED_CLASS_NAME);
+
+        assertFalse(Modifier.isPublic(type.getModifiers()), "AdoptedEnumerableList is public");
+    }
+
+    @Test
+    void copiedEnumerableListClassIsNotPublic() throws ClassNotFoundException {
+        Class<?> type = Class.forName(COPIED_CLASS_NAME);
+
+        assertFalse(Modifier.isPublic(type.getModifiers()), "CopiedEnumerableList is public");
     }
 }

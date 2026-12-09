@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- A static method `EnumerableList.adopt(List)` that returns a read-only list reading from a list you
+  hand over, without copying it.
 - Twelve default methods on `EnumerableList` that total or summarise a list: `sum`, `sumDouble`,
   `sumDecimal` (two forms), `avg`, `median`, `min`, `max`, `mode` (two forms), `percentage`,
   `percentageDecimal` (two forms), `reduce` and `every`.
@@ -37,6 +39,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `take(n)` and
   `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
   the last `n` items instead of throwing `IllegalArgumentException`.
+
+### Changed
+- The default `newList` of `AbstractEnumerableList` keeps the list it receives instead of copying
+  it. Only an override that hands `super.newList` a list it still shares sees a difference.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of

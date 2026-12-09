@@ -30,7 +30,8 @@ import java.util.function.UnaryOperator;
  *
  * <p>A subclass can shape what its operations return and how they compare elements by overriding
  * {@link #newList(List)} and {@link #sameness(Object)}. Both have defaults, so a subclass that
- * overrides neither behaves as a plain list.
+ * overrides neither behaves as a plain list. The default {@code newList} keeps the list it
+ * receives instead of copying it.
  *
  * @param <T> the element type
  */
@@ -53,15 +54,17 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * list (twice for {@code partition}), once per inner list for {@code chunk},
      * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding}, and not at all
      * for an empty result of those. {@code mode()} calls it once per call, also for an empty
-     * result, and its result is never this list. The argument is a working list the library no
-     * longer changes. It holds exactly the result elements in order, and it may include
-     * {@code null}.
+     * result, and its result is never this list. The argument is a working list that nothing
+     * else holds and the library no longer changes. The argument holds exactly the result
+     * elements in order, and it may include {@code null}. The default keeps it as the storage of
+     * the result, without a copy. An override may do the same; it must not keep another reference
+     * that changes the list later, and an override that passes a list to {@code super.newList}
+     * must pass one that nothing else changes.
      *
      * <p>The return value must be a read-only list that holds exactly those elements in that
      * order, and it must not be this list. The default returns a plain read-only list. The method
-     * must not change this list and must not keep the argument. The method returns a new list on
-     * every call: never a cached or shared instance, because the inner lists of one result must be
-     * different objects.
+     * must not change this list. The method returns a new list on every call: never a cached or
+     * shared instance, because the inner lists of one result must be different objects.
      *
      * <p>The operations that call it are {@code sortBy}, {@code sortUsing}, {@code unique} (both
      * forms), {@code duplicates()}, {@code diff}, {@code intersection}, {@code filter},
@@ -85,7 +88,7 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * @return the read-only result list
      */
     protected EnumerableList<T> newList(List<T> elements) {
-        return EnumerableList.of(elements);
+        return CopiedEnumerableList.keeping(elements);
     }
 
     /**

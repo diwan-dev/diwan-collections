@@ -16,6 +16,7 @@ read-only.
 
 ```java
 EnumerableList<String> copy = EnumerableList.of(someList);       // read-only copy of any List
+EnumerableList<String> view = EnumerableList.adopt(builtList);   // read-only view, no copy: hand the list over, never change it again
 EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 EnumerableList<Integer> tens = EnumerableList.times(3, i -> i * 10);   // i counts from 1
 EnumerableList<Integer> down = EnumerableList.range(3, 1);             // [3, 2, 1]
@@ -40,6 +41,8 @@ Always:
 
 - Treat every `EnumerableList` as read-only. `add`, `remove`, `set`, `sort`, `clear` and the other
   change methods throw `UnsupportedOperationException`. Copy to a new list to change data.
+- Use `adopt` only for a list you just built and will not touch again; use `of` when you keep the
+  list.
 - Expect `toList`, `toSet`, `toMap` and `groupBy` to return unmodifiable copies, not live views.
 - Use `findFirst`, `findLast` and `lastWhere` when "no match" is a normal result (they return an
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
@@ -100,8 +103,10 @@ Always:
 - To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
   hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
   `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`
-  (twice); return a read-only list with exactly those elements in order, never `this`, and do not
-  keep the argument. A null return throws `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
+  (twice); return a read-only list with exactly those elements in order, never `this`. The
+  default keeps the argument as the storage of the result, so do not keep another reference that
+  changes it, and pass `super.newList` only a list nothing else changes. A null return throws
+  `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
   `sameness(Object element)` returns the key that `unique()`, `duplicates()`, `diff` and
   `intersection` compare with `equals` and `hashCode`; it must be pure, accept null and any type,
   and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `pad`, `unique(key)`

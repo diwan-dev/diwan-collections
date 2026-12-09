@@ -6,6 +6,7 @@ package org.aristonis.diwan.collection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,6 +17,7 @@ import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class AbstractEnumerableListHookDefaultsTest {
@@ -36,6 +38,56 @@ class AbstractEnumerableListHookDefaultsTest {
         @Override
         public int size() {
             return items.size();
+        }
+    }
+
+    private static final class KeepingList extends AbstractEnumerableList<String> {
+
+        private final List<String> items;
+        private List<String> captured;
+
+        KeepingList(String... items) {
+            this.items = new ArrayList<>(Arrays.asList(items));
+        }
+
+        @Override
+        public String get(int index) {
+            return items.get(index);
+        }
+
+        @Override
+        public int size() {
+            return items.size();
+        }
+
+        @Override
+        protected EnumerableList<String> newList(List<String> elements) {
+            captured = elements;
+            return super.newList(elements);
+        }
+    }
+
+    private static final class NullNewList extends AbstractEnumerableList<String> {
+
+        private final List<String> items;
+
+        NullNewList(String... items) {
+            this.items = new ArrayList<>(Arrays.asList(items));
+        }
+
+        @Override
+        public String get(int index) {
+            return items.get(index);
+        }
+
+        @Override
+        public int size() {
+            return items.size();
+        }
+
+        @Override
+        protected EnumerableList<String> newList(List<String> elements) {
+            return null;
         }
     }
 
@@ -235,5 +287,58 @@ class AbstractEnumerableListHookDefaultsTest {
             assertFalse(method.getName().equals("sameness"), "interface declares sameness");
         }
         assertTrue(EnumerableList.class.getDeclaredMethods().length > 0);
+    }
+
+    @Test
+    void defaultNewListKeepsTheElementsOfAFilterInOrderAndIsNotTheReceiver() {
+        KeepingList source = new KeepingList("a", "bb", "c", "dd");
+
+        EnumerableList<String> result = source.filter(text -> text.length() == 2);
+
+        assertEquals(Arrays.asList("bb", "dd"), result);
+        assertNotSame(source, result);
+    }
+
+    @Test
+    void defaultNewListPassesANullElementThrough() {
+        KeepingList source = new KeepingList("a", null, "c");
+
+        EnumerableList<String> result = source.filter(text -> true);
+
+        assertEquals(Arrays.asList("a", null, "c"), result);
+        assertNull(result.get(1));
+    }
+
+    @Test
+    void defaultNewListKeepsItsArgumentSoLaterAdditionsShowInTheResult() {
+        KeepingList source = new KeepingList("a", "b");
+        EnumerableList<String> result = source.filter(text -> true);
+        assertEquals(2, result.size());
+
+        source.captured.add("c");
+
+        assertEquals(3, result.size());
+        assertEquals(Arrays.asList("a", "b", "c"), result);
+    }
+
+    @Test
+    void defaultNewListGivesADifferentObjectOnEveryCall() {
+        KeepingList source = new KeepingList("a", "b");
+
+        EnumerableList<String> first = source.filter(text -> true);
+        EnumerableList<String> second = source.filter(text -> true);
+
+        assertNotSame(first, second);
+    }
+
+    @Test
+    void filterRejectsANullNewListResultWithTheCallbackCode() {
+        NullNewList source = new NullNewList("a", "b");
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> source.filter(text -> true));
+
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, error.errorCode());
+        assertEquals(Map.of("member", "filter", "argument", "newList"), error.context());
     }
 }
