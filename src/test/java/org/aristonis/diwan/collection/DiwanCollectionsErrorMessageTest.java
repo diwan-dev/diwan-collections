@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -267,6 +269,83 @@ class DiwanCollectionsErrorMessageTest {
     }
 
     @Test
+    void sumOverflowMessageNamesTheOverflow() {
+        EnumerableList<Long> list = EnumerableList.of(Arrays.asList(Long.MAX_VALUE, 1L));
+
+        DiwanCollectionsException error = thrownBy(() -> list.sum(item -> item));
+
+        assertEquals("diwan.collections.SUM_OVERFLOW: sum overflows a long", error.getMessage());
+    }
+
+    @Test
+    void sumOverflowIsADataErrorWithNoContext() {
+        EnumerableList<Long> list = EnumerableList.of(Arrays.asList(Long.MAX_VALUE, 1L));
+
+        DiwanCollectionsException error = thrownBy(() -> list.sum(item -> item));
+
+        assertEquals(DiwanCollectionsErrorCode.SUM_OVERFLOW, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertTrue(error.context().isEmpty());
+    }
+
+    @Test
+    void percentageScaleTooSmallReportsScale() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.percentage(item -> true, -1));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SCALE_TOO_SMALL, "scale", -1,
+                "diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: -1");
+    }
+
+    @Test
+    void percentageDecimalScaleTooSmallReportsScale() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error =
+                thrownBy(() -> list.percentageDecimal(item -> true, -1));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SCALE_TOO_SMALL, "scale", -1,
+                "diwan.collections.SCALE_TOO_SMALL: "
+                        + "percentageDecimal scale must be at least 0: -1");
+    }
+
+    @Test
+    void sumDecimalScaleTooSmallReportsScale() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error =
+                thrownBy(() -> list.sumDecimal(item -> BigDecimal.ONE, -3));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SCALE_TOO_SMALL, "scale", -3,
+                "diwan.collections.SCALE_TOO_SMALL: sumDecimal scale must be at least 0: -3");
+    }
+
+    @Test
+    void sumDecimalWithRoundingScaleTooSmallReportsScale() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(
+                () -> list.sumDecimal(item -> BigDecimal.ONE, -3, RoundingMode.HALF_UP));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SCALE_TOO_SMALL, "scale", -3,
+                "diwan.collections.SCALE_TOO_SMALL: sumDecimal scale must be at least 0: -3");
+    }
+
+    @Test
+    void scaleTooSmallReportsIntegerMinValueUnchanged() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error =
+                thrownBy(() -> list.percentage(item -> true, Integer.MIN_VALUE));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SCALE_TOO_SMALL, "scale",
+                Integer.MIN_VALUE,
+                "diwan.collections.SCALE_TOO_SMALL: percentage scale must be at least 0: "
+                        + Integer.MIN_VALUE);
+    }
+
+    @Test
     void tooSmallArgumentsThrowOnEmptyList() {
         List<Supplier<?>> calls = Arrays.asList(
                 () -> EnumerableList.empty().split(0),
@@ -275,7 +354,12 @@ class DiwanCollectionsErrorMessageTest {
                 () -> EnumerableList.empty().sliding(2, 0),
                 () -> EnumerableList.empty().chunk(0),
                 () -> EnumerableList.empty().sliding(0),
-                () -> EnumerableList.empty().forPage(1, 0));
+                () -> EnumerableList.empty().forPage(1, 0),
+                () -> EnumerableList.empty().percentage(item -> true, -1),
+                () -> EnumerableList.empty().percentageDecimal(item -> true, -1),
+                () -> EnumerableList.empty().sumDecimal(item -> BigDecimal.ONE, -3),
+                () -> EnumerableList.empty().sumDecimal(item -> BigDecimal.ONE, -3,
+                        RoundingMode.HALF_UP));
 
         for (Supplier<?> call : calls) {
             assertTrue(thrownBy(call).getMessage().startsWith("diwan.collections."));
@@ -292,7 +376,11 @@ class DiwanCollectionsErrorMessageTest {
                 () -> unreadable.sliding(2, 0),
                 () -> unreadable.chunk(0),
                 () -> unreadable.sliding(0),
-                () -> unreadable.forPage(1, 0));
+                () -> unreadable.forPage(1, 0),
+                () -> unreadable.percentage(item -> true, -1),
+                () -> unreadable.percentageDecimal(item -> true, -1),
+                () -> unreadable.sumDecimal(item -> BigDecimal.ONE, -3),
+                () -> unreadable.sumDecimal(item -> BigDecimal.ONE, -3, RoundingMode.HALF_UP));
 
         for (Supplier<?> call : calls) {
             assertTrue(thrownBy(call).getMessage().startsWith("diwan.collections."));

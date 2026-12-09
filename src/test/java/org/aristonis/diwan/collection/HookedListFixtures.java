@@ -1,14 +1,17 @@
 // --- about start ---
-// desc: Lists and helpers that the slicing and chunking tests share.
-// outline: ints, strings, counting, Counting, NullNewList, HandWritten, Unreadable
+// desc: Lists and helpers that the slicing, chunking and aggregate tests share.
+// outline: ints, longs, doubles, decimals, strings, counting, Counting, NullNewList,
+//   HandWritten, Unreadable
 // --- about end ---
 package org.aristonis.diwan.collection;
 
+import java.math.BigDecimal;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Function;
 
 final class HookedListFixtures {
 
@@ -25,6 +28,48 @@ final class HookedListFixtures {
         List<Integer> elements = new ArrayList<>();
         for (int value : values) {
             elements.add(value);
+        }
+        return EnumerableList.of(elements);
+    }
+
+    /**
+     * Builds a list of longs.
+     *
+     * @param values the elements, in order
+     * @return a new list holding the values
+     */
+    static EnumerableList<Long> longs(long... values) {
+        List<Long> elements = new ArrayList<>();
+        for (long value : values) {
+            elements.add(value);
+        }
+        return EnumerableList.of(elements);
+    }
+
+    /**
+     * Builds a list of doubles.
+     *
+     * @param values the elements, in order
+     * @return a new list holding the values
+     */
+    static EnumerableList<Double> doubles(double... values) {
+        List<Double> elements = new ArrayList<>();
+        for (double value : values) {
+            elements.add(value);
+        }
+        return EnumerableList.of(elements);
+    }
+
+    /**
+     * Builds a list of decimals, each parsed from its text.
+     *
+     * @param values the elements as decimal text, in order, null allowed
+     * @return a new list holding the parsed values, with a null element for a null text
+     */
+    static EnumerableList<BigDecimal> decimals(String... values) {
+        List<BigDecimal> elements = new ArrayList<>();
+        for (String value : values) {
+            elements.add(value == null ? null : new BigDecimal(value));
         }
         return EnumerableList.of(elements);
     }
@@ -54,8 +99,8 @@ final class HookedListFixtures {
     }
 
     /**
-     * A list that counts and records every call of its result hook and returns a new
-     * instance of itself each time.
+     * A list that counts and records every call of its result hook and of its sameness hook,
+     * and returns a new instance of itself each time.
      *
      * @param <T> the element type
      */
@@ -63,10 +108,17 @@ final class HookedListFixtures {
 
         private final List<T> items;
         private final List<List<T>> received = new ArrayList<>();
+        private final Function<Object, Object> key;
         private int newListCalls;
+        private int samenessCalls;
 
         Counting(List<T> elements) {
+            this(elements, null);
+        }
+
+        Counting(List<T> elements, Function<Object, Object> key) {
             this.items = new ArrayList<>(elements);
+            this.key = key;
         }
 
         @Override
@@ -83,7 +135,13 @@ final class HookedListFixtures {
         protected EnumerableList<T> newList(List<T> elements) {
             newListCalls++;
             received.add(new ArrayList<>(elements));
-            return new Counting<>(elements);
+            return new Counting<>(elements, key);
+        }
+
+        @Override
+        protected Object sameness(Object element) {
+            samenessCalls++;
+            return key == null ? super.sameness(element) : key.apply(element);
         }
 
         /**
@@ -93,6 +151,15 @@ final class HookedListFixtures {
          */
         int newListCalls() {
             return newListCalls;
+        }
+
+        /**
+         * Returns how many times the sameness hook ran.
+         *
+         * @return the call count
+         */
+        int samenessCalls() {
+            return samenessCalls;
         }
 
         /**

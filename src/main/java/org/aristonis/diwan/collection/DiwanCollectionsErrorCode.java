@@ -88,7 +88,21 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      *
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code size} holds the requested size.
      */
-    SIZE_TOO_SMALL(ErrorKind.USAGE, "size");
+    SIZE_TOO_SMALL(ErrorKind.USAGE, "size"),
+
+    /**
+     * A total of long values whose exact sum does not fit a long.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; no context keys.
+     */
+    SUM_OVERFLOW(ErrorKind.DATA),
+
+    /**
+     * A scale below zero where at least zero is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code scale} holds the requested scale.
+     */
+    SCALE_TOO_SMALL(ErrorKind.USAGE, "scale");
 
     private static final String NAMESPACE = "diwan.collections";
 

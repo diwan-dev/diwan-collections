@@ -163,13 +163,33 @@ Slicing: `take`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `tak
 - A null test in `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile` or `chunkWhile` throws
   `NullPointerException`.
 
+### Totals and summaries
+
+Totals and averages: `sum`, `sumDouble`, `sumDecimal`, `avg` and `median`. Extremes and most common
+values: `min`, `max` and `mode`. Shares of the list: `percentage` and `percentageDecimal`. Folds and
+tests: `reduce` and `every`.
+
+- `sum` adds exact `long` values. A total outside the `long` range throws `SUM_OVERFLOW`. Empty gives `0`.
+- `sumDouble` adds with plain IEEE `double` arithmetic. `Infinity` and `NaN` are results. Empty gives `0.0`.
+- `sumDecimal` adds exact `BigDecimal` values and rounds once at the end. Use it for money. The
+  two-argument form rounds `HALF_UP`. A scale below 0 throws `SCALE_TOO_SMALL`.
+- `avg` and `median` always return an `OptionalDouble`. Empty gives an empty result.
+- `min` and `max` return an `Optional` of the extreme key. Null keys are skipped. All-null or empty gives empty.
+- `mode()` returns the first-seen element of every group with the top count, in first-seen order.
+  Null elements are skipped. `mode(value)` does the same on the mapped values.
+- `percentage` returns the share of matching elements as an `OptionalDouble`. It needs a scale, and a
+  scale below 0 throws `SCALE_TOO_SMALL`. Empty gives empty.
+- `percentageDecimal` is the exact `BigDecimal` form of `percentage`, returned as an `Optional`.
+- `reduce` needs an initial value. It returns the initial value unchanged for an empty list.
+- `every` is `true` when all elements pass, and `true` for an empty list.
+
 ## Errors
 
 Every error the package throws on purpose is a `DiwanCollectionsException`, so one catch covers
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The ten codes are in `DiwanCollectionsErrorCode`:
+The twelve codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -181,6 +201,8 @@ The ten codes are in `DiwanCollectionsErrorCode`:
 - `GROUP_COUNT_TOO_SMALL`: a group count is below 1 (context key `groups`).
 - `STEP_TOO_SMALL`: a step is below 1 (context key `step`).
 - `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).
+- `SUM_OVERFLOW`: the exact total of a `sum` does not fit a `long`.
+- `SCALE_TOO_SMALL`: a scale of `percentage`, `percentageDecimal` or `sumDecimal` is below 0 (context key `scale`).
 
 ```java
 try {

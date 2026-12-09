@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,6 +19,8 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +109,40 @@ class EnumerableListNullArgumentTest {
             new NullCase("skipWhile(test)", "test", list -> list.skipWhile(NULL_TEST)),
             new NullCase("chunkWhile(test)", "test", list -> list.chunkWhile(NULL_CHUNK_TEST)));
 
+    private static final ToLongFunction<String> NULL_TO_LONG = null;
+    private static final ToDoubleFunction<String> NULL_TO_DOUBLE = null;
+    private static final Function<String, BigDecimal> NULL_DECIMAL = null;
+    private static final RoundingMode NULL_ROUNDING = null;
+    private static final Function<String, BigDecimal> ONE_DECIMAL = text -> BigDecimal.ONE;
+    private static final Predicate<String> ANY_TEXT = text -> true;
+
+    private static final List<NullCase> AGGREGATE_CASES = asList(
+            new NullCase("sum(value)", "value", list -> list.sum(NULL_TO_LONG)),
+            new NullCase("sumDouble(value)", "value", list -> list.sumDouble(NULL_TO_DOUBLE)),
+            new NullCase("sumDecimal(value, scale)", "value",
+                    list -> list.sumDecimal(NULL_DECIMAL, 2)),
+            new NullCase("sumDecimal(value, scale, mode)", "value",
+                    list -> list.sumDecimal(NULL_DECIMAL, 2, RoundingMode.HALF_UP)),
+            new NullCase("sumDecimal(value, scale, null mode)", "mode",
+                    list -> list.sumDecimal(ONE_DECIMAL, 2, NULL_ROUNDING)),
+            new NullCase("avg(value)", "value", list -> list.avg(NULL_TO_DOUBLE)),
+            new NullCase("median(value)", "value", list -> list.median(NULL_TO_DOUBLE)),
+            new NullCase("min(key)", "key", list -> list.min(NULL_KEY)),
+            new NullCase("max(key)", "key", list -> list.max(NULL_KEY)),
+            new NullCase("mode(value)", "value",
+                    list -> list.mode((Function<String, String>) null)),
+            new NullCase("percentage(test, scale)", "test",
+                    list -> list.percentage(NULL_TEST, 2)),
+            new NullCase("percentageDecimal(test, scale)", "test",
+                    list -> list.percentageDecimal(NULL_TEST, 2)),
+            new NullCase("percentageDecimal(test, scale, null mode)", "mode",
+                    list -> list.percentageDecimal(ANY_TEXT, 2, NULL_ROUNDING)),
+            new NullCase("percentageDecimal(test, scale, mode)", "test",
+                    list -> list.percentageDecimal(NULL_TEST, 2, RoundingMode.HALF_UP)),
+            new NullCase("reduce(initial, null step)", "step",
+                    list -> list.reduce(0, (BiFunction<Integer, String, Integer>) null)),
+            new NullCase("every(test)", "test", list -> list.every(NULL_TEST)));
+
     /** A receiver that fails the test the moment any element or its size is read. */
     private static final class UnreadableList extends AbstractEnumerableList<String> {
 
@@ -152,6 +190,37 @@ class EnumerableListNullArgumentTest {
         EnumerableList<String> list = strings();
 
         assertEveryCaseThrowsNamedParameter(list);
+    }
+
+    // null arguments to the aggregate members
+
+    @Test
+    void nullAggregateArgumentThrowsNamedNullPointerExceptionOnNonEmptyReceiver() {
+        EnumerableList<String> list = strings("b", "a", "b");
+
+        assertEveryCaseThrowsNamedParameter(AGGREGATE_CASES, list);
+    }
+
+    @Test
+    void nullAggregateArgumentThrowsNamedNullPointerExceptionOnEmptyReceiver() {
+        EnumerableList<String> list = strings();
+
+        assertEveryCaseThrowsNamedParameter(AGGREGATE_CASES, list);
+    }
+
+    // a null initial value is a value, not an argument error
+
+    @Test
+    void nullInitialValueReachesTheFirstReduceStep() {
+        EnumerableList<String> list = strings("b", "a");
+        List<String> carries = new ArrayList<>();
+
+        assertDoesNotThrow(() -> list.<String>reduce(null, (carry, item) -> {
+            carries.add(carry);
+            return item;
+        }));
+
+        assertEquals(asList(null, "b"), carries);
     }
 
     // receiver after a rejected call

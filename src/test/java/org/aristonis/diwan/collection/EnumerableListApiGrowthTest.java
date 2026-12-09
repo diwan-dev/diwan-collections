@@ -9,16 +9,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListApiGrowthTest {
 
     private static final List<String> NEW_NAMES = Arrays.asList(
+            "sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
+            "percentage", "percentageDecimal", "reduce", "every");
+
+    private static final List<String> SLICING_NAMES = Arrays.asList(
             "take", "skip", "slice", "nth", "forPage", "takeUntil", "takeWhile",
             "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
 
@@ -28,17 +41,25 @@ class EnumerableListApiGrowthTest {
             "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
             "applyWhen", "applyUnless", "concat", "reverse", "zip", "pad",
             "stream", "count", "findFirst", "findLast", "lastWhere", "firstOrFail",
-            "sole", "containsWhere", "doesntContainWhere", "isNotEmpty", "search");
+            "sole", "containsWhere", "doesntContainWhere", "isNotEmpty", "search",
+            "take", "skip", "slice", "nth", "forPage", "takeUntil", "takeWhile",
+            "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
 
     private static final List<String> TWO_OVERLOAD_NAMES = Arrays.asList(
+            "sumDecimal", "mode", "percentageDecimal");
+
+    private static final List<String> SLICING_TWO_OVERLOAD_NAMES = Arrays.asList(
             "slice", "nth", "sliding");
 
-    private static final int NEW_DECLARATION_COUNT = 17;
+    private static final int NEW_DECLARATION_COUNT = 15;
 
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
             "intersect", "diffUsing", "diffAssoc", "intersectUsing",
-            "when", "unless", "reversed", "chunkBy", "takeLast");
+            "when", "unless", "reversed", "chunkBy", "takeLast",
+            "average", "avgDecimal", "sumOrFail", "avgOrFail", "minOrFail", "maxOrFail",
+            "minUsing", "maxUsing", "reduceWithKeys", "reduceSpread", "reduceInto",
+            "sumInt", "summarize", "some");
 
     private static List<Method> declaredNamed(Class<?> type, String name) {
         return Arrays.stream(type.getDeclaredMethods())
@@ -154,13 +175,136 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
-    void newNamesDeclareSeventeenMembersInTotal() {
+    void newNamesDeclareFifteenMembersInTotal() {
         int total = 0;
         for (String name : NEW_NAMES) {
             total += declaredNamed(EnumerableList.class, name).size();
         }
 
         assertEquals(NEW_DECLARATION_COUNT, total);
+    }
+
+    @Test
+    void slicingNamesKeepTheirOverloadCounts() {
+        for (String name : SLICING_NAMES) {
+            int expected = SLICING_TWO_OVERLOAD_NAMES.contains(name) ? 2 : 1;
+            assertEquals(expected, declaredNamed(EnumerableList.class, name).size(),
+                    name + " overload count");
+        }
+    }
+
+    @Test
+    void slicingMembersAreDeclaredDefaultAndNotStatic() {
+        for (String name : SLICING_NAMES) {
+            assertFalse(declaredNamed(EnumerableList.class, name).isEmpty(),
+                    name + " is not declared");
+            for (Method method : declaredNamed(EnumerableList.class, name)) {
+                assertTrue(method.isDefault(), method + " is not a default method");
+                assertFalse(Modifier.isStatic(method.getModifiers()), method + " is static");
+            }
+        }
+    }
+
+    @Test
+    void newNamesAreNotMethodNamesOfJavaUtilList() {
+        List<String> listNames = publicMethodNames(List.class);
+
+        for (String name : NEW_NAMES) {
+            assertFalse(listNames.contains(name), name + " is a java.util.List method");
+        }
+    }
+
+    private static Method declaredWith(String name, Class<?>... parameterTypes) {
+        List<Method> matches = declaredNamed(EnumerableList.class, name).stream()
+                .filter(method -> Arrays.equals(method.getParameterTypes(), parameterTypes))
+                .collect(Collectors.toList());
+        assertEquals(1, matches.size(),
+                name + Arrays.toString(parameterTypes) + " declaration count");
+        return matches.get(0);
+    }
+
+    private static void assertSignature(
+            Class<?> returnType, String name, Class<?>... parameterTypes) {
+        assertEquals(returnType, declaredWith(name, parameterTypes).getReturnType(),
+                name + Arrays.toString(parameterTypes) + " return type");
+    }
+
+    @Test
+    void sumTakesAToLongFunctionAndReturnsLong() {
+        assertSignature(long.class, "sum", ToLongFunction.class);
+    }
+
+    @Test
+    void sumHasNoZeroArgumentOverload() {
+        assertEquals(1, declaredNamed(EnumerableList.class, "sum").size());
+        assertTrue(declaredNamed(EnumerableList.class, "sum").stream()
+                .noneMatch(method -> method.getParameterCount() == 0));
+    }
+
+    @Test
+    void sumDoubleTakesAToDoubleFunctionAndReturnsDouble() {
+        assertSignature(double.class, "sumDouble", ToDoubleFunction.class);
+    }
+
+    @Test
+    void sumDecimalDeclaresScaleAndScaleWithRoundingOverloads() {
+        assertSignature(BigDecimal.class, "sumDecimal", Function.class, int.class);
+        assertSignature(BigDecimal.class, "sumDecimal",
+                Function.class, int.class, RoundingMode.class);
+    }
+
+    @Test
+    void avgTakesAToDoubleFunctionAndReturnsOptionalDouble() {
+        assertSignature(OptionalDouble.class, "avg", ToDoubleFunction.class);
+    }
+
+    @Test
+    void medianTakesAToDoubleFunctionAndReturnsOptionalDouble() {
+        assertSignature(OptionalDouble.class, "median", ToDoubleFunction.class);
+    }
+
+    @Test
+    void minTakesAFunctionAndReturnsOptional() {
+        assertSignature(Optional.class, "min", Function.class);
+    }
+
+    @Test
+    void maxTakesAFunctionAndReturnsOptional() {
+        assertSignature(Optional.class, "max", Function.class);
+    }
+
+    @Test
+    void modeDeclaresNoArgumentAndFunctionOverloadsReturningAList() {
+        assertSignature(EnumerableList.class, "mode");
+        assertSignature(EnumerableList.class, "mode", Function.class);
+    }
+
+    @Test
+    void percentageTakesAPredicateAndScaleAndReturnsOptionalDouble() {
+        assertSignature(OptionalDouble.class, "percentage", Predicate.class, int.class);
+    }
+
+    @Test
+    void percentageDecimalDeclaresScaleAndScaleWithRoundingOverloads() {
+        assertSignature(Optional.class, "percentageDecimal", Predicate.class, int.class);
+        assertSignature(Optional.class, "percentageDecimal",
+                Predicate.class, int.class, RoundingMode.class);
+    }
+
+    @Test
+    void reduceTakesAnInitialValueAndABiFunctionAndReturnsObject() {
+        assertSignature(Object.class, "reduce", Object.class, BiFunction.class);
+    }
+
+    @Test
+    void reduceHasNoOneArgumentOverload() {
+        assertTrue(declaredNamed(EnumerableList.class, "reduce").stream()
+                .noneMatch(method -> method.getParameterCount() == 1));
+    }
+
+    @Test
+    void everyTakesAPredicateAndReturnsBoolean() {
+        assertSignature(boolean.class, "every", Predicate.class);
     }
 
     @Test

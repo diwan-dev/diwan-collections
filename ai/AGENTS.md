@@ -52,8 +52,8 @@ Always:
   `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
   `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`); `NULL_FLAT_MAP_RESULT` (`index`);
   `NULL_CALLBACK_RESULT` (`member`, `argument`); `GROUP_COUNT_TOO_SMALL` (`groups`);
-  `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`). That is all ten. Match on the code, not
-  the message text.
+  `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
+  `SCALE_TOO_SMALL` (`scale`). That is all twelve. Match on the code, not the message text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -109,6 +109,15 @@ Always:
   the `EnumerableList` interface.
 - Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant
   time.
+- Expect `sum` to be exact; an overflow throws `SUM_OVERFLOW`. Use `sumDouble` only for IEEE
+  floating-point sums, and send money to `sumDecimal`.
+- Expect `avg` and `median` to return `OptionalDouble`.
+- Expect `min` and `max` to return the key of the element and to skip nulls.
+- Expect `mode` to skip nulls and to return all tied values.
+- Pass a scale to `percentage`; a negative scale throws `SCALE_TOO_SMALL`. `percentageDecimal`
+  returns the exact `BigDecimal` form, is not capped, and throws `SCALE_TOO_SMALL` too.
+- Pass an initial value to `reduce`.
+- Expect `every` to be true for an empty list.
 - Import only from `org.aristonis.diwan.collection`.
 
 Never:

@@ -5,6 +5,8 @@
 // --- about end ---
 package org.aristonis.diwan.collection;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -13,12 +15,15 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
@@ -1338,5 +1343,338 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      */
     default EnumerableList<EnumerableList<T>> sliding(int size, int step) {
         return ListChunking.sliding(this, size, step);
+    }
+
+    /**
+     * Adds the long value of every element, in list order.
+     *
+     * <p>The arithmetic is exact: a running total may pass the long range and come back, and
+     * only the exact total is checked. For example, with values {@code Long.MAX_VALUE}, 1 and
+     * -1 the sum is {@code Long.MAX_VALUE}. Every element is read before the total is checked.
+     * An empty list gives 0. Null elements reach the callback. For a double-valued number use
+     * {@code sumDouble} and for money use {@code sumDecimal}.
+     *
+     * @param value the function that gives the long value of one element
+     * @return the exact total, or 0 for an empty list
+     * @throws NullPointerException if {@code value} is null
+     * @throws DiwanCollectionsException with code {@code SUM_OVERFLOW} if the exact total is
+     *     outside the long range, after every element was read
+     */
+    default long sum(ToLongFunction<? super T> value) {
+        return ListAggregates.sum(this, value);
+    }
+
+    /**
+     * Adds the double value of every element, in list order, with plain IEEE addition.
+     *
+     * <p>The total starts at 0.0 and no compensation is applied, so the result depends on the
+     * order of the elements. For example, the values 0.1 and 0.2 give 0.30000000000000004.
+     * Infinity and NaN are results, not errors: a sum that overflows gives infinity, and a NaN
+     * element gives NaN. A long above 2^53 loses its last digits when it is read as a double.
+     * An empty list gives 0.0. Null elements reach the callback. For money use
+     * {@code sumDecimal}, and for an exact long total use {@code sum}.
+     *
+     * @param value the function that gives the double value of one element
+     * @return the IEEE total, or 0.0 for an empty list
+     * @throws NullPointerException if {@code value} is null
+     */
+    default double sumDouble(ToDoubleFunction<? super T> value) {
+        return ListAggregates.sumDouble(this, value);
+    }
+
+    /**
+     * Adds the decimal value of every element and rounds the total half up.
+     *
+     * <p>The values are added exactly, and the total is rounded once at the end, so
+     * {@code [0.125, 0.125]} at scale 2 gives 0.25. The rounding mode is HALF_UP.
+     * An empty list gives zero at the scale.
+     * Null elements reach the callback. A null value from the callback throws
+     * {@code NULL_CALLBACK_RESULT} and the walk stops. A scale below 0 throws
+     * {@code SCALE_TOO_SMALL} before the list is read; scale 0 is accepted. The scale is the
+     * caller's size request and is not capped: a huge scale may take long or exhaust memory,
+     * and {@code Integer.MAX_VALUE} throws the JDK {@code ArithmeticException}.
+     *
+     * @param value the function that gives the decimal value of one element
+     * @param scale the number of fraction digits of the result
+     * @return the total at the scale, or zero at the scale for an empty list
+     * @throws NullPointerException if {@code value} is null
+     * @throws DiwanCollectionsException with {@code SCALE_TOO_SMALL} if {@code scale} is below
+     *     0, or {@code NULL_CALLBACK_RESULT} if {@code value} returns null
+     * @throws ArithmeticException if the JDK cannot build a result of the requested scale
+     */
+    default BigDecimal sumDecimal(Function<? super T, ? extends BigDecimal> value, int scale) {
+        return ListAggregates.sumDecimal(this, value, scale, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Adds the decimal value of every element and rounds the total with the given mode.
+     *
+     * <p>The values are added exactly, and the total is rounded once at the end, so
+     * {@code [0.125, 0.125]} at scale 2 gives 0.25. {@code UNNECESSARY} throws the JDK
+     * {@code ArithmeticException} when rounding is needed.
+     * An empty list gives zero at the scale.
+     * Null elements reach the callback. A null value from the callback throws
+     * {@code NULL_CALLBACK_RESULT} and the walk stops. A scale below 0 throws
+     * {@code SCALE_TOO_SMALL} before the list is read; scale 0 is accepted. The scale is the
+     * caller's size request and is not capped: a huge scale may take long or exhaust memory,
+     * and {@code Integer.MAX_VALUE} throws the JDK {@code ArithmeticException}.
+     *
+     * @param value the function that gives the decimal value of one element
+     * @param scale the number of fraction digits of the result
+     * @param mode the rounding mode of the final step
+     * @return the total at the scale, or zero at the scale for an empty list
+     * @throws NullPointerException if {@code value} or {@code mode} is null
+     * @throws DiwanCollectionsException with {@code SCALE_TOO_SMALL} if {@code scale} is below
+     *     0, or {@code NULL_CALLBACK_RESULT} if {@code value} returns null
+     * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed,
+     *     or if the JDK cannot build a result of the requested scale
+     */
+    default BigDecimal sumDecimal(
+            Function<? super T, ? extends BigDecimal> value, int scale, RoundingMode mode) {
+        return ListAggregates.sumDecimal(this, value, scale, mode);
+    }
+
+    /**
+     * Averages the double value of every element, in list order.
+     *
+     * <p>The mean is the plain double sum divided by the element count, so the result is always
+     * a double. For example, the values 4 and 2 give 3.0. The sum uses plain IEEE addition, so
+     * a long above 2^53 loses its last digits when it is read as a double, and a huge sum can
+     * reach infinity. An empty list gives an empty {@link OptionalDouble}. Null
+     * elements reach the callback, and a null {@code Integer} unboxed in the callback throws
+     * {@link NullPointerException}.
+     *
+     * @param value the function that gives the double value of one element
+     * @return the mean of the values, or an empty optional for an empty list
+     * @throws NullPointerException if {@code value} is null
+     */
+    default OptionalDouble avg(ToDoubleFunction<? super T> value) {
+        return ListAggregates.avg(this, value);
+    }
+
+    /**
+     * Picks the middle double value of the list, in {@link Double} order.
+     *
+     * <p>The values are sorted in {@link Double} order, so {@code NaN} counts as the largest
+     * value and sorts last, and {@code -0.0} sorts before {@code 0.0}. An odd count returns the
+     * middle value. An even count returns the mean of the two middle values by a rule that
+     * cannot overflow for finite values: the values -{@link Double#MAX_VALUE} and
+     * {@link Double#MAX_VALUE} give 0.0. The result is always a double, so the values 0 and 3
+     * give 1.5 and the values 1 and 3 give 2.0. Two equal infinite middle values give that
+     * infinity. Opposite infinite middle values give {@code NaN}, and an infinite middle value
+     * with a finite partner gives that infinity, so the values {@code -Infinity} and {@code 5}
+     * give {@code -Infinity}. Because {@code NaN} counts as the largest value, the result may be
+     * finite while a {@code NaN} is present. An empty list gives an empty
+     * {@link OptionalDouble}. The list is not changed. Storage grows with the element count, one
+     * double per element. Null elements reach the callback, and a null {@code Integer} unboxed
+     * in the callback throws
+     * {@link NullPointerException}.
+     *
+     * @param value the function that gives the double value of one element
+     * @return the middle of the values, or an empty optional for an empty list
+     * @throws NullPointerException if {@code value} is null
+     */
+    default OptionalDouble median(ToDoubleFunction<? super T> value) {
+        return ListAggregates.median(this, value);
+    }
+
+    /**
+     * Finds the smallest key value of the list, in {@link Comparable} order.
+     *
+     * <p>The result is the key value, not the element. For example, the keys 3, 1 and 2 give 1.
+     * The order is the one of {@link #sortBy(Function)}: for {@link Double} keys {@code NaN}
+     * counts as the largest value and {@code -0.0} comes before {@code 0.0}. The key function
+     * runs once per element. A null key is skipped, so an empty list, or a list where every key
+     * is null, gives an empty {@link Optional}. The first of equal keys is returned.
+     * {@code min(x -> x)} gives the smallest element of a {@link Comparable} element type.
+     * Null elements reach the callback. An exception of {@code compareTo} passes through.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of one element
+     * @return the smallest key, or an empty optional when there is no non-null key
+     * @throws NullPointerException if {@code key} is null
+     */
+    default <K extends Comparable<? super K>> Optional<K> min(
+            Function<? super T, ? extends K> key) {
+        return ListAggregates.min(this, key);
+    }
+
+    /**
+     * Finds the largest key value of the list, in {@link Comparable} order.
+     *
+     * <p>The result is the key value, not the element. For example, the keys 3, 1 and 2 give 3.
+     * The order is the one of {@link #sortBy(Function)}: for {@link Double} keys {@code NaN}
+     * counts as the largest value and {@code -0.0} comes before {@code 0.0}. The key function
+     * runs once per element. A null key is skipped, so an empty list, or a list where every key
+     * is null, gives an empty {@link Optional}. The first of equal keys is returned.
+     * {@code max(x -> x)} gives the largest element of a {@link Comparable} element type.
+     * Null elements reach the callback. An exception of {@code compareTo} passes through.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of one element
+     * @return the largest key, or an empty optional when there is no non-null key
+     * @throws NullPointerException if {@code key} is null
+     */
+    default <K extends Comparable<? super K>> Optional<K> max(
+            Function<? super T, ? extends K> key) {
+        return ListAggregates.max(this, key);
+    }
+
+    /**
+     * Finds the most common elements of the list, counted by sameness.
+     *
+     * <p>Elements are grouped by {@code equals}, or by the key of {@code sameness} in a subclass
+     * of {@link AbstractEnumerableList}, which must be a pure function. The result holds the
+     * first-seen element of every group with the highest count, in first-seen order. For example,
+     * {@code [1, 2, 2, 3, 3]} gives {@code [2, 3]}, and a list of distinct elements gives all of
+     * them. Null elements are skipped, so an empty list, or a list of only nulls, gives an empty
+     * list.
+     *
+     * <p>A subclass of {@link AbstractEnumerableList} gets the result from {@code newList},
+     * called once per call, also for an empty result. Otherwise the result is a plain read-only
+     * list, never the receiver.
+     *
+     * @return a list of the most common elements
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if
+     *     {@code newList} returns {@code null}
+     */
+    default EnumerableList<T> mode() {
+        return ListAggregates.mode(this);
+    }
+
+    /**
+     * Finds the most common mapped values of the list.
+     *
+     * <p>Each element is mapped by the function and the values are grouped by {@code equals}.
+     * The result holds the first-seen value of every group with the highest count, in first-seen
+     * order. For example, the lengths of {@code ["a", "bb", "cc", "d"]} give {@code [1, 2]}.
+     * A null value is skipped, so an empty list, or a list where every value is null, gives an
+     * empty list. Null elements reach the callback.
+     *
+     * <p>The result is a plain read-only list, whatever the subclass; {@code newList} is not
+     * called.
+     *
+     * @param <K> the value type
+     * @param value the function that gives the value of one element
+     * @return a list of the most common values
+     * @throws NullPointerException if {@code value} is null
+     */
+    default <K> EnumerableList<K> mode(Function<? super T, ? extends K> value) {
+        return ListAggregates.mode(this, value);
+    }
+
+    /**
+     * Gives the share of the elements that pass the test, as a percentage.
+     *
+     * <p>The share is the matches over the size times 100, an exact division rounded half-up to
+     * the scale and then converted to a double. For example, 23 matches in 40 elements at scale 0
+     * give 58.0. The scale is required. The work does not grow with the scale: digits a double
+     * cannot hold are not computed, and the result is the same.
+     * {@link #percentageDecimal(Predicate, int)} is the exact {@link BigDecimal} form.
+     * An empty list gives an empty {@link OptionalDouble}, after the scale check.
+     * The test sees null elements and is called once per element.
+     *
+     * @param test the test that picks the counted elements
+     * @param scale the number of decimal digits to round to
+     * @return the percentage, or an empty optional for an empty list
+     * @throws NullPointerException if {@code test} is null
+     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     *     below zero
+     */
+    default OptionalDouble percentage(Predicate<? super T> test, int scale) {
+        return ListAggregates.percentage(this, test, scale);
+    }
+
+    /**
+     * Gives the share of the elements that pass the test, as an exact percentage rounded half-up.
+     *
+     * <p>The share is the matches times 100 over the size, as a {@link BigDecimal} with exactly
+     * the asked scale. For example, 1 match in 3 elements at scale 2 gives 33.33. An empty list
+     * gives an empty {@link Optional}, after the argument checks. A scale below zero throws
+     * before the list is read. The test sees null elements and is called
+     * once per element. Neither {@code newList} nor sameness is called. {@code percentage} is the
+     * double form.
+     *
+     * <p>The scale is the caller's size request and is not capped: a huge scale may take long or
+     * exhaust memory, and {@code Integer.MAX_VALUE} throws the JDK {@link ArithmeticException}.
+     *
+     * @param test the test that picks the counted elements
+     * @param scale the number of decimal digits to keep
+     * @return the percentage, or an empty optional for an empty list
+     * @throws NullPointerException if {@code test} is null
+     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     *     below zero
+     * @throws ArithmeticException if the scale is one the JDK cannot build
+     */
+    default Optional<BigDecimal> percentageDecimal(Predicate<? super T> test, int scale) {
+        return ListAggregates.percentageDecimal(this, test, scale, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Gives the share of the elements that pass the test, as an exact percentage with a rounding
+     * mode.
+     *
+     * <p>The share is the matches times 100 over the size, as a {@link BigDecimal} with exactly
+     * the asked scale, rounded by {@code mode}. For example, 1 match in 3 elements at scale 2
+     * gives 33.33 with {@code HALF_UP}. With {@code UNNECESSARY} an exact share is returned and
+     * a share that needs rounding throws the JDK {@link ArithmeticException}. An empty list
+     * gives an empty {@link Optional}, after the argument checks. A scale below zero throws
+     * before the list is read. The test sees null elements and is called once per element.
+     * Neither {@code newList} nor sameness is called. {@code percentage} is the double form.
+     *
+     * <p>The scale is the caller's size request and is not capped: a huge scale may take long or
+     * exhaust memory, and {@code Integer.MAX_VALUE} throws the JDK {@link ArithmeticException}.
+     *
+     * @param test the test that picks the counted elements
+     * @param scale the number of decimal digits to keep
+     * @param mode the rounding mode
+     * @return the percentage, or an empty optional for an empty list
+     * @throws NullPointerException if {@code test} or {@code mode} is null
+     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     *     below zero
+     * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed,
+     *     or the scale is one the JDK cannot build
+     */
+    default Optional<BigDecimal> percentageDecimal(
+            Predicate<? super T> test, int scale, RoundingMode mode) {
+        return ListAggregates.percentageDecimal(this, test, scale, mode);
+    }
+
+    /**
+     * Folds the elements into one value, starting from the initial value.
+     *
+     * <p>The step receives the carry and the next element, in list order. Its result becomes
+     * the next carry, so {@code reduce(0, (sum, n) -> sum + n)} on the list {@code [1, 2, 3]}
+     * gives 6. The initial value is required and may be {@code null}. An empty list returns the
+     * initial value and never calls the step. A step may return {@code null}, and that null is
+     * passed to the next step as the carry. A {@code null} element is passed to the step like
+     * any other. The list is read in one pass, and there is no key argument and no
+     * one-argument form.
+     *
+     * @param <R> the result type
+     * @param initial the value the fold starts from, may be {@code null}
+     * @param step the function that combines the carry with each element
+     * @return the last carry, or {@code initial} for an empty list
+     * @throws NullPointerException if {@code step} is {@code null}
+     */
+    default <R> R reduce(R initial, BiFunction<? super R, ? super T, ? extends R> step) {
+        return ListFlow.reduce(this, initial, step);
+    }
+
+    /**
+     * Tells whether every element passes the test.
+     *
+     * <p>The walk stops at the first element the test rejects, so later elements are not
+     * tested. An empty list gives {@code true}, because no element fails. A caller who means
+     * at least one element and all of them passing adds {@code isNotEmpty()}. A {@code null}
+     * element is passed to the test like any other.
+     *
+     * @param test the test each element must pass
+     * @return {@code true} for an empty list or when every element passes, {@code false} at
+     *     the first element that fails
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default boolean every(Predicate<? super T> test) {
+        return ListFlow.every(this, test);
     }
 }

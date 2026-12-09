@@ -130,6 +130,32 @@ final class CollectionErrors {
     }
 
     /**
+     * Builds the error for a sum that overflows a long.
+     *
+     * @return the error carrying {@code SUM_OVERFLOW}
+     */
+    static DiwanCollectionsException sumOverflow() {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.SUM_OVERFLOW,
+                "sum overflows a long",
+                context());
+    }
+
+    /**
+     * Builds the error for a scale below zero.
+     *
+     * @param member the name of the operation that rejected the scale
+     * @param scale the requested scale
+     * @return the error carrying {@code SCALE_TOO_SMALL}
+     */
+    static DiwanCollectionsException scaleTooSmall(String member, int scale) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.SCALE_TOO_SMALL,
+                member + " scale must be at least 0: " + scale,
+                context("scale", scale));
+    }
+
+    /**
      * Builds an insertion-ordered context map from alternating keys and values.
      *
      * @param pairs the keys and values in turn, each key a {@code String}

@@ -51,9 +51,11 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      *
      * <p>The library calls this method from the thread that runs the operation, once per result
      * list (twice for {@code partition}), once per inner list for {@code chunk},
-     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding}, and not at all for an
-     * empty result of those. The argument is a working list the library no longer changes. It holds
-     * exactly the result elements in order, and it may include {@code null}.
+     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding}, and not at all
+     * for an empty result of those. {@code mode()} calls it once per call, also for an empty
+     * result, and its result is never this list. The argument is a working list the library no
+     * longer changes. It holds exactly the result elements in order, and it may include
+     * {@code null}.
      *
      * <p>The return value must be a read-only list that holds exactly those elements in that
      * order, and it must not be this list. The default returns a plain read-only list. The method
@@ -66,14 +68,18 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * {@code reject}, {@code concat}, {@code reverse}, {@code partition}, {@code take},
      * {@code skip}, {@code slice}, {@code nth}, {@code forPage}, {@code takeUntil},
      * {@code takeWhile}, {@code skipUntil}, {@code skipWhile}, {@code chunk}, {@code chunkWhile},
-     * {@code split}, {@code splitIn} and {@code sliding}. The outer list of {@code chunk},
-     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding} is a plain list and
-     * does not call this method. {@code pad}, {@code map}, {@code pluck}, {@code flatMap},
-     * {@code zip} and {@code duplicates(function)} never call it.
+     * {@code split}, {@code splitIn}, {@code sliding} and {@code mode()}. The outer list of
+     * {@code chunk}, {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding} is a
+     * plain list and does not call this method. {@code pad}, {@code map}, {@code pluck},
+     * {@code flatMap}, {@code zip} and {@code duplicates(function)} never call it. The scalar
+     * aggregates {@code sum}, {@code sumDouble}, {@code sumDecimal}, {@code avg}, {@code median},
+     * {@code min}, {@code max}, {@code percentage}, {@code percentageDecimal}, {@code reduce} and
+     * {@code every}, and {@code mode(Function)} never call it either: the aggregates return a
+     * scalar, and {@code mode(Function)} returns a list built without this method.
      *
      * <p>A {@code null} return throws a {@code DiwanCollectionsException} with the code
-     * {@code NULL_CALLBACK_RESULT}, the member set to the operation name and the argument set to
-     * {@code newList}.
+     * {@code NULL_CALLBACK_RESULT}, the member set to the operation name (mode for {@code mode()})
+     * and the argument set to {@code newList}.
      *
      * @param elements the elements of the result, in order
      * @return the read-only result list
@@ -86,15 +92,16 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * Returns the key that decides whether two elements count as the same.
      *
      * <p>{@code unique()}, {@code duplicates()}, {@code diff} and {@code intersection} call it for
-     * the elements of this list and for the elements of the other iterable, and compare the keys
-     * with {@code equals} and {@code hashCode}.
+     * the elements of this list and for the elements of the other iterable, and {@code mode()}
+     * calls it once per non-null element of this list. All of them compare the keys with
+     * {@code equals} and {@code hashCode}.
      *
      * <p>The method must be a pure function of the element: the same key for equal use and no side
      * effects. It must accept any object, including {@code null} and objects of other types. A
      * {@code null} result is replaced by the element itself. The default returns the element.
      *
      * <p>{@code unique(function)}, {@code duplicates(function)}, {@code contains},
-     * {@code indexOf} and {@code equals} never call it.
+     * {@code indexOf}, {@code equals} and {@code mode(Function)} never call it.
      *
      * @param element an element of this list or of the other iterable, possibly null
      * @return the key of the element

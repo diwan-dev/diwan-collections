@@ -1,10 +1,11 @@
 // --- about start ---
 // desc: Runs caller code over a list and its branches.
-// outline: each, eachWhile, tap, pipe, applyWhen, applyUnless
+// outline: each, eachWhile, tap, pipe, reduce, every, applyWhen, applyUnless
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -179,5 +180,53 @@ final class ListFlow {
                     member, runCallback ? "callback" : "otherwise");
         }
         return result;
+    }
+
+    /**
+     * Folds the elements of a list into one value, in list order.
+     *
+     * @param source the list to walk
+     * @param initial the value the fold starts from, may be {@code null}
+     * @param step the function that combines the carry with each element
+     * @param <T> element type
+     * @param <R> result type
+     * @return the last carry, or {@code initial} for an empty list
+     * @throws NullPointerException if {@code step} is {@code null}
+     */
+    static <T, R> R reduce(
+            EnumerableList<T> source,
+            R initial,
+            BiFunction<? super R, ? super T, ? extends R> step) {
+        Objects.requireNonNull(step, "step");
+        R carry = initial;
+        for (T element : source) {
+            carry = step.apply(carry, element);
+        }
+        return carry;
+    }
+
+    /**
+     * Tells whether every element passes the test.
+     *
+     * <p>The walk stops at the first element the test rejects, so later elements are not
+     * tested. An empty list gives {@code true}, because no element fails. A caller who means
+     * at least one element and all of them passing adds {@code isNotEmpty()}. A {@code null}
+     * element is passed to the test like any other.
+     *
+     * @param source the list to walk
+     * @param test the test each element must pass
+     * @param <T> element type
+     * @return {@code true} for an empty list or when every element passes, {@code false} at
+     *     the first element that fails
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    static <T> boolean every(EnumerableList<T> source, Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        for (T element : source) {
+            if (!test.test(element)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

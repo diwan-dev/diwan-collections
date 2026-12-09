@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class DiwanCollectionsErrorCodeTest {
 
     @Test
-    void valuesListTheTenCodesInOrder() {
+    void valuesListTheTwelveCodesInOrder() {
         List<String> names = Arrays.stream(DiwanCollectionsErrorCode.values())
                 .map(Enum::name)
                 .collect(Collectors.toList());
@@ -44,7 +44,9 @@ class DiwanCollectionsErrorCodeTest {
                         "NULL_CALLBACK_RESULT",
                         "GROUP_COUNT_TOO_SMALL",
                         "STEP_TOO_SMALL",
-                        "SIZE_TOO_SMALL"),
+                        "SIZE_TOO_SMALL",
+                        "SUM_OVERFLOW",
+                        "SCALE_TOO_SMALL"),
                 names);
     }
 
@@ -81,6 +83,8 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL.kind());
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.STEP_TOO_SMALL.kind());
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.SIZE_TOO_SMALL.kind());
+        assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.SUM_OVERFLOW.kind());
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.SCALE_TOO_SMALL.kind());
     }
 
     @Test
@@ -96,6 +100,8 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(List.of("groups"), keys(DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL));
         assertEquals(List.of("step"), keys(DiwanCollectionsErrorCode.STEP_TOO_SMALL));
         assertEquals(List.of("size"), keys(DiwanCollectionsErrorCode.SIZE_TOO_SMALL));
+        assertEquals(List.of(), keys(DiwanCollectionsErrorCode.SUM_OVERFLOW));
+        assertEquals(List.of("scale"), keys(DiwanCollectionsErrorCode.SCALE_TOO_SMALL));
     }
 
     @Test
@@ -112,7 +118,7 @@ class DiwanCollectionsErrorCodeTest {
             codes.add(code.code());
         }
 
-        assertEquals(10, codes.size());
+        assertEquals(12, codes.size());
     }
 
     @Test

@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Twelve default methods on `EnumerableList` that total or summarise a list: `sum`, `sumDouble`,
+  `sumDecimal` (two forms), `avg`, `median`, `min`, `max`, `mode` (two forms), `percentage`,
+  `percentageDecimal` (two forms), `reduce` and `every`.
+- Two error codes: `SUM_OVERFLOW` and `SCALE_TOO_SMALL`.
 - Fourteen default methods on `EnumerableList`: `sortBy` (two forms), `sortUsing`, `unique` (two
   forms), `duplicates` (two forms), `diff`, `intersection`, `partition`, `pluck`, `implode` (two
   forms) and `join`.
