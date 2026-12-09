@@ -23,6 +23,8 @@ class ModuleDescriptorTest {
     private static final String MODULE_NAME = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
     private static final String DESCRIPTOR_FILE = "module-info.class";
+    private static final String JAVA_BASE_MODULE = "java.base";
+    private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
 
     @Test
     void descriptorNamesTheCollectionModule() throws Exception {
@@ -68,7 +70,7 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void moduleRequiresOnlyJavaBase() throws Exception {
+    void moduleRequiresExactlyJavaBaseAndContracts() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
@@ -78,7 +80,23 @@ class ModuleDescriptorTest {
                 .collect(Collectors.toSet());
 
         // Assert
-        assertEquals(Set.of("java.base"), required);
+        assertEquals(Set.of(JAVA_BASE_MODULE, CONTRACTS_MODULE), required);
+    }
+
+    @Test
+    void contractsRequirementIsTransitive() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        Optional<ModuleDescriptor.Requires> contracts = descriptor.requires().stream()
+                .filter(requires -> requires.name().equals(CONTRACTS_MODULE))
+                .findFirst();
+
+        // Assert
+        assertTrue(contracts.isPresent());
+        assertTrue(contracts.get().modifiers()
+                .contains(ModuleDescriptor.Requires.Modifier.TRANSITIVE));
     }
 
     private static ModuleDescriptor readOwnDescriptor() throws IOException, URISyntaxException {

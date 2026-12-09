@@ -23,6 +23,7 @@ final class ListReshaping {
      * @param <T> the element type
      * @return both parts, in source order
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> Partition<T> partition(List<T> source, Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
@@ -35,7 +36,9 @@ final class ListReshaping {
                 failed.add(element);
             }
         }
-        return new Partition<>(EnumerableList.of(passed), EnumerableList.of(failed));
+        return new Partition<>(
+                ListResults.keep(source, passed, "partition"),
+                ListResults.keep(source, failed, "partition"));
     }
 
     /**
@@ -77,10 +80,11 @@ final class ListReshaping {
      * @param <T> the element type
      * @return the elements that pass, in source order
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> filter(List<T> source, Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
-        return select(source, test, true);
+        return select(source, test, true, "filter");
     }
 
     /**
@@ -91,10 +95,11 @@ final class ListReshaping {
      * @param <T> the element type
      * @return the elements that fail, in source order
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> reject(List<T> source, Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
-        return select(source, test, false);
+        return select(source, test, false, "reject");
     }
 
     /**
@@ -105,7 +110,8 @@ final class ListReshaping {
      * @param <T> the element type
      * @param <R> the result element type
      * @return every mapped element, in source order
-     * @throws NullPointerException if {@code mapper} is {@code null} or returns {@code null}
+     * @throws NullPointerException if {@code mapper} is {@code null}
+     * @throws DiwanCollectionsException if {@code mapper} returns {@code null}
      */
     static <T, R> EnumerableList<R> flatMap(
             List<T> source, Function<? super T, ? extends Iterable<? extends R>> mapper) {
@@ -115,7 +121,7 @@ final class ListReshaping {
         for (T element : source) {
             Iterable<? extends R> part = mapper.apply(element);
             if (part == null) {
-                throw new NullPointerException("flatMap result is null at index " + index);
+                throw CollectionErrors.nullFlatMapResult(index);
             }
             for (R item : part) {
                 out.add(item);
@@ -144,11 +150,12 @@ final class ListReshaping {
      * @param source the list to read
      * @param <T> the element type
      * @return the elements, last to first
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> reverse(List<T> source) {
         List<T> copy = copyOf(source);
         Collections.reverse(copy);
-        return EnumerableList.of(copy);
+        return ListResults.keep(source, copy, "reverse");
     }
 
     /**
@@ -161,7 +168,7 @@ final class ListReshaping {
      * @param <T> the element type
      * @return a copy of the source when its size already reaches the target, otherwise the
      *     padded list
-     * @throws IllegalArgumentException if the target size is too large
+     * @throws DiwanCollectionsException if the target size is too large
      */
     static <T> EnumerableList<T> pad(List<T> source, int size, T value) {
         // A long, because the magnitude of Integer.MIN_VALUE does not fit in an int.
@@ -170,7 +177,7 @@ final class ListReshaping {
             return EnumerableList.of(copyOf(source));
         }
         if (magnitude > MAX_LIST_SIZE) {
-            throw new IllegalArgumentException("pad size " + size + " is too large");
+            throw CollectionErrors.padSizeTooLarge(size);
         }
         int missing = (int) magnitude - source.size();
         List<T> out = new ArrayList<>((int) magnitude);
@@ -200,13 +207,13 @@ final class ListReshaping {
     }
 
     private static <T> EnumerableList<T> select(
-            List<T> source, Predicate<? super T> test, boolean keepWhen) {
+            List<T> source, Predicate<? super T> test, boolean keepWhen, String operation) {
         List<T> out = new ArrayList<>();
         for (T element : source) {
             if (test.test(element) == keepWhen) {
                 out.add(element);
             }
         }
-        return EnumerableList.of(out);
+        return ListResults.keep(source, out, operation);
     }
 }

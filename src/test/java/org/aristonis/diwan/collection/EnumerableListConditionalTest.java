@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -88,13 +89,17 @@ class EnumerableListConditionalTest {
     }
 
     @Test
-    void applyWhenCallbackReturningNullThrowsNamedException() {
+    void applyWhenCallbackReturningNullThrowsNullCallbackResultError() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.applyWhen(true, l -> null));
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class, () -> list.applyWhen(true, l -> null));
 
-        assertEquals("applyWhen callback returned null", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_CALLBACK_RESULT: applyWhen callback returned null",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, e.errorCode());
+        assertEquals(Map.of("member", "applyWhen", "argument", "callback"), e.context());
     }
 
     @Test
@@ -174,25 +179,33 @@ class EnumerableListConditionalTest {
     }
 
     @Test
-    void applyWhenOtherwiseReturningNullThrowsNamedException() {
+    void applyWhenOtherwiseReturningNullThrowsNullCallbackResultError() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class,
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class,
                 () -> list.applyWhen(false, l -> l.filter(s -> !s.equals("b")), l -> null));
 
-        assertEquals("applyWhen otherwise returned null", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_CALLBACK_RESULT: applyWhen otherwise returned null",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, e.errorCode());
+        assertEquals(Map.of("member", "applyWhen", "argument", "otherwise"), e.context());
     }
 
     @Test
-    void applyWhenWithOtherwiseCallbackReturningNullThrowsNamedException() {
+    void applyWhenWithOtherwiseCallbackReturningNullThrowsNullCallbackResultError() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class,
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class,
                 () -> list.applyWhen(true, l -> null, l -> l.reverse()));
 
-        assertEquals("applyWhen callback returned null", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_CALLBACK_RESULT: applyWhen callback returned null",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, e.errorCode());
+        assertEquals(Map.of("member", "applyWhen", "argument", "callback"), e.context());
     }
 
     @Test
@@ -270,13 +283,17 @@ class EnumerableListConditionalTest {
     }
 
     @Test
-    void applyUnlessCallbackReturningNullThrowsNamedException() {
+    void applyUnlessCallbackReturningNullThrowsNullCallbackResultError() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.applyUnless(false, l -> null));
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class, () -> list.applyUnless(false, l -> null));
 
-        assertEquals("applyUnless callback returned null", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_CALLBACK_RESULT: applyUnless callback returned null",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, e.errorCode());
+        assertEquals(Map.of("member", "applyUnless", "argument", "callback"), e.context());
     }
 
     @Test
@@ -325,14 +342,18 @@ class EnumerableListConditionalTest {
     }
 
     @Test
-    void applyUnlessOtherwiseReturningNullThrowsNamedException() {
+    void applyUnlessOtherwiseReturningNullThrowsNullCallbackResultError() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class,
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class,
                 () -> list.applyUnless(true, l -> l.filter(s -> !s.equals("b")), l -> null));
 
-        assertEquals("applyUnless otherwise returned null", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_CALLBACK_RESULT: applyUnless otherwise returned null",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, e.errorCode());
+        assertEquals(Map.of("member", "applyUnless", "argument", "otherwise"), e.context());
     }
 
     @Test

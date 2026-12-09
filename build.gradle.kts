@@ -4,6 +4,12 @@ plugins {
 
 description = "Diwan Collections: read-only sequences and lists that turn into JDK collections."
 
+dependencies {
+    // An api dependency, because DiwanException and ErrorCode appear in the public signatures.
+    // The version lives in gradle.properties.
+    api("org.aristonis:diwan-contracts:${property("diwanContractsVersion")}")
+}
+
 // Code-size report: lists main Java files over 500 code lines. It only reports; it never fails the build and
 // is not wired into check. The action keeps its values local, so the configuration cache can store the task.
 tasks.register("codeSize") {

@@ -150,13 +150,13 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param from the first value
      * @param to the last value
      * @return a new read-only list of the values from {@code from} to {@code to}
-     * @throws IllegalArgumentException if the range has more than {@link Integer#MAX_VALUE} values
+     * @throws DiwanCollectionsException with code {@code RANGE_TOO_LARGE} if the range has more
+     *     than {@link Integer#MAX_VALUE} values
      */
     static EnumerableList<Integer> range(int from, int to) {
         long size = Math.abs((long) to - from) + 1;
         if (size > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException(
-                    "Range from " + from + " to " + to + " has more than 2147483647 values.");
+            throw CollectionErrors.rangeTooLarge(from, to);
         }
         int step = from <= to ? 1 : -1;
         List<Integer> values = new ArrayList<>((int) size);
@@ -229,7 +229,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * Returns the first element, failing when the list is empty.
      *
      * @return the first element, which may be {@code null}
-     * @throws ItemNotFoundException if the list is empty
+     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list is empty
      */
     default T firstOrFail() {
         if (isEmpty()) {
@@ -246,7 +246,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param test the test applied to each element
      * @return the first matching element, which may be {@code null}
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws ItemNotFoundException if no element matches
+     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element matches
      */
     default T firstOrFail(Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
@@ -262,8 +262,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * Returns the only element, failing unless the list has exactly one.
      *
      * @return the only element, which may be {@code null}
-     * @throws ItemNotFoundException if the list is empty
-     * @throws MultipleItemsFoundException if the list has more than one element
+     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list is empty
+     * @throws MultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND} if the list has
+     *     more than one element
      */
     default T sole() {
         int size = size();
@@ -285,8 +286,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param test the test applied to each element
      * @return the only matching element, which may be {@code null}
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws ItemNotFoundException if no element matches
-     * @throws MultipleItemsFoundException if more than one element matches
+     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element matches
+     * @throws MultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND} if more than
+     *     one element matches
      */
     default T sole(Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
@@ -375,11 +377,17 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * per element. Use {@link #sortBy(Function, SortDirection)} for descending order;
      * nulls-first and multi-key orders go through {@link #sortUsing(Comparator)}.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param <K> the key type
      * @param key the function that gives the key of an element
      * @return a new read-only list with the elements in ascending key order
-     * @throws NullPointerException if {@code key} is {@code null}, or if it returns {@code null}
-     *     for an element; the message names the index of that element
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_SORT_KEY} if {@code key} returns
+     *     {@code null} for an element; the context names the index of that element
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
             Function<? super T, ? extends K> key) {
@@ -394,13 +402,18 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * computed once per element. Nulls-first and multi-key orders go through
      * {@link #sortUsing(Comparator)}.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param <K> the key type
      * @param key the function that gives the key of an element
      * @param direction the direction of the sort
      * @return a new read-only list with the elements in key order
-     * @throws NullPointerException if {@code key} or {@code direction} is {@code null}, or if
-     *     {@code key} returns {@code null} for an element; the message names the index of that
-     *     element
+     * @throws NullPointerException if {@code key} or {@code direction} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_SORT_KEY} if {@code key} returns
+     *     {@code null} for an element; the context names the index of that element
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
             Function<? super T, ? extends K> key, SortDirection direction) {
@@ -416,9 +429,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * {@code Comparator.comparing(...).thenComparing(...)}, and a nulls-first order is
      * {@code Comparator.nullsFirst(...)}.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param order the comparator that gives the order
      * @return a new read-only list with the elements in the comparator's order
      * @throws NullPointerException if {@code order} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> sortUsing(Comparator<? super T> order) {
         return ListSorting.sortUsing(this, order);
@@ -431,7 +449,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * and {@code 1L} differ and arrays compare by identity. A {@code null} element counts as one
      * value.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
+     *
      * @return a new read-only list in which every element occurs once, in the original order
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> unique() {
         return ListSetOperations.unique(this);
@@ -443,10 +468,17 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * <p>Keys are compared by {@code equals} and {@code hashCode}, and a {@code null} key counts
      * as one value. The result holds the original elements, not the keys.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
+     *
      * @param key the function that gives the key of an element
      * @return a new read-only list with one original element per distinct key, in the original
      *     order
      * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> unique(Function<? super T, ?> key) {
         return ListSetOperations.unique(this, key);
@@ -459,7 +491,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * and {@code 1L} differ and arrays compare by identity. A {@code null} element counts as one
      * value.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
+     *
      * @return a new read-only list of the repeated occurrences, in the original order
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> duplicates() {
         return ListSetOperations.duplicates(this);
@@ -470,6 +509,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      *
      * <p>Mapped values are compared by {@code equals} and {@code hashCode}, and a {@code null}
      * value counts as one value. The result holds the mapped values, not the original elements.
+     *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
      *
      * @param <R> the mapped value type
      * @param value the function that gives the value of an element
@@ -487,9 +528,16 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * once; a {@code null} in it matches {@code null} elements. Matching uses {@code equals} and
      * {@code hashCode}, not the {@code contains} of this list.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
+     *
      * @param others the elements to leave out
      * @return a new read-only list of the elements missing from {@code others}
      * @throws NullPointerException if {@code others} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> diff(Iterable<?> others) {
         return ListSetOperations.diff(this, others);
@@ -502,9 +550,16 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * once; a {@code null} in it matches {@code null} elements. Matching uses {@code equals} and
      * {@code hashCode}, not the {@code contains} of this list.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
+     *
      * @param others the elements to keep
      * @return a new read-only list of the elements present in {@code others}
      * @throws NullPointerException if {@code others} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> intersection(Iterable<?> others) {
         return ListSetOperations.intersection(this, others);
@@ -516,9 +571,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * <p>The test is called once per element. Each part keeps the original order, and both parts
      * always exist, even when one of them is empty.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param test the condition that decides which part an element goes to
      * @return the passed and the failed elements as a {@link Partition}
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default Partition<T> partition(Predicate<? super T> test) {
         return ListReshaping.partition(this, test);
@@ -529,6 +589,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      *
      * <p>The function result is kept for every element in order, so a {@code null} result stays in
      * the list. A {@code null} element is passed to the function like any other.
+     *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
      *
      * @param <R> the value type
      * @param property the function that reads the value of an element
@@ -591,9 +653,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * <p>The elements stay in their original order. A {@code null} element is passed to the test
      * like any other.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param test the test an element must pass to stay
      * @return a new read-only list of the accepted elements, in the original order
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> filter(Predicate<? super T> test) {
         return ListReshaping.filter(this, test);
@@ -605,9 +672,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * <p>The elements stay in their original order. A {@code null} element is passed to the test
      * like any other.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param test the test an element must fail to stay
      * @return a new read-only list of the rejected elements, in the original order
      * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> reject(Predicate<? super T> test) {
         return ListReshaping.reject(this, test);
@@ -618,6 +690,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      *
      * <p>This is the same operation as {@link #pluck(Function)} under the other name. The function
      * result is kept for every element in order, so a {@code null} result stays in the list.
+     *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
      *
      * @param <R> the value type
      * @param mapper the function that gives the value of an element
@@ -635,11 +709,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * {@code null} element inside a returned iterable is kept. A {@code null} result throws
      * {@code NullPointerException} with a message that names the index of the element.
      *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
+     *
      * @param <R> the value type
      * @param mapper the function that gives the iterable of an element
      * @return a new read-only list of all the returned elements, in order
-     * @throws NullPointerException if {@code mapper} is {@code null}, or if it returns {@code null}
-     *     for an element
+     * @throws NullPointerException if {@code mapper} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_FLAT_MAP_RESULT} if {@code mapper}
+     *     returns {@code null} for an element
      */
     default <R> EnumerableList<R> flatMap(
             Function<? super T, ? extends Iterable<? extends R>> mapper) {
@@ -718,7 +795,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param condition the flag choosing the branch
      * @param callback the transformation run when the condition is {@code true}
      * @return the callback result, or this list itself
-     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if {@code callback}
+     *     returns {@code null}
      */
     default EnumerableList<T> applyWhen(
             boolean condition, UnaryOperator<EnumerableList<T>> callback) {
@@ -738,8 +817,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param callback the transformation run when the condition is {@code true}
      * @param otherwise the transformation run when the condition is {@code false}
      * @return the result of the chosen transformation
-     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}, or the
-     *     chosen transformation returns {@code null}
+     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if the chosen
+     *     transformation returns {@code null}
      */
     default EnumerableList<T> applyWhen(
             boolean condition, UnaryOperator<EnumerableList<T>> callback,
@@ -759,7 +839,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param condition the flag choosing the branch
      * @param callback the transformation run when the condition is {@code false}
      * @return the callback result, or this list itself
-     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if {@code callback}
+     *     returns {@code null}
      */
     default EnumerableList<T> applyUnless(
             boolean condition, UnaryOperator<EnumerableList<T>> callback) {
@@ -779,8 +861,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * @param callback the transformation run when the condition is {@code false}
      * @param otherwise the transformation run when the condition is {@code true}
      * @return the result of the chosen transformation
-     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}, or the
-     *     chosen transformation returns {@code null}
+     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if the chosen
+     *     transformation returns {@code null}
      */
     default EnumerableList<T> applyUnless(
             boolean condition, UnaryOperator<EnumerableList<T>> callback,
@@ -795,9 +878,14 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * The iterable is read once, and an empty iterable or an empty list is fine. Concatenating a
      * list with itself doubles it.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @param items the elements to append, read once
      * @return a new list with the elements of this list and then the items
      * @throws NullPointerException if {@code items} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> concat(Iterable<? extends T> items) {
         return ListCombining.concat(this, items);
@@ -809,7 +897,12 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * <p>The result is a copy and this list is left unchanged. Null elements are kept, and an empty
      * list gives an empty list. This is not the JDK 21 {@code reversed} view of a list.
      *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
      * @return a new list with the elements, last to first
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> reverse() {
         return ListReshaping.reverse(this);
@@ -822,6 +915,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * for the side that has run out, and a {@code null} element is passed as it is. Two empty
      * sides give an empty list, and both iterables are read once. To combine more than two lists,
      * chain {@code zip} calls.
+     *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
      *
      * @param other the iterable that gives the right side of each pair, read once
      * @param combiner the function that builds one result from a left and a right element
@@ -842,11 +937,13 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      * taken without its sign, is not larger than the element count, including a size of zero, the
      * result is a plain copy. The value may be {@code null}.
      *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
+     *
      * @param size the target element count; its sign picks the side that is padded
      * @param value the value added, which may be {@code null}
      * @return a new list padded to the target size, or a copy of this list
-     * @throws IllegalArgumentException if the size is too large for a list, including
-     *     {@link Integer#MIN_VALUE} and {@link Integer#MAX_VALUE}
+     * @throws DiwanCollectionsException with code {@code PAD_SIZE_TOO_LARGE} if the size is too
+     *     large for a list, including {@link Integer#MIN_VALUE} and {@link Integer#MAX_VALUE}
      */
     default EnumerableList<T> pad(int size, T value) {
         return ListReshaping.pad(this, size, value);

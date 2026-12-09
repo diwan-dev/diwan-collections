@@ -89,7 +89,9 @@ final class ListFlow {
      * @param callback the transformation run when the condition is {@code true}
      * @param <T> element type
      * @return the callback result when the condition holds, otherwise {@code source}
-     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the callback
+     *     returns {@code null}
      */
     static <T> EnumerableList<T> applyWhen(
             EnumerableList<T> source, boolean condition,
@@ -106,8 +108,9 @@ final class ListFlow {
      * @param otherwise the transformation run when the condition is {@code false}
      * @param <T> element type
      * @return the result of the chosen transformation
-     * @throws NullPointerException if a callback is {@code null} or the chosen one returns
-     *     {@code null}
+     * @throws NullPointerException if a callback is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the chosen
+     *     callback returns {@code null}
      */
     static <T> EnumerableList<T> applyWhen(
             EnumerableList<T> source,
@@ -125,7 +128,9 @@ final class ListFlow {
      * @param callback the transformation run when the condition is {@code false}
      * @param <T> element type
      * @return the callback result when the condition does not hold, otherwise {@code source}
-     * @throws NullPointerException if {@code callback} is {@code null} or returns {@code null}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the callback
+     *     returns {@code null}
      */
     static <T> EnumerableList<T> applyUnless(
             EnumerableList<T> source, boolean condition,
@@ -142,8 +147,9 @@ final class ListFlow {
      * @param otherwise the transformation run when the condition is {@code true}
      * @param <T> element type
      * @return the result of the chosen transformation
-     * @throws NullPointerException if a callback is {@code null} or the chosen one returns
-     *     {@code null}
+     * @throws NullPointerException if a callback is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the chosen
+     *     callback returns {@code null}
      */
     static <T> EnumerableList<T> applyUnless(
             EnumerableList<T> source,
@@ -165,8 +171,8 @@ final class ListFlow {
         UnaryOperator<EnumerableList<T>> chosen = runCallback ? callback : otherwise;
         EnumerableList<T> result = chosen.apply(source);
         if (result == null) {
-            String which = runCallback ? " callback" : " otherwise";
-            throw new NullPointerException(member + which + " returned null");
+            throw CollectionErrors.nullCallbackResult(
+                    member, runCallback ? "callback" : "otherwise");
         }
         return result;
     }

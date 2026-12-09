@@ -23,6 +23,7 @@ final class ListCombining {
      * @param <T> element type
      * @return a new list holding the source elements followed by the appended ones
      * @throws NullPointerException if {@code items} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> concat(List<T> source, Iterable<? extends T> items) {
         Objects.requireNonNull(items, "items");
@@ -30,7 +31,7 @@ final class ListCombining {
         for (T item : items) {
             out.add(item);
         }
-        return EnumerableList.of(out);
+        return ListResults.keep(source, out, "concat");
     }
 
     /**

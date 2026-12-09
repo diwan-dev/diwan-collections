@@ -21,9 +21,10 @@ final class ListSetOperations {
      * @param source the list to read
      * @param <T>    the element type
      * @return a new list without repeated elements
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> unique(List<T> source) {
-        return uniqueBy(source, Function.identity());
+        return uniqueBy(source, ListResults.samenessOf(source));
     }
 
     /**
@@ -34,6 +35,7 @@ final class ListSetOperations {
      * @param <T>    the element type
      * @return a new list with one element per key
      * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> unique(List<T> source, Function<? super T, ?> key) {
         Objects.requireNonNull(key, "key");
@@ -48,7 +50,7 @@ final class ListSetOperations {
                 result.add(item);
             }
         }
-        return EnumerableList.of(result);
+        return ListResults.keep(source, result, "unique");
     }
 
     /**
@@ -57,9 +59,11 @@ final class ListSetOperations {
      * @param source the list to read
      * @param <T>    the element type
      * @return a new list of the repeated elements
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> duplicates(List<T> source) {
-        return duplicatesBy(source, Function.identity());
+        List<T> result = duplicatesBy(source, ListResults.samenessOf(source), Function.identity());
+        return ListResults.keep(source, result, "duplicates");
     }
 
     /**
@@ -74,19 +78,20 @@ final class ListSetOperations {
      */
     static <T, R> EnumerableList<R> duplicates(List<T> source, Function<? super T, ? extends R> value) {
         Objects.requireNonNull(value, "value");
-        return duplicatesBy(source, value);
+        return EnumerableList.of(duplicatesBy(source, Function.identity(), value));
     }
 
-    private static <T, R> EnumerableList<R> duplicatesBy(List<T> source, Function<? super T, ? extends R> value) {
+    private static <T, R> List<R> duplicatesBy(List<T> source, Function<Object, Object> key,
+            Function<? super T, ? extends R> value) {
         Set<Object> seen = new HashSet<>();
         List<R> result = new ArrayList<>();
         for (T item : source) {
             R mapped = value.apply(item);
-            if (!seen.add(mapped)) {
+            if (!seen.add(key.apply(mapped))) {
                 result.add(mapped);
             }
         }
-        return EnumerableList.of(result);
+        return result;
     }
 
     /**
@@ -97,9 +102,10 @@ final class ListSetOperations {
      * @param <T>    the element type
      * @return a new list of the remaining elements
      * @throws NullPointerException if {@code others} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> diff(List<T> source, Iterable<?> others) {
-        return filterByMembership(source, others, false);
+        return filterByMembership(source, others, false, "diff");
     }
 
     /**
@@ -110,25 +116,27 @@ final class ListSetOperations {
      * @param <T>    the element type
      * @return a new list of the matching elements
      * @throws NullPointerException if {@code others} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> intersection(List<T> source, Iterable<?> others) {
-        return filterByMembership(source, others, true);
+        return filterByMembership(source, others, true, "intersection");
     }
 
     private static <T> EnumerableList<T> filterByMembership(List<T> source, Iterable<?> others,
-            boolean keepMembers) {
+            boolean keepMembers, String member) {
         Objects.requireNonNull(others, "others");
         // A hash set keeps this linear, and a subtype may override contains, so the receiver is never asked.
+        Function<Object, Object> sameness = ListResults.samenessOf(source);
         Set<Object> members = new HashSet<>();
         for (Object other : others) {
-            members.add(other);
+            members.add(sameness.apply(other));
         }
         List<T> result = new ArrayList<>();
         for (T item : source) {
-            if (members.contains(item) == keepMembers) {
+            if (members.contains(sameness.apply(item)) == keepMembers) {
                 result.add(item);
             }
         }
-        return EnumerableList.of(result);
+        return ListResults.keep(source, result, member);
     }
 }

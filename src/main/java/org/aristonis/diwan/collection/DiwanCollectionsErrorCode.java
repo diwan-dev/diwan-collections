@@ -1,0 +1,103 @@
+package org.aristonis.diwan.collection;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.aristonis.diwan.contracts.error.ErrorCode;
+import org.aristonis.diwan.contracts.error.ErrorKind;
+
+/**
+ * The error codes of the collections package, in the {@code diwan.collections} namespace.
+ *
+ * <p>A full code reads {@code diwan.collections.RANGE_TOO_LARGE} and so on. A shipped code never
+ * changes its name, kind or context keys.
+ */
+public enum DiwanCollectionsErrorCode implements ErrorCode {
+
+    /**
+     * A lookup that expects one item found none.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; no context keys.
+     */
+    ITEM_NOT_FOUND(ErrorKind.DATA),
+
+    /**
+     * A lookup that expects exactly one item found more than one.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; context key {@code count} holds the number of items found.
+     */
+    MULTIPLE_ITEMS_FOUND(ErrorKind.DATA, "count"),
+
+    /**
+     * A range whose size is too large to build.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context keys {@code from} and {@code to} hold the bounds.
+     */
+    RANGE_TOO_LARGE(ErrorKind.USAGE, "from", "to"),
+
+    /**
+     * A pad whose target size is too large to build.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code size} holds the requested size.
+     */
+    PAD_SIZE_TOO_LARGE(ErrorKind.USAGE, "size"),
+
+    /**
+     * A sort key callback that returned null for an item.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code index} holds the position of the item.
+     */
+    NULL_SORT_KEY(ErrorKind.USAGE, "index"),
+
+    /**
+     * A flat-map callback that returned null for an item.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code index} holds the position of the item.
+     */
+    NULL_FLAT_MAP_RESULT(ErrorKind.USAGE, "index"),
+
+    /**
+     * A callback or hook that returned null where a value is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context keys {@code member} and {@code argument} name the
+     * method and the argument involved.
+     */
+    NULL_CALLBACK_RESULT(ErrorKind.USAGE, "member", "argument");
+
+    private static final String NAMESPACE = "diwan.collections";
+
+    private final ErrorKind kind;
+    private final Set<String> contextKeys;
+
+    DiwanCollectionsErrorCode(ErrorKind kind, String... contextKeys) {
+        this.kind = kind;
+        this.contextKeys =
+                Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(contextKeys)));
+    }
+
+    @Override
+    public String namespace() {
+        return NAMESPACE;
+    }
+
+    /**
+     * Returns the constant name of this code.
+     *
+     * @return the constant name; never null
+     */
+    @Override
+    public String caseName() {
+        return name();
+    }
+
+    @Override
+    public ErrorKind kind() {
+        return kind;
+    }
+
+    @Override
+    public Set<String> contextKeys() {
+        return contextKeys;
+    }
+}

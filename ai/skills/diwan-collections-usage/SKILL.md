@@ -1,13 +1,13 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList, finding one or many items, handling ItemNotFoundException or MultipleItemsFoundException, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList, finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-collections`. It has no runtime dependencies. If it is
+1. Add the dependency `org.aristonis:diwan-collections`. Its only runtime dependency is `org.aristonis:diwan-contracts`, which Gradle and Maven bring in. If it is
    not on Maven Central yet, run `./gradlew publishToMavenLocal` in the library repository, add
    `mavenLocal()` to your repositories and use `0.1.0-SNAPSHOT`.
 2. Import from `org.aristonis.diwan.collection` only.
@@ -31,14 +31,35 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      `otherwise` callback).
    - Combine: `concat(items)`, `zip(other, combiner)`.
    - Reverse and pad: `reverse()`, `pad(size, value)`.
-5. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
-   `AbstractEnumerableList<T>` and supply `get(int)` and `size()`.
+5. Handle errors: catch `DiwanCollectionsException`, or `DiwanException` for every Diwan package,
+   and read `errorCode()` and `context()`. `ItemNotFoundException` and
+   `MultipleItemsFoundException` are subtypes.
+6. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
+   `AbstractEnumerableList<T>` and supply `get(int)` and `size()`. To change what its operations
+   return or how they compare elements, override `newList` and `sameness` (see the hook example).
+
+## Error codes
+
+The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.<CODE>`.
+
+| Code | Thrown when | Context keys |
+|---|---|---|
+| `ITEM_NOT_FOUND` | `firstOrFail` or `sole` finds nothing | none |
+| `MULTIPLE_ITEMS_FOUND` | `sole` finds more than one | `count` |
+| `RANGE_TOO_LARGE` | `range` has more than `Integer.MAX_VALUE` values | `from`, `to` |
+| `PAD_SIZE_TOO_LARGE` | `pad` size cannot be reached | `size` |
+| `NULL_SORT_KEY` | a `sortBy` key is null | `index` |
+| `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
+| `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback or a `newList` hook returns null | `member`, `argument` |
+
+Match on the code, not the message text.
 
 ## Example
 
 ```java
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.collection.DiwanCollectionsException;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.ItemNotFoundException;
 import org.aristonis.diwan.collection.MultipleItemsFoundException;
@@ -66,11 +87,19 @@ try {
 } catch (ItemNotFoundException e) {
     // nothing matched
 }
+
+try {
+    EnumerableList.range(Integer.MIN_VALUE, Integer.MAX_VALUE);
+} catch (DiwanCollectionsException e) {
+    e.errorCode().code();                                        // "diwan.collections.RANGE_TOO_LARGE"
+    e.context();                                                 // {from=-2147483648, to=2147483647}
+}
 ```
 
 Kotlin:
 
 ```kotlin
+import org.aristonis.diwan.collection.DiwanCollectionsException
 import org.aristonis.diwan.collection.EnumerableList
 import org.aristonis.diwan.collection.ItemNotFoundException
 import org.aristonis.diwan.collection.MultipleItemsFoundException
@@ -96,6 +125,68 @@ try {
 } catch (e: ItemNotFoundException) {
     // nothing matched
 }
+
+try {
+    EnumerableList.range(Int.MIN_VALUE, Int.MAX_VALUE)
+} catch (e: DiwanCollectionsException) {
+    val code = e.errorCode().code()                        // "diwan.collections.RANGE_TOO_LARGE"
+}
+```
+
+## Hooks
+
+`AbstractEnumerableList` has two protected hooks. `newList(List<T>)` builds the result of `sortBy`,
+`sortUsing`, `unique`, `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`,
+`reverse` and `partition`; return a read-only list with exactly those elements, not `this`.
+`sameness(Object)` returns the key that `unique()`, `duplicates()`, `diff` and `intersection`
+compare; it must be pure and accept null. Defaults: a plain read-only list, and the element itself.
+
+```java
+import java.util.List;
+import org.aristonis.diwan.collection.AbstractEnumerableList;
+import org.aristonis.diwan.collection.EnumerableList;
+
+final class Names extends AbstractEnumerableList<String> {
+    private final List<String> items;
+
+    Names(List<String> items) { this.items = List.copyOf(items); }
+
+    @Override public String get(int index) { return items.get(index); }
+    @Override public int size() { return items.size(); }
+
+    @Override
+    protected EnumerableList<String> newList(List<String> elements) {
+        return new Names(elements);          // filter, sortBy ... keep the Names type
+    }
+
+    @Override
+    protected Object sameness(Object element) {
+        return element instanceof String s ? s.toLowerCase() : element;   // case-insensitive
+    }
+}
+
+Names names = new Names(List.of("Ada", "ada", "Grace"));
+names.unique();                  // [Ada, Grace], a Names
+names.filter(n -> n.length() > 3);   // [Grace], a Names
+```
+
+Kotlin:
+
+```kotlin
+import org.aristonis.diwan.collection.AbstractEnumerableList
+import org.aristonis.diwan.collection.EnumerableList
+
+class Names(items: List<String>) : AbstractEnumerableList<String>() {
+    private val items = items.toList()
+
+    override fun get(index: Int): String = items[index]
+    override val size: Int get() = items.size
+
+    override fun newList(elements: List<String>): EnumerableList<String> = Names(elements)
+
+    override fun sameness(element: Any?): Any? =
+        if (element is String) element.lowercase() else element
+}
 ```
 
 ## Pitfalls
@@ -109,6 +200,8 @@ try {
 - `firstOrFail()` throws `ItemNotFoundException` for an empty list. `sole()` throws it for an empty
   list and `MultipleItemsFoundException` for more than one item. `sole(predicate)` throws them for
   no match and for more than one match. `getCount()` is the number of items or matches found.
+- Library errors are `DiwanCollectionsException`: catch it and switch on `errorCode()`, not on the
+  message text. The context holds numbers and names, never an element of the list.
 - `Optional` results are empty for a null element. `firstOrFail` and `sole` return a null element
   as `null`.
 - A null predicate, function or list argument throws `NullPointerException`, and so does a null
@@ -120,14 +213,15 @@ try {
 - `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` return new read-only
   lists; `each`, `eachWhile` and `tap` return the receiver itself, not a copy. A null `concat`
   argument, `zip` list or combiner, callback or `otherwise` throws `NullPointerException`.
-- `applyWhen` and `applyUnless` callbacks must not return null; it throws. Use `tap` for side
-  effects. The names let Kotlin call them. `flatMap` throws `NullPointerException` naming the index
-  when the function returns null.
+- `applyWhen` and `applyUnless` callbacks must not return null; it throws
+  `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`. Use `tap` for side
+  effects. The names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with
+  `NULL_FLAT_MAP_RESULT` and the index when the function returns null.
 - `zip` is as long as the longer side and passes null for the missing side. `pad` adds at the end
   for a positive size and at the start for a negative size; a size that is too large throws
-  `IllegalArgumentException`.
+  `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`.
 - `sortBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
-  throws `NullPointerException` that names the index of the element. For nulls-first, multi-key or
+  throws `DiwanCollectionsException` with `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or
   other orders use `sortUsing` with a `Comparator`.
 - `unique`, `duplicates`, `diff` and `intersection` compare with `equals` and `hashCode`: `1` and
   `1L` differ and arrays compare by identity. `diff` and `intersection` keep order and repeats.
@@ -135,8 +229,8 @@ try {
   the original elements.
 - `join(glue, finalGlue)` uses the final glue literally, even when it is empty. A null element is
   written as `null` in `implode` and `join`; an empty list gives an empty string.
-- `times` and `range`: `times(0, f)` is an empty list; `range` throws `IllegalArgumentException`
-  when the range has more than `Integer.MAX_VALUE` values.
+- `times` and `range`: `times(0, f)` is an empty list; `range` throws `DiwanCollectionsException`
+  with `RANGE_TOO_LARGE` when the range has more than `Integer.MAX_VALUE` values.
 - `count()` returns `long`; `size()` returns `int`.
 - `of` on a list the library made returns the same list, with no new copy.
 - Kotlin: the stdlib extensions `first()`, `last()`, `single()`, `firstOrNull` and `find` do not
@@ -155,6 +249,6 @@ try {
   Add `RandomAccess` only if `get(int)` is constant time. On Java 21 and later, `reversed()` returns
   a plain read-only `List`, not an `EnumerableList`.
 - On Android, API 28 and later is supported. Nothing else is needed: the library has no
-  dependencies and no reflection.
+  dependencies besides diwan-contracts and no reflection.
 
 Docs: pages under `docs/en/collections/` in https://github.com/diwan-dev/diwan-docs

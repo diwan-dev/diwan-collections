@@ -133,4 +133,40 @@ class EnumerableListApiGrowthTest {
             assertTrue(declaredNamed(Enumerable.class, name).isEmpty(), name + " is declared on Enumerable");
         }
     }
+
+    // Subclass hooks
+
+    private static void assertSingleProtectedInstanceMember(
+            Class<?> type, String name, Class<?> parameterType) {
+        List<Method> methods = declaredNamed(type, name);
+        assertEquals(1, methods.size(), name + " overload count on " + type.getSimpleName());
+        Method method = methods.get(0);
+        assertTrue(Modifier.isProtected(method.getModifiers()), name + " is not protected");
+        assertFalse(Modifier.isFinal(method.getModifiers()), name + " is final");
+        assertFalse(Modifier.isStatic(method.getModifiers()), name + " is static");
+        assertEquals(1, method.getParameterCount(), name + " parameter count");
+        assertEquals(parameterType, method.getParameterTypes()[0], name + " parameter type");
+    }
+
+    @Test
+    void abstractListDeclaresProtectedNewListTakingAList() {
+        assertSingleProtectedInstanceMember(AbstractEnumerableList.class, "newList", List.class);
+    }
+
+    @Test
+    void abstractListDeclaresProtectedSamenessTakingAnObject() {
+        assertSingleProtectedInstanceMember(AbstractEnumerableList.class, "sameness", Object.class);
+    }
+
+    @Test
+    void enumerableListDeclaresNoNewListHook() {
+        assertTrue(declaredNamed(EnumerableList.class, "newList").isEmpty(),
+                "newList is declared on EnumerableList");
+    }
+
+    @Test
+    void enumerableListDeclaresNoSamenessHook() {
+        assertTrue(declaredNamed(EnumerableList.class, "sameness").isEmpty(),
+                "sameness is declared on EnumerableList");
+    }
 }

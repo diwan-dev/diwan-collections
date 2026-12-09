@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListFactoryTest {
@@ -217,21 +218,31 @@ class EnumerableListFactoryTest {
     }
 
     @Test
-    void rangeThrowsWhenTheFullIntegerSpanCountsUp() {
-        IllegalArgumentException thrown = assertThrows(
-                IllegalArgumentException.class,
+    void rangeThrowsRangeTooLargeWhenTheFullIntegerSpanCountsUp() {
+        DiwanCollectionsException thrown = assertThrows(
+                DiwanCollectionsException.class,
                 () -> EnumerableList.range(Integer.MIN_VALUE, Integer.MAX_VALUE));
 
-        assertEquals("Range from -2147483648 to 2147483647 has more than 2147483647 values.", thrown.getMessage());
+        assertEquals(
+                "diwan.collections.RANGE_TOO_LARGE: Range from -2147483648 to 2147483647 "
+                        + "has more than 2147483647 values.",
+                thrown.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.RANGE_TOO_LARGE, thrown.errorCode());
+        assertEquals(Map.of("from", Integer.MIN_VALUE, "to", Integer.MAX_VALUE), thrown.context());
     }
 
     @Test
-    void rangeThrowsWhenTheFullIntegerSpanCountsDown() {
-        IllegalArgumentException thrown = assertThrows(
-                IllegalArgumentException.class,
+    void rangeThrowsRangeTooLargeWhenTheFullIntegerSpanCountsDown() {
+        DiwanCollectionsException thrown = assertThrows(
+                DiwanCollectionsException.class,
                 () -> EnumerableList.range(Integer.MAX_VALUE, Integer.MIN_VALUE));
 
-        assertEquals("Range from 2147483647 to -2147483648 has more than 2147483647 values.", thrown.getMessage());
+        assertEquals(
+                "diwan.collections.RANGE_TOO_LARGE: Range from 2147483647 to -2147483648 "
+                        + "has more than 2147483647 values.",
+                thrown.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.RANGE_TOO_LARGE, thrown.errorCode());
+        assertEquals(Map.of("from", Integer.MAX_VALUE, "to", Integer.MIN_VALUE), thrown.context());
     }
 
     @Test

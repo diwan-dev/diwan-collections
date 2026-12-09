@@ -23,6 +23,10 @@ import java.util.function.UnaryOperator;
  * the same way. {@code reversed()} on Java 21 and later returns a plain read-only {@link List}
  * view, not an {@link EnumerableList}.
  *
+ * <p>A subclass can shape what its operations return and how they compare elements by overriding
+ * {@link #newList(List)} and {@link #sameness(Object)}. Both have defaults, so a subclass that
+ * overrides neither behaves as a plain list.
+ *
  * @param <T> the element type
  */
 public abstract class AbstractEnumerableList<T> extends AbstractList<T>
@@ -35,6 +39,55 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      */
     protected AbstractEnumerableList() {
         super();
+    }
+
+    /**
+     * Builds the result of an operation that keeps elements of this list.
+     *
+     * <p>The library calls this method from the thread that runs the operation, once per result
+     * list (twice for {@code partition}). The argument is a working list the library no longer
+     * changes. It holds exactly the result elements in order, and it may include {@code null}.
+     *
+     * <p>The return value must be a read-only list that holds exactly those elements in that
+     * order, and it must not be this list. The default returns a plain read-only list. The method
+     * must not change this list and must not keep the argument.
+     *
+     * <p>The operations that call it are {@code sortBy}, {@code sortUsing}, {@code unique} (both
+     * forms), {@code duplicates()}, {@code diff}, {@code intersection}, {@code filter},
+     * {@code reject}, {@code concat}, {@code reverse} and {@code partition}. {@code pad},
+     * {@code map}, {@code pluck}, {@code flatMap}, {@code zip} and {@code duplicates(function)}
+     * never call it.
+     *
+     * <p>A {@code null} return throws a {@code DiwanCollectionsException} with the code
+     * {@code NULL_CALLBACK_RESULT}, the member set to the operation name and the argument set to
+     * {@code newList}.
+     *
+     * @param elements the elements of the result, in order
+     * @return the read-only result list
+     */
+    protected EnumerableList<T> newList(List<T> elements) {
+        return EnumerableList.of(elements);
+    }
+
+    /**
+     * Returns the key that decides whether two elements count as the same.
+     *
+     * <p>{@code unique()}, {@code duplicates()}, {@code diff} and {@code intersection} call it for
+     * the elements of this list and for the elements of the other iterable, and compare the keys
+     * with {@code equals} and {@code hashCode}.
+     *
+     * <p>The method must be a pure function of the element: the same key for equal use and no side
+     * effects. It must accept any object, including {@code null} and objects of other types. A
+     * {@code null} result is replaced by the element itself. The default returns the element.
+     *
+     * <p>{@code unique(function)}, {@code duplicates(function)}, {@code contains},
+     * {@code indexOf} and {@code equals} never call it.
+     *
+     * @param element an element of this list or of the other iterable, possibly null
+     * @return the key of the element
+     */
+    protected Object sameness(Object element) {
+        return element;
     }
 
     /**

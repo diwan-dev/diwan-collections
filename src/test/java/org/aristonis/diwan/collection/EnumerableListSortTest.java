@@ -11,9 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Comparator;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class EnumerableListSortTest {
 
@@ -214,38 +216,41 @@ class EnumerableListSortTest {
 
     // sortBy: null keys
 
+    private static void assertNullSortKey(Executable sort, int index) {
+        DiwanCollectionsException e = assertThrows(DiwanCollectionsException.class, sort);
+        assertEquals(
+                "diwan.collections.NULL_SORT_KEY: sortBy key is null at index " + index,
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_SORT_KEY, e.errorCode());
+        assertEquals(Map.of("index", index), e.context());
+    }
+
     @Test
     void sortByKeyThrowsWhenAKeyIsNullAndNamesItsIndex() {
         EnumerableList<String> list = strings("a", null);
 
-        NullPointerException e = assertThrows(NullPointerException.class, () -> list.sortBy(s -> s));
-        assertEquals("sortBy key is null at index 1", e.getMessage());
+        assertNullSortKey(() -> list.sortBy(s -> s), 1);
     }
 
     @Test
     void sortByKeyThrowsWhenTheOnlyKeyIsNull() {
         EnumerableList<String> list = strings((String) null);
 
-        NullPointerException e = assertThrows(NullPointerException.class, () -> list.sortBy(s -> s));
-        assertEquals("sortBy key is null at index 0", e.getMessage());
+        assertNullSortKey(() -> list.sortBy(s -> s), 0);
     }
 
     @Test
     void sortByKeyDescendingThrowsWhenAKeyIsNull() {
         EnumerableList<String> list = strings("a", null);
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.sortBy(s -> s, SortDirection.DESC));
-        assertEquals("sortBy key is null at index 1", e.getMessage());
+        assertNullSortKey(() -> list.sortBy(s -> s, SortDirection.DESC), 1);
     }
 
     @Test
     void sortByKeyNamesTheIndexOfAKeyFunctionResultThatIsNull() {
         EnumerableList<String> list = strings("a", "b", "c", "d");
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.sortBy(s -> s.equals("c") ? null : s));
-        assertEquals("sortBy key is null at index 2", e.getMessage());
+        assertNullSortKey(() -> list.sortBy(s -> s.equals("c") ? null : s), 2);
     }
 
     @Test

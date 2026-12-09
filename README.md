@@ -1,7 +1,8 @@
 # Diwan Collections
 
 Diwan Collections is a port of Laravel's `illuminate/collections` to Java. It provides read-only
-sequences that turn into plain JDK collections when you need them. It depends on the JDK only.
+sequences that turn into plain JDK collections when you need them. It depends on the JDK and
+diwan-contracts.
 
 Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`. The unreleased
 `SortDirection` and `Partition` types are added after 0.1.0. The five types of 0.1.0 are:
@@ -143,6 +144,77 @@ EnumerableList<String> padded = names.pad(-5, "-");
   shorter side.
 - `pad` takes a positive size to pad at the end and a negative size to pad at the start.
 - `map` and `pluck` are the same operation.
+
+## Errors
+
+Every error the package throws on purpose is a `DiwanCollectionsException`, so one catch covers
+them all. Its message starts with the code, for example
+`diwan.collections.ITEM_NOT_FOUND: No item was found.`
+
+The seven codes are in `DiwanCollectionsErrorCode`:
+
+- `ITEM_NOT_FOUND`: a lookup that expects one item found none.
+- `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
+- `RANGE_TOO_LARGE`: a range is too large to build (context keys `from` and `to`).
+- `PAD_SIZE_TOO_LARGE`: a pad size is too large to build (context key `size`).
+- `NULL_SORT_KEY`: a sort key callback returned null (context key `index`).
+- `NULL_FLAT_MAP_RESULT`: a flat-map callback returned null (context key `index`).
+- `NULL_CALLBACK_RESULT`: a callback or hook returned null (context keys `member` and `argument`).
+
+```java
+try {
+    names.sole(n -> n.startsWith("A"));
+} catch (DiwanCollectionsException e) {
+    System.out.println(e.getMessage());
+}
+```
+
+## Subclass hooks
+
+`AbstractEnumerableList` has two protected hooks. Both have defaults, so a subclass that overrides
+neither behaves as a plain list.
+
+- `newList(List<T>)` builds the result of an operation that keeps elements of the list, such as
+  `sortBy`, `unique`, `filter` and `reverse`. Return a read-only list with exactly those elements.
+- `sameness(Object)` returns the key that decides whether two elements count as the same, for
+  `unique`, `duplicates`, `diff` and `intersection`. It must be a pure function of the element.
+
+```java
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import org.aristonis.diwan.collection.AbstractEnumerableList;
+import org.aristonis.diwan.collection.EnumerableList;
+
+public final class Words extends AbstractEnumerableList<String> {
+
+    private final List<String> words;
+
+    public Words(List<String> words) {
+        this.words = new ArrayList<>(words);
+    }
+
+    @Override
+    public String get(int index) {
+        return words.get(index);
+    }
+
+    @Override
+    public int size() {
+        return words.size();
+    }
+
+    @Override
+    protected EnumerableList<String> newList(List<String> elements) {
+        return new Words(elements);
+    }
+
+    @Override
+    protected Object sameness(Object element) {
+        return element instanceof String ? ((String) element).toLowerCase(Locale.ROOT) : element;
+    }
+}
+```
 
 ## Requirements
 

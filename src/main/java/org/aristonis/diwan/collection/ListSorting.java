@@ -21,8 +21,10 @@ final class ListSorting {
      * @param <T> the element type
      * @param <K> the key type
      * @return a new read-only list in key order; elements with equal keys keep their order
-     * @throws NullPointerException if {@code key} or {@code direction} is {@code null}, or if
-     *         {@code key} returns {@code null} for an element
+     * @throws NullPointerException if {@code key} or {@code direction} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_SORT_KEY} if {@code key} returns
+     *         {@code null} for an element
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T, K extends Comparable<? super K>> EnumerableList<T> sortBy(
             List<T> source, Function<? super T, ? extends K> key, SortDirection direction) {
@@ -33,7 +35,7 @@ final class ListSorting {
         for (T element : source) {
             K elementKey = key.apply(element);
             if (elementKey == null) {
-                throw new NullPointerException("sortBy key is null at index " + index);
+                throw CollectionErrors.nullSortKey(index);
             }
             keyed.add(new Keyed<>(element, elementKey));
             index++;
@@ -47,7 +49,7 @@ final class ListSorting {
         for (Keyed<T, K> entry : keyed) {
             result.add(entry.element);
         }
-        return EnumerableList.of(result);
+        return ListResults.keep(source, result, "sortBy");
     }
 
     /**
@@ -58,12 +60,13 @@ final class ListSorting {
      * @param <T> the element type
      * @return a new read-only list in comparator order; elements the comparator ties keep their order
      * @throws NullPointerException if {@code order} is {@code null}
+     * @throws DiwanCollectionsException if {@code newList} returns {@code null}
      */
     static <T> EnumerableList<T> sortUsing(List<T> source, Comparator<? super T> order) {
         Objects.requireNonNull(order, "order");
         List<T> copy = ListReshaping.copyOf(source);
         copy.sort(order);
-        return EnumerableList.of(copy);
+        return ListResults.keep(source, copy, "sortUsing");
     }
 
     /** One element paired with its sort key, so each key is computed once. */

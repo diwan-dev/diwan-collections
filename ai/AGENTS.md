@@ -3,9 +3,11 @@
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
 turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
 `AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
-`Partition<T>` and two exceptions, `ItemNotFoundException` and `MultipleItemsFoundException`.
-It runs on Java 17 or later and on Android 9 (API 28) or later, has no runtime dependencies, and
-works from Kotlin. All public types are in the package `org.aristonis.diwan.collection`.
+`Partition<T>`, the error type `DiwanCollectionsException` with its code enum
+`DiwanCollectionsErrorCode`, and two subtypes, `ItemNotFoundException` and
+`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later,
+works from Kotlin, and has no runtime dependencies except `org.aristonis:diwan-contracts` (the
+shared `DiwanException` base type and error code interfaces). All public types are in the package `org.aristonis.diwan.collection`.
 
 ## Entry points
 
@@ -41,8 +43,15 @@ Always:
 - Expect `toList`, `toSet`, `toMap` and `groupBy` to return unmodifiable copies, not live views.
 - Use `findFirst`, `findLast` and `lastWhere` when "no match" is a normal result (they return an
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
-- Catch `ItemNotFoundException` (nothing found) and `MultipleItemsFoundException` (`sole` found more
-  than one; `getCount()` gives how many). Both are unchecked and in the public package.
+- Catch `DiwanCollectionsException` for every error the library throws on purpose, or
+  `DiwanException` (from diwan-contracts) for the errors of every Diwan package. Read
+  `errorCode()` (a `DiwanCollectionsErrorCode`, full name such as `diwan.collections.RANGE_TOO_LARGE`)
+  and `context()`. All are unchecked. The subtypes `ItemNotFoundException` (nothing found) and
+  `MultipleItemsFoundException` (`sole` found more than one; `getCount()` gives how many) stay.
+  The codes, with the context keys:
+  `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
+  `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`); `NULL_FLAT_MAP_RESULT` (`index`);
+  `NULL_CALLBACK_RESULT` (`member`, `argument`). Match on the code, not the message text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -51,12 +60,15 @@ Always:
   new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
   `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` also return new
   read-only lists; `each`, `eachWhile` and `tap` return the receiver itself.
-- `applyWhen` and `applyUnless` callbacks must not return null (use `tap` for side effects). The
-  names let Kotlin call them. `flatMap` throws `NullPointerException` naming the index when the
-  function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
-  adds at the end for a positive size and at the start for a negative size.
-- Expect `sortBy` to be stable, and to throw `NullPointerException` naming the index when the key
-  of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
+- `applyWhen` and `applyUnless` callbacks must not return null: it throws
+  `DiwanCollectionsException` with `NULL_CALLBACK_RESULT` (use `tap` for side effects). The
+  names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT` and
+  the context key `index` when the function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
+  adds at the end for a positive size and at the start for a negative size; a size no list can
+  hold throws `PAD_SIZE_TOO_LARGE`, and a `range` of more than `Integer.MAX_VALUE` values throws
+  `RANGE_TOO_LARGE`.
+- Expect `sortBy` to be stable, and to throw `DiwanCollectionsException` with `NULL_SORT_KEY` and
+  the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
@@ -69,6 +81,16 @@ Always:
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.
+- To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
+  hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
+  `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`
+  (twice); return a read-only list with exactly those elements in order, never `this`, and do not
+  keep the argument. A null return throws `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
+  `sameness(Object element)` returns the key that `unique()`, `duplicates()`, `diff` and
+  `intersection` compare with `equals` and `hashCode`; it must be pure, accept null and any type,
+  and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `pad`, `unique(key)`
+  and `duplicates(function)` never call them. Both hooks exist only on the abstract class, not on
+  the `EnumerableList` interface.
 - Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant
   time.
 - Import only from `org.aristonis.diwan.collection`.

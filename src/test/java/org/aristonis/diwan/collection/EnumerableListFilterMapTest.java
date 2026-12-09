@@ -338,21 +338,29 @@ class EnumerableListFilterMapTest {
     void flatMapThrowsNamingTheIndexOfANullResult() {
         EnumerableList<Integer> list = EnumerableList.make(1, 2, 3);
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class,
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class,
                 () -> list.<String>flatMap(x -> x == 3 ? null : asList("a")));
 
-        assertEquals("flatMap result is null at index 2", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_FLAT_MAP_RESULT: flatMap result is null at index 2",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_FLAT_MAP_RESULT, e.errorCode());
+        assertEquals(Collections.singletonMap("index", 2), e.context());
     }
 
     @Test
     void flatMapThrowsAtIndexZeroWhenTheFirstResultIsNull() {
         EnumerableList<Integer> list = EnumerableList.make(1, 2);
 
-        NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.<String>flatMap(x -> null));
+        DiwanCollectionsException e = assertThrows(
+                DiwanCollectionsException.class, () -> list.<String>flatMap(x -> null));
 
-        assertEquals("flatMap result is null at index 0", e.getMessage());
+        assertEquals(
+                "diwan.collections.NULL_FLAT_MAP_RESULT: flatMap result is null at index 0",
+                e.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.NULL_FLAT_MAP_RESULT, e.errorCode());
+        assertEquals(Collections.singletonMap("index", 0), e.context());
     }
 
     @Test

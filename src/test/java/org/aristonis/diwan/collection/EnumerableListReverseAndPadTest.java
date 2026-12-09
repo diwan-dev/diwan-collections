@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListReverseAndPadTest {
@@ -184,46 +185,56 @@ class EnumerableListReverseAndPadTest {
     }
 
     @Test
-    void padRejectsTheLargestSizeWithAMessage() {
+    void padRejectsTheLargestSizeWithItsCodeAndMessage() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        IllegalArgumentException error =
-                assertThrows(IllegalArgumentException.class, () -> list.pad(Integer.MAX_VALUE, 0));
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> list.pad(Integer.MAX_VALUE, 0));
 
-        assertEquals("pad size 2147483647 is too large", error.getMessage());
+        assertEquals(
+                "diwan.collections.PAD_SIZE_TOO_LARGE: pad size 2147483647 is too large",
+                error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, error.errorCode());
+        assertEquals(Map.of("size", Integer.MAX_VALUE), error.context());
         assertEquals(asList(1, 2, 3), list);
     }
 
     @Test
-    void padRejectsTheSmallestSizeWithAMessage() {
+    void padRejectsTheSmallestSizeWithItsCodeAndMessage() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        IllegalArgumentException error =
-                assertThrows(IllegalArgumentException.class, () -> list.pad(Integer.MIN_VALUE, 0));
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> list.pad(Integer.MIN_VALUE, 0));
 
-        assertEquals("pad size -2147483648 is too large", error.getMessage());
+        assertEquals(
+                "diwan.collections.PAD_SIZE_TOO_LARGE: pad size -2147483648 is too large",
+                error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, error.errorCode());
+        assertEquals(Map.of("size", Integer.MIN_VALUE), error.context());
         assertEquals(asList(1, 2, 3), list);
     }
 
     @Test
-    void padOfAnEmptyListRejectsTheLargestSize() {
+    void padOfAnEmptyListRejectsTheLargestSizeWithItsCode() {
         EnumerableList<Integer> list = ints();
 
-        IllegalArgumentException error =
-                assertThrows(IllegalArgumentException.class, () -> list.pad(Integer.MAX_VALUE, 0));
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> list.pad(Integer.MAX_VALUE, 0));
 
-        assertEquals("pad size 2147483647 is too large", error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, error.errorCode());
+        assertEquals(Map.of("size", Integer.MAX_VALUE), error.context());
         assertTrue(list.isEmpty());
     }
 
     @Test
-    void padOfAnEmptyListRejectsTheSmallestSize() {
+    void padOfAnEmptyListRejectsTheSmallestSizeWithItsCode() {
         EnumerableList<Integer> list = ints();
 
-        IllegalArgumentException error =
-                assertThrows(IllegalArgumentException.class, () -> list.pad(Integer.MIN_VALUE, 0));
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> list.pad(Integer.MIN_VALUE, 0));
 
-        assertEquals("pad size -2147483648 is too large", error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, error.errorCode());
+        assertEquals(Map.of("size", Integer.MIN_VALUE), error.context());
         assertTrue(list.isEmpty());
     }
 }
