@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Tests the lookups: findFirst, findLast, lastWhere, firstOrFail, sole, containsWhere, doesntContainWhere, isNotEmpty and search.
+// desc: Tests the lookups: findFirst, findLast, lastWhere, firstOrFail, sole, containsWhere,
+//   doesntContainWhere, isNotEmpty and search.
 // --- about end ---
 package org.aristonis.diwan.collection;
 

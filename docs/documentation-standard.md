@@ -102,7 +102,8 @@ it:
 // --- about end ---
 ```
 
-`desc` is one sentence and is required; `outline` lists the main members and is optional. A new file
+`desc` is one sentence and is required; `outline` lists the main members and is optional. Lines
+stay under 100 columns; a longer value continues on the next `//` line with no key. A new file
 gets its header when it is created, and a change to a file's job updates its `desc`. No planning
 ids, dates or names, as in A9.
 

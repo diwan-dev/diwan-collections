@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Builds the usage errors the list helpers throw, so each code, message text and context key set lives in one place.
+// desc: Builds the usage errors the list helpers throw, so each code, message text and
+//   context key set lives in one place.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -83,6 +84,49 @@ final class CollectionErrors {
                 DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT,
                 member + " " + argument + " returned null",
                 context("member", member, "argument", argument));
+    }
+
+    /**
+     * Builds the error for a group count below one.
+     *
+     * @param member the name of the operation that rejected the count
+     * @param groups the requested group count
+     * @return the error carrying {@code GROUP_COUNT_TOO_SMALL}
+     */
+    static DiwanCollectionsException groupCountTooSmall(String member, int groups) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL,
+                member + " groups must be at least 1: " + groups,
+                context("groups", groups));
+    }
+
+    /**
+     * Builds the error for a step below one.
+     *
+     * @param member the name of the operation that rejected the step
+     * @param step the requested step
+     * @return the error carrying {@code STEP_TOO_SMALL}
+     */
+    static DiwanCollectionsException stepTooSmall(String member, int step) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.STEP_TOO_SMALL,
+                member + " step must be at least 1: " + step,
+                context("step", step));
+    }
+
+    /**
+     * Builds the error for a size below one.
+     *
+     * @param member the name of the operation that rejected the size
+     * @param argument the name of the size argument
+     * @param size the requested size
+     * @return the error carrying {@code SIZE_TOO_SMALL}
+     */
+    static DiwanCollectionsException sizeTooSmall(String member, String argument, int size) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.SIZE_TOO_SMALL,
+                member + " " + argument + " must be at least 1: " + size,
+                context("size", size));
     }
 
     /**

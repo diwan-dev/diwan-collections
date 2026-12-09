@@ -145,13 +145,31 @@ EnumerableList<String> padded = names.pad(-5, "-");
 - `pad` takes a positive size to pad at the end and a negative size to pad at the start.
 - `map` and `pluck` are the same operation.
 
+### Slice, page and chunk
+
+Slicing: `take`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `takeUntil`,
+`takeWhile`, `skipUntil` and `skipWhile`. Chunks and windows: `chunk`, `chunkWhile`, `split`,
+`splitIn` and `sliding`.
+
+- Every flat result is a new read-only list. A result is never the receiver.
+- `take`, `skip` and `slice` do not throw for any count or offset.
+- `nth` takes a step and an offset. A step below 1 throws `STEP_TOO_SMALL`.
+- `forPage` takes a page size. A size below 1 throws `SIZE_TOO_SMALL`. A page of 0 or less is the
+  first page.
+- `chunk` and `sliding` take a size. A size below 1 throws `SIZE_TOO_SMALL`. `sliding` also
+  checks its step, and a step below 1 throws `STEP_TOO_SMALL`.
+- `split` and `splitIn` take a group count. A count below 1 throws `GROUP_COUNT_TOO_SMALL`.
+- Each chunk, window or group is a separate read-only list. Windows from `sliding` overlap.
+- A null test in `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile` or `chunkWhile` throws
+  `NullPointerException`.
+
 ## Errors
 
 Every error the package throws on purpose is a `DiwanCollectionsException`, so one catch covers
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The seven codes are in `DiwanCollectionsErrorCode`:
+The ten codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -160,6 +178,9 @@ The seven codes are in `DiwanCollectionsErrorCode`:
 - `NULL_SORT_KEY`: a sort key callback returned null (context key `index`).
 - `NULL_FLAT_MAP_RESULT`: a flat-map callback returned null (context key `index`).
 - `NULL_CALLBACK_RESULT`: a callback or hook returned null (context keys `member` and `argument`).
+- `GROUP_COUNT_TOO_SMALL`: a group count is below 1 (context key `groups`).
+- `STEP_TOO_SMALL`: a step is below 1 (context key `step`).
+- `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).
 
 ```java
 try {

@@ -25,6 +25,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `DiwanCollectionsException`, the root of the errors the package throws on purpose.
 - Protected hooks `newList` and `sameness` on `AbstractEnumerableList`.
 - Dependency on `diwan-contracts` 0.2.0.
+- Eleven default methods on `EnumerableList` that return a flat subset: `take`, `skip`, `slice` (two
+  forms), `nth` (two forms), `forPage`, `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile`.
+- Five default methods on `EnumerableList` that return lists of lists: `chunk`, `chunkWhile`,
+  `split`, `splitIn` and `sliding` (two forms).
+- Three error codes: `GROUP_COUNT_TOO_SMALL`, `STEP_TOO_SMALL` and `SIZE_TOO_SMALL`.
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `take(n)` and
+  `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
+  the last `n` items instead of throwing `IllegalArgumentException`.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of

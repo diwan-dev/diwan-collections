@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The public list API: factories, lookups and every list operation as default members; the loops live in the List* helpers.
+// desc: The public list API: factories, lookups and every list operation as default members;
+//   the loops live in the List* helpers.
 // outline: factories, lookups, sort and set, transform, text
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -13,6 +14,7 @@ import java.util.ListIterator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
@@ -951,5 +953,390 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      */
     default EnumerableList<T> pad(int size, T value) {
         return ListReshaping.pad(this, size, value);
+    }
+
+    /**
+     * Returns a new list with the elements from an offset to the end.
+     *
+     * <p>An offset of zero or more counts from the start and is clamped to the size. An offset
+     * below zero counts from the end and is clamped to zero. An offset past the end gives an
+     * empty list. For example, {@code slice(-2)} of {@code [a, b, c, d]} is {@code [c, d]}.
+     * Take care with a computed negative offset: it reads from the end, not as an error. The
+     * scan reads the list from the start.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param offset the start position; below zero it counts from the end
+     * @return a new read-only list of the elements from the offset on
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> slice(int offset) {
+        return ListSlicing.slice(this, offset);
+    }
+
+    /**
+     * Returns a new list with a run of elements from an offset.
+     *
+     * <p>An offset of zero or more counts from the start and is clamped to the size. An offset
+     * below zero counts from the end and is clamped to zero. A length of zero or more gives at
+     * most that many elements. A length below zero stops that many elements before the end. A
+     * length of zero, or an offset past the end, gives an empty list. For example,
+     * {@code slice(1, 2)} of {@code [a, b, c, d]} is {@code [b, c]}. Take care with a computed
+     * negative offset or length: it reads from the end, not as an error. The scan reads the list
+     * from the start.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param offset the start position; below zero it counts from the end
+     * @param length the most elements to take; below zero it stops that many before the end
+     * @return a new read-only list of the selected elements
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> slice(int offset, int length) {
+        return ListSlicing.slice(this, offset, length);
+    }
+
+    /**
+     * Returns a new list with the first elements, up to a count.
+     *
+     * <p>A count of zero or more gives at most that many elements from the start, and fewer
+     * when the list is shorter. A count of zero gives an empty list. A negative count gives the
+     * last elements, up to its size without the sign. For example, {@code take(2)} of
+     * {@code [1, 2, 3]} is {@code [1, 2]}, and {@code take(-2)} is {@code [2, 3]}. Take care
+     * with a computed negative count: it reads from the end, not as an error.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param count the most elements to take; below zero it takes that many from the end
+     * @return a new read-only list of the selected elements
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> take(int count) {
+        return ListSlicing.take(this, count);
+    }
+
+    /**
+     * Returns a new list without the first elements, up to a count.
+     *
+     * <p>A count of zero or more leaves out that many elements from the start, and an empty list
+     * comes back when the count is at least the size. A count of zero returns every element. A
+     * negative count keeps the last elements, up to its size without the sign, so {@code
+     * skip(-2)} of {@code [1, 2, 3, 4, 5, 6]} is {@code [5, 6]}. Take care with a computed
+     * negative count: it reads from the end, not as an error.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param count the number of leading elements to leave out; below zero it keeps that many
+     *     from the end
+     * @return a new read-only list of the elements after the skipped ones
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> skip(int count) {
+        return ListSlicing.skip(this, count);
+    }
+
+    /**
+     * Returns a new list with every step-th element, from the start.
+     *
+     * <p>It keeps the positions 0, step, 2 * step and so on. For example, {@code nth(4)} of
+     * {@code [a, b, c, d, e, f]} is {@code [a, e]}. A step below one throws.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param step the distance between kept positions, at least one
+     * @return a new read-only list of every step-th element
+     * @throws DiwanCollectionsException with code {@code STEP_TOO_SMALL} if the step is below
+     *     one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     *     {@code null}
+     */
+    default EnumerableList<T> nth(int step) {
+        return ListSlicing.nth(this, step);
+    }
+
+    /**
+     * Returns a new list with every step-th element, from an offset.
+     *
+     * <p>It keeps the positions offset, offset + step, offset + 2 * step and so on. A negative
+     * offset counts from the end, as in {@code slice}. The offset never throws: one past the
+     * end gives an empty list. For example, {@code nth(4, 1)} of {@code [a, b, c, d, e, f]} is
+     * {@code [b, f]}. A step below one throws.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param step the distance between kept positions, at least one
+     * @param offset the position of the first kept element; below zero it counts from the end
+     * @return a new read-only list of every step-th element from the offset
+     * @throws DiwanCollectionsException with code {@code STEP_TOO_SMALL} if the step is below
+     *     one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     *     {@code null}
+     */
+    default EnumerableList<T> nth(int step, int offset) {
+        return ListSlicing.nth(this, step, offset);
+    }
+
+    /**
+     * Returns a new list with one page of elements.
+     *
+     * <p>Pages start at 1, and a page of 0 or less is the first page, so {@code forPage(0, n)}
+     * equals {@code forPage(1, n)}. The last page may be shorter, and a page past the end is
+     * empty. For example, {@code forPage(2, 2)} of {@code [one, two, three, four]} is
+     * {@code [three, four]}. A page size below one throws.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param page the page number, starting at 1; a page of 0 or less is the first page
+     * @param perPage the number of elements on a full page, at least one
+     * @return a new read-only list of the elements of the page
+     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code perPage} is
+     *     below one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     *     {@code null}
+     */
+    default EnumerableList<T> forPage(int page, int perPage) {
+        return ListSlicing.forPage(this, page, perPage);
+    }
+
+    /**
+     * Keeps the elements before the first one the test accepts.
+     *
+     * <p>The test is called once per element, in order, and not after the element it accepts.
+     * For example, {@code [1, 2, 3, 4].takeUntil(x -> x == 3)} is {@code [1, 2]}. A
+     * {@code null} element is passed to the test like any other.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param test the test that ends the run, called once per element until it accepts one
+     * @return a new read-only list of the elements before the first accepted one
+     * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> takeUntil(Predicate<? super T> test) {
+        return ListSlicing.takeUntil(this, test);
+    }
+
+    /**
+     * Keeps the leading run of elements the test accepts.
+     *
+     * <p>The test is called once per element, in order, and not after the first element it
+     * rejects. For example, {@code [1, 1, 2, 2, 3].takeWhile(x -> x == 1)} is {@code [1, 1]}.
+     * A {@code null} element is passed to the test like any other.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param test the test each leading element must pass to stay
+     * @return a new read-only list of the leading elements that pass
+     * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> takeWhile(Predicate<? super T> test) {
+        return ListSlicing.takeWhile(this, test);
+    }
+
+    /**
+     * Drops the elements before the first one the test accepts.
+     *
+     * <p>The test is called once per element, in order, until it accepts one; after that it is
+     * not called again. For example, {@code [1, 1, 2, 2, 3, 3, 4, 4].skipUntil(x -> x == 3)} is
+     * {@code [3, 3, 4, 4]}. When nothing matches, the result is an empty list.
+     * A {@code null} element is passed to the test like any other.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param test the test that finds the first element to keep
+     * @return a new read-only list of the first accepted element and the rest
+     * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> skipUntil(Predicate<? super T> test) {
+        return ListSlicing.skipUntil(this, test);
+    }
+
+    /**
+     * Drops the leading run of elements the test accepts.
+     *
+     * <p>The test is called once per element, in order, and not after the first element it
+     * rejects. For example, {@code [1, 1, 2, 2, 3, 3, 4, 4].skipWhile(x -> x == 1)} is
+     * {@code [2, 2, 3, 3, 4, 4]}. A test that accepts every element gives an empty list.
+     * A {@code null} element is passed to the test like any other.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param test the test each leading element must pass to be dropped
+     * @return a new read-only list of the first rejected element and the rest
+     * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> skipWhile(Predicate<? super T> test) {
+        return ListSlicing.skipWhile(this, test);
+    }
+
+    /**
+     * Splits the list into lists of a given size, the last one smaller when needed.
+     *
+     * <p>For example, {@code range(1, 10).chunk(3)} is
+     * {@code [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10]]}. An empty list gives an empty list.
+     * The list is read once into a snapshot, and each element is then copied into its inner list.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param size the elements in each inner list; at least 1
+     * @return a new read-only list of read-only lists of at most {@code size} elements
+     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
+     *     below 1, or with code {@code NULL_CALLBACK_RESULT} if a {@code newList} override
+     *     returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> chunk(int size) {
+        return ListChunking.chunk(this, size);
+    }
+
+    /**
+     * Groups the list into runs, closing a run when the test rejects the next element.
+     *
+     * <p>The test receives the next element and an unmodifiable view of the chunk collected
+     * so far. {@code true} keeps the element in the chunk; {@code false} closes the chunk and
+     * starts a new one with the element. The first element only starts a chunk, so the test is
+     * not called for it. For example, with a test that compares the element to the last one in
+     * the chunk, {@code [A, A, B, B, C, C, C]} is {@code [[A, A], [B, B], [C, C, C]]}. An empty
+     * list gives an empty list. The view is not a copy and changes as the chunk grows.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param test the test given the next element and the chunk so far
+     * @return a new read-only list of read-only lists, one per run
+     * @throws NullPointerException if {@code test} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> chunkWhile(
+            BiPredicate<? super T, ? super List<T>> test) {
+        return ListChunking.chunkWhile(this, test);
+    }
+
+    /**
+     * Splits the list into at most a given number of lists, the larger ones first.
+     *
+     * <p>The result holds at most {@code groups} lists, and the first {@code count % groups}
+     * lists are one element longer than the rest. No list is empty, so a list with fewer
+     * elements than {@code groups} gives one list per element. For example, 10 elements split
+     * into 3 give lists of 4, 3 and 3 elements, and split into 6 give lists of 2, 2, 2, 2, 1
+     * and 1 elements. An empty list gives an empty list.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param groups the most lists to build; at least 1
+     * @return a new read-only list of read-only lists, in source order
+     * @throws DiwanCollectionsException with code {@code GROUP_COUNT_TOO_SMALL} if
+     *     {@code groups} is below 1, or with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> split(int groups) {
+        return ListChunking.split(this, groups);
+    }
+
+    /**
+     * Splits the list into chunks of equal size, giving at most a given number of lists.
+     *
+     * <p>Each list holds {@code ceil(count / groups)} elements and the lists are filled from
+     * the front, so the result holds at most {@code groups} lists and can hold fewer. For
+     * example, 10 elements split into 3 give lists of 4, 4 and 2 elements, and split into 6
+     * give five lists of 2 elements. An empty list gives an empty list.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param groups the most lists to build; at least 1
+     * @return a new read-only list of read-only lists, in source order
+     * @throws DiwanCollectionsException with code {@code GROUP_COUNT_TOO_SMALL} if
+     *     {@code groups} is below 1, or with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> splitIn(int groups) {
+        return ListChunking.splitIn(this, groups);
+    }
+
+    /**
+     * Cuts the list into overlapping windows of a given size, moving one element each time.
+     *
+     * <p>{@code sliding(size)} is {@code sliding(size, 1)}. Each window holds {@code size}
+     * elements, so the result holds {@code count - size + 1} windows, and none when the list
+     * is shorter than {@code size}. For example, {@code range(1, 3).sliding(2)} is
+     * {@code [[1, 2], [2, 3]]}. Windows overlap and are separate lists. Each window is a
+     * copy, so memory is about the number of windows times {@code size}.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param size the elements in each window; at least 1
+     * @return a new read-only list of read-only lists, in source order
+     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
+     *     below 1, or with code {@code NULL_CALLBACK_RESULT} if a {@code newList} override
+     *     returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> sliding(int size) {
+        return ListChunking.sliding(this, size);
+    }
+
+    /**
+     * Cuts the list into overlapping windows of a given size, starting every step elements.
+     *
+     * <p>Only full windows of {@code size} elements are kept, starting at positions 0,
+     * {@code step}, {@code 2 * step} and so on. The result holds
+     * {@code (count - size) / step + 1} windows, and none when the list is shorter than
+     * {@code size}. For example, {@code range(1, 5).sliding(2, 3)} is
+     * {@code [[1, 2], [4, 5]]}. Windows may overlap and are separate lists. {@code size} is
+     * checked before {@code step}. Each window is a copy, so memory is about the number of
+     * windows times {@code size}.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param size the elements in each window; at least 1
+     * @param step the distance between the starts of two windows; at least 1
+     * @return a new read-only list of read-only lists, in source order
+     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
+     *     below 1, with code {@code STEP_TOO_SMALL} if {@code step} is below 1, or with
+     *     code {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     *     {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> sliding(int size, int step) {
+        return ListChunking.sliding(this, size, step);
     }
 }

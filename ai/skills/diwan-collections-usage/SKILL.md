@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList, finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList, finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -31,6 +31,19 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      `otherwise` callback).
    - Combine: `concat(items)`, `zip(other, combiner)`.
    - Reverse and pad: `reverse()`, `pad(size, value)`.
+   - Slice by position: `take(count)` (a negative count takes from the end), `skip(count)` (a
+     negative count keeps the last elements), `slice(offset)` and `slice(offset, length)` (a
+     negative offset counts from the end; a negative length stops that many before the end).
+   - Every step and pages: `nth(step)`, `nth(step, offset)` (positions offset, offset + step, ...)
+     and `forPage(page, perPage)` (pages start at 1; a page of 0 or less is the first page).
+   - Slice by condition: `takeUntil(test)`, `takeWhile(test)`, `skipUntil(test)`,
+     `skipWhile(test)`. The test runs once per element and stops after the first decisive element.
+   - Nested lists, each an `EnumerableList<EnumerableList<T>>` of read-only lists: `chunk(size)`
+     (the last list may be smaller), `chunkWhile((next, chunkSoFar) -> keep)` (a run closes when
+     the test returns false), `split(groups)` (at most `groups` lists, the larger ones first),
+     `splitIn(groups)` (lists of `ceil(count / groups)` elements, filled from the front, so
+     fewer than `groups` lists can come back), `sliding(size)` and `sliding(size, step)`
+     (overlapping windows, full windows only).
 5. Handle errors: catch `DiwanCollectionsException`, or `DiwanException` for every Diwan package,
    and read `errorCode()` and `context()`. `ItemNotFoundException` and
    `MultipleItemsFoundException` are subtypes.
@@ -51,6 +64,11 @@ The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.
 | `NULL_SORT_KEY` | a `sortBy` key is null | `index` |
 | `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
 | `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback or a `newList` hook returns null | `member`, `argument` |
+| `GROUP_COUNT_TOO_SMALL` | `split` or `splitIn` gets a group count below 1 | `groups` |
+| `STEP_TOO_SMALL` | `nth` or `sliding` gets a step below 1 | `step` |
+| `SIZE_TOO_SMALL` | `chunk`, `sliding` or `forPage` gets a size or page size below 1 | `size` |
+
+All ten codes are listed here. `sliding(size, step)` checks `size` before `step`.
 
 Match on the code, not the message text.
 
@@ -118,6 +136,17 @@ val upper = names.filter { it.length > 3 }.map { it.uppercase() }  // [GRACE, AL
 val tagged = names.zip(listOf(1, 2, 3)) { n, i -> "$i:$n" }
 val padded = names.pad(5, "-")
 
+val numbers = EnumerableList.range(1, 6)
+val first = numbers.take(2)                                // [1, 2]
+val last = numbers.take(-2)                                // [5, 6]
+val rest = numbers.skip(2)                                 // [3, 4, 5, 6]
+val middle = numbers.slice(1, 2)                           // [2, 3]
+val every4 = numbers.nth(4)                                // [1, 5]
+val page = numbers.forPage(2, 2)                           // [3, 4]
+val whileSmall = numbers.takeWhile { it < 3 }              // [1, 2]
+val chunks = numbers.chunk(3)                              // [[1, 2, 3], [4, 5, 6]]
+val windows = numbers.sliding(2, 3)                        // [[1, 2], [4, 5]]
+
 try {
     names.sole { it.startsWith("A") }                      // Ada and Alan
 } catch (e: MultipleItemsFoundException) {
@@ -131,6 +160,23 @@ try {
 } catch (e: DiwanCollectionsException) {
     val code = e.errorCode().code()                        // "diwan.collections.RANGE_TOO_LARGE"
 }
+```
+
+Slicing in Java:
+
+```java
+EnumerableList<Integer> numbers = EnumerableList.range(1, 6);
+
+numbers.take(2);                       // [1, 2]
+numbers.take(-2);                      // [5, 6]
+numbers.skip(2);                       // [3, 4, 5, 6]
+numbers.slice(1, 2);                   // [2, 3]
+numbers.nth(4, 1);                     // [2, 6]
+numbers.forPage(2, 2);                 // [3, 4]
+numbers.takeUntil(x -> x > 3);         // [1, 2, 3]
+numbers.chunk(3);                      // [[1, 2, 3], [4, 5, 6]]
+EnumerableList.range(1, 7).split(3);   // [[1, 2, 3], [4, 5], [6, 7]]
+EnumerableList.range(1, 7).splitIn(3); // [[1, 2, 3], [4, 5, 6], [7]]
 ```
 
 ## Hooks
@@ -245,6 +291,21 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
   members and return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library and return unmodifiable results. `size` is a property in Kotlin.
+- Slicing: a negative `take`, `skip`, `slice` offset or `nth` offset counts from the end and does
+  not throw, so a computed negative number reads from the end instead of failing. Every slicing
+  member returns a new read-only list. The nested members (`chunk`, `chunkWhile`, `split`,
+  `splitIn`, `sliding`) return a plain outer list of read-only inner lists; on an
+  `AbstractEnumerableList` subclass each inner list comes from `newList`. A group count below 1
+  throws `GROUP_COUNT_TOO_SMALL`, a step below 1 throws `STEP_TOO_SMALL`, and a size or page size
+  below 1 throws `SIZE_TOO_SMALL`. `forPage` pages start at 1. `split` and `splitIn` give "at most"
+  `groups` lists and never an empty one. The `chunkWhile` test gets a view of the chunk so far;
+  do not keep the view, it changes as the chunk grows.
+- Cost: `sliding` copies each window, so memory is about the number of windows times the window
+  size. `take`, `skip`, `slice`, `nth` and `forPage` scan the list from the start, which matters on
+  a custom list whose `get` is slow.
+- Kotlin: `take(2)`, `takeWhile { }` and `take(-1)` reach the library members and return an
+  `EnumerableList` (confirmed by running them from Kotlin). `take(-1)` returns the last element
+  and does not throw, unlike the Kotlin stdlib `take`, which rejects a negative count.
 - A custom `AbstractEnumerableList` subclass cannot override the change methods (they are `final`).
   Add `RandomAccess` only if `get(int)` is constant time. On Java 21 and later, `reversed()` returns
   a plain read-only `List`, not an `EnumerableList`.

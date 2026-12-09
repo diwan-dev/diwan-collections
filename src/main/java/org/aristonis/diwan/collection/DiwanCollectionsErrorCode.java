@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Error codes of the collections package (namespace diwan.collections), each with its kind and context keys.
+// desc: Error codes of the collections package (namespace diwan.collections), each with its
+//   kind and context keys.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -66,7 +67,28 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      * <p>Kind {@link ErrorKind#USAGE}; context keys {@code member} and {@code argument} name the
      * method and the argument involved.
      */
-    NULL_CALLBACK_RESULT(ErrorKind.USAGE, "member", "argument");
+    NULL_CALLBACK_RESULT(ErrorKind.USAGE, "member", "argument"),
+
+    /**
+     * A group count below one where at least one group is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code groups} holds the requested count.
+     */
+    GROUP_COUNT_TOO_SMALL(ErrorKind.USAGE, "groups"),
+
+    /**
+     * A step below one where at least one is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code step} holds the requested step.
+     */
+    STEP_TOO_SMALL(ErrorKind.USAGE, "step"),
+
+    /**
+     * A size or page size below one where at least one is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code size} holds the requested size.
+     */
+    SIZE_TOO_SMALL(ErrorKind.USAGE, "size");
 
     private static final String NAMESPACE = "diwan.collections";
 

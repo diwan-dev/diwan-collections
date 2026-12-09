@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -57,6 +58,7 @@ class EnumerableListNullArgumentTest {
     private static final Function<EnumerableList<String>, String> NULL_CALLBACK = null;
     private static final UnaryOperator<EnumerableList<String>> NULL_OPERATOR = null;
     private static final BiFunction<String, String, String> NULL_COMBINER = null;
+    private static final BiPredicate<String, List<String>> NULL_CHUNK_TEST = null;
     private static final UnaryOperator<EnumerableList<String>> SAME = list -> list;
 
     private static final List<NullCase> TRANSFORM_CASES = asList(
@@ -96,7 +98,12 @@ class EnumerableListNullArgumentTest {
             new NullCase("zip(other, combiner)", "other",
                     list -> list.zip(NULL_OTHERS, (a, b) -> a)),
             new NullCase("zip(items, null)", "combiner",
-                    list -> list.zip(asList("x"), NULL_COMBINER)));
+                    list -> list.zip(asList("x"), NULL_COMBINER)),
+            new NullCase("takeUntil(test)", "test", list -> list.takeUntil(NULL_TEST)),
+            new NullCase("takeWhile(test)", "test", list -> list.takeWhile(NULL_TEST)),
+            new NullCase("skipUntil(test)", "test", list -> list.skipUntil(NULL_TEST)),
+            new NullCase("skipWhile(test)", "test", list -> list.skipWhile(NULL_TEST)),
+            new NullCase("chunkWhile(test)", "test", list -> list.chunkWhile(NULL_CHUNK_TEST)));
 
     /** A receiver that fails the test the moment any element or its size is read. */
     private static final class UnreadableList extends AbstractEnumerableList<String> {

@@ -296,4 +296,35 @@ class EnumerableListReadOnceTest {
         assertEquals(asList("a", "b", "x", "x"), list.pad(4, "x"));
         assertEquals(asList("x", "x", "a", "b"), list.pad(-4, "x"));
     }
+
+    @Test
+    void flatSubsetMethodsFinishWithoutLookups() {
+        NoLookupList list = new NoLookupList("a", "b", "c", "d", "e");
+
+        assertEquals(2, list.take(2).size());
+        assertEquals(4, list.skip(1).size());
+        assertEquals(4, list.slice(1).size());
+        assertEquals(1, list.slice(1, 1).size());
+        assertEquals(3, list.nth(2).size());
+        assertEquals(2, list.nth(2, 1).size());
+        assertEquals(2, list.forPage(1, 2).size());
+        assertEquals(2, list.takeUntil(s -> s.equals("c")).size());
+        assertEquals(2, list.takeWhile(s -> !s.equals("c")).size());
+        assertEquals(3, list.skipUntil(s -> s.equals("c")).size());
+        assertEquals(3, list.skipWhile(s -> !s.equals("c")).size());
+    }
+
+    @Test
+    void nestedMethodsFinishWithoutLookups() {
+        NoLookupList list = new NoLookupList("a", "b", "c", "d", "e");
+
+        assertEquals(asList(2, 2, 1), list.chunk(2).map(List::size));
+        assertEquals(
+                asList(2, 2, 1),
+                list.chunkWhile((item, chunk) -> chunk.size() < 2).map(List::size));
+        assertEquals(asList(3, 2), list.split(2).map(List::size));
+        assertEquals(asList(3, 2), list.splitIn(2).map(List::size));
+        assertEquals(asList(2, 2, 2, 2), list.sliding(2).map(List::size));
+        assertEquals(asList(2, 2, 2, 2), list.sliding(2, 1).map(List::size));
+    }
 }

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.aristonis.diwan.contracts.error.DiwanException;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class DiwanCollectionsErrorMessageTest {
@@ -37,6 +38,16 @@ class DiwanCollectionsErrorMessageTest {
         for (Object value : error.context().values()) {
             assertFalse(String.valueOf(value).contains("SECRET"), String.valueOf(value));
         }
+    }
+
+    private static void assertTooSmall(DiwanCollectionsException error,
+            DiwanCollectionsErrorCode code, String key, int value, String message) {
+        assertEquals(message, error.getMessage());
+        assertEquals(code, error.errorCode());
+        assertEquals(ErrorKind.USAGE, code.kind());
+        assertEquals(1, error.context().size());
+        assertEquals(value, error.context().get(key));
+        assertNoSecret(error);
     }
 
     @Test
@@ -182,5 +193,109 @@ class DiwanCollectionsErrorMessageTest {
 
         assertEquals("test", error.getMessage());
         assertFalse(DiwanException.class.isInstance(error));
+    }
+
+    @Test
+    void splitZeroGroupsReportsGroupCountTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.split(0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL, "groups", 0,
+                "diwan.collections.GROUP_COUNT_TOO_SMALL: split groups must be at least 1: 0");
+    }
+
+    @Test
+    void splitInNegativeGroupsReportsGroupCountTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.splitIn(-1));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL, "groups", -1,
+                "diwan.collections.GROUP_COUNT_TOO_SMALL: "
+                        + "splitIn groups must be at least 1: -1");
+    }
+
+    @Test
+    void nthZeroStepReportsStepTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.nth(0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.STEP_TOO_SMALL, "step", 0,
+                "diwan.collections.STEP_TOO_SMALL: nth step must be at least 1: 0");
+    }
+
+    @Test
+    void slidingZeroStepReportsStepTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.sliding(2, 0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.STEP_TOO_SMALL, "step", 0,
+                "diwan.collections.STEP_TOO_SMALL: sliding step must be at least 1: 0");
+    }
+
+    @Test
+    void chunkZeroSizeReportsSizeTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.chunk(0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SIZE_TOO_SMALL, "size", 0,
+                "diwan.collections.SIZE_TOO_SMALL: chunk size must be at least 1: 0");
+    }
+
+    @Test
+    void slidingZeroSizeReportsSizeTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.sliding(0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SIZE_TOO_SMALL, "size", 0,
+                "diwan.collections.SIZE_TOO_SMALL: sliding size must be at least 1: 0");
+    }
+
+    @Test
+    void forPageZeroPerPageReportsSizeTooSmall() {
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> list.forPage(1, 0));
+
+        assertTooSmall(error, DiwanCollectionsErrorCode.SIZE_TOO_SMALL, "size", 0,
+                "diwan.collections.SIZE_TOO_SMALL: forPage perPage must be at least 1: 0");
+    }
+
+    @Test
+    void tooSmallArgumentsThrowOnEmptyList() {
+        List<Supplier<?>> calls = Arrays.asList(
+                () -> EnumerableList.empty().split(0),
+                () -> EnumerableList.empty().splitIn(-1),
+                () -> EnumerableList.empty().nth(0),
+                () -> EnumerableList.empty().sliding(2, 0),
+                () -> EnumerableList.empty().chunk(0),
+                () -> EnumerableList.empty().sliding(0),
+                () -> EnumerableList.empty().forPage(1, 0));
+
+        for (Supplier<?> call : calls) {
+            assertTrue(thrownBy(call).getMessage().startsWith("diwan.collections."));
+        }
+    }
+
+    @Test
+    void tooSmallArgumentsThrowBeforeTheListIsRead() {
+        EnumerableList<Integer> unreadable = new HookedListFixtures.Unreadable<>();
+        List<Supplier<?>> calls = Arrays.asList(
+                () -> unreadable.split(0),
+                () -> unreadable.splitIn(-1),
+                () -> unreadable.nth(0),
+                () -> unreadable.sliding(2, 0),
+                () -> unreadable.chunk(0),
+                () -> unreadable.sliding(0),
+                () -> unreadable.forPage(1, 0));
+
+        for (Supplier<?> call : calls) {
+            assertTrue(thrownBy(call).getMessage().startsWith("diwan.collections."));
+        }
     }
 }

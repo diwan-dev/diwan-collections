@@ -51,7 +51,9 @@ Always:
   The codes, with the context keys:
   `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
   `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`); `NULL_FLAT_MAP_RESULT` (`index`);
-  `NULL_CALLBACK_RESULT` (`member`, `argument`). Match on the code, not the message text.
+  `NULL_CALLBACK_RESULT` (`member`, `argument`); `GROUP_COUNT_TOO_SMALL` (`groups`);
+  `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`). That is all ten. Match on the code, not
+  the message text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -67,6 +69,17 @@ Always:
   adds at the end for a positive size and at the start for a negative size; a size no list can
   hold throws `PAD_SIZE_TOO_LARGE`, and a `range` of more than `Integer.MAX_VALUE` values throws
   `RANGE_TOO_LARGE`.
+- Slice and group with `take`, `skip`, `slice(offset)`, `slice(offset, length)`, `nth(step)`,
+  `nth(step, offset)`, `forPage(page, perPage)`, `takeUntil`, `takeWhile`, `skipUntil`,
+  `skipWhile`, `chunk(size)`, `chunkWhile(test)`, `split(groups)`, `splitIn(groups)`,
+  `sliding(size)` and `sliding(size, step)`. A negative count or offset counts from the end and
+  does not throw, so a computed negative number reads from the end. `forPage` pages start at 1.
+  `split` and `splitIn` give at most `groups` lists and never an empty one. Each returns a new
+  read-only list; the nested ones return a plain outer list of read-only inner lists, built by
+  `newList` on an `AbstractEnumerableList` subclass. A size or page size below 1 throws
+  `SIZE_TOO_SMALL`, a group count below 1 `GROUP_COUNT_TOO_SMALL`, a step below 1
+  `STEP_TOO_SMALL`. `sliding` copies each window (memory is about windows times size), and the
+  position members read the list from the start.
 - Expect `sortBy` to be stable, and to throw `DiwanCollectionsException` with `NULL_SORT_KEY` and
   the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`.
@@ -78,6 +91,9 @@ Always:
   extensions; use `intersection` and `unique` for the library.
 - In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` answer from the library and return an
   `EnumerableList`; `reverse()` returns a new list, not `Unit`.
+- In Kotlin, `take(2)`, `takeWhile { }` and `take(-1)` answer from the library and return an
+  `EnumerableList` (confirmed by a Kotlin run); `take(-1)` returns the last element and does not
+  throw.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.

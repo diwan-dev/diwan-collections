@@ -19,11 +19,20 @@ import org.junit.jupiter.api.Test;
 class DiwanCollectionsErrorCodeTest {
 
     @Test
-    void valuesListTheSevenCodesInOrder() {
+    void valuesListTheTenCodesInOrder() {
         List<String> names = Arrays.stream(DiwanCollectionsErrorCode.values())
                 .map(Enum::name)
                 .collect(Collectors.toList());
+        List<String> shippedNames = List.of(
+                "ITEM_NOT_FOUND",
+                "MULTIPLE_ITEMS_FOUND",
+                "RANGE_TOO_LARGE",
+                "PAD_SIZE_TOO_LARGE",
+                "NULL_SORT_KEY",
+                "NULL_FLAT_MAP_RESULT",
+                "NULL_CALLBACK_RESULT");
 
+        assertEquals(shippedNames, names.subList(0, shippedNames.size()));
         assertEquals(
                 List.of(
                         "ITEM_NOT_FOUND",
@@ -32,7 +41,10 @@ class DiwanCollectionsErrorCodeTest {
                         "PAD_SIZE_TOO_LARGE",
                         "NULL_SORT_KEY",
                         "NULL_FLAT_MAP_RESULT",
-                        "NULL_CALLBACK_RESULT"),
+                        "NULL_CALLBACK_RESULT",
+                        "GROUP_COUNT_TOO_SMALL",
+                        "STEP_TOO_SMALL",
+                        "SIZE_TOO_SMALL"),
                 names);
     }
 
@@ -66,6 +78,9 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.NULL_SORT_KEY.kind());
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.NULL_FLAT_MAP_RESULT.kind());
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT.kind());
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL.kind());
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.STEP_TOO_SMALL.kind());
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.SIZE_TOO_SMALL.kind());
     }
 
     @Test
@@ -78,6 +93,9 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(List.of("index"), keys(DiwanCollectionsErrorCode.NULL_FLAT_MAP_RESULT));
         assertEquals(List.of("member", "argument"),
                 keys(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT));
+        assertEquals(List.of("groups"), keys(DiwanCollectionsErrorCode.GROUP_COUNT_TOO_SMALL));
+        assertEquals(List.of("step"), keys(DiwanCollectionsErrorCode.STEP_TOO_SMALL));
+        assertEquals(List.of("size"), keys(DiwanCollectionsErrorCode.SIZE_TOO_SMALL));
     }
 
     @Test
@@ -94,7 +112,7 @@ class DiwanCollectionsErrorCodeTest {
             codes.add(code.code());
         }
 
-        assertEquals(7, codes.size());
+        assertEquals(10, codes.size());
     }
 
     @Test

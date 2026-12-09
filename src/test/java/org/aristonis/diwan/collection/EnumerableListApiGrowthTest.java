@@ -11,21 +11,34 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListApiGrowthTest {
 
     private static final List<String> NEW_NAMES = Arrays.asList(
+            "take", "skip", "slice", "nth", "forPage", "takeUntil", "takeWhile",
+            "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
+
+    private static final List<String> SHIPPED_NAMES = Arrays.asList(
             "sortBy", "sortUsing", "unique", "duplicates", "diff",
             "intersection", "partition", "pluck", "implode", "join",
             "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
-            "applyWhen", "applyUnless", "concat", "reverse", "zip", "pad");
+            "applyWhen", "applyUnless", "concat", "reverse", "zip", "pad",
+            "stream", "count", "findFirst", "findLast", "lastWhere", "firstOrFail",
+            "sole", "containsWhere", "doesntContainWhere", "isNotEmpty", "search");
+
+    private static final List<String> TWO_OVERLOAD_NAMES = Arrays.asList(
+            "slice", "nth", "sliding");
+
+    private static final int NEW_DECLARATION_COUNT = 17;
 
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
             "intersect", "diffUsing", "diffAssoc", "intersectUsing",
-            "when", "unless", "reversed");
+            "when", "unless", "reversed", "chunkBy", "takeLast");
 
     private static List<Method> declaredNamed(Class<?> type, String name) {
         return Arrays.stream(type.getDeclaredMethods())
@@ -37,6 +50,14 @@ class EnumerableListApiGrowthTest {
         return Arrays.stream(type.getMethods())
                 .map(Method::getName)
                 .collect(Collectors.toList());
+    }
+
+    private static Set<String> defaultInstanceMethodNames(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(Method::isDefault)
+                .filter(method -> !Modifier.isStatic(method.getModifiers()))
+                .map(Method::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     // Members on EnumerableList
@@ -121,6 +142,48 @@ class EnumerableListApiGrowthTest {
         for (String name : EXCLUDED_NAMES) {
             assertFalse(publicNames.contains(name), name + " is public");
         }
+    }
+
+    @Test
+    void newMembersHaveTheDeclaredOverloadCountPerName() {
+        for (String name : NEW_NAMES) {
+            int expected = TWO_OVERLOAD_NAMES.contains(name) ? 2 : 1;
+            assertEquals(expected, declaredNamed(EnumerableList.class, name).size(),
+                    name + " overload count");
+        }
+    }
+
+    @Test
+    void newNamesDeclareSeventeenMembersInTotal() {
+        int total = 0;
+        for (String name : NEW_NAMES) {
+            total += declaredNamed(EnumerableList.class, name).size();
+        }
+
+        assertEquals(NEW_DECLARATION_COUNT, total);
+    }
+
+    @Test
+    void slidingHasNoZeroParameterOverload() {
+        for (Method method : declaredNamed(EnumerableList.class, "sliding")) {
+            assertTrue(method.getParameterCount() > 0, method + " takes no arguments");
+        }
+    }
+
+    @Test
+    void declaredDefaultMembersAreExactlyTheShippedNamesPlusNewNames() {
+        Set<String> declared = defaultInstanceMethodNames(EnumerableList.class);
+        assertFalse(declared.isEmpty(), "no default members are declared");
+
+        Set<String> removedShipped = SHIPPED_NAMES.stream()
+                .filter(name -> !declared.contains(name))
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertTrue(removedShipped.isEmpty(), "shipped names not declared: " + removedShipped);
+
+        Set<String> added = declared.stream()
+                .filter(name -> !SHIPPED_NAMES.contains(name))
+                .collect(Collectors.toCollection(TreeSet::new));
+        assertEquals(new TreeSet<>(NEW_NAMES), added);
     }
 
     @Test

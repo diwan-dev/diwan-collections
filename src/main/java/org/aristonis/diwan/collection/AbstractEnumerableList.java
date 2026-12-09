@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: Read-only base class for list implementations; refuses every mutator and holds the protected result and sameness hooks.
+// desc: Read-only base class for list implementations; refuses every mutator and holds the
+//   protected result and sameness hooks.
 // outline: newList, sameness, the final mutators
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -49,18 +50,26 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * Builds the result of an operation that keeps elements of this list.
      *
      * <p>The library calls this method from the thread that runs the operation, once per result
-     * list (twice for {@code partition}). The argument is a working list the library no longer
-     * changes. It holds exactly the result elements in order, and it may include {@code null}.
+     * list (twice for {@code partition}), once per inner list for {@code chunk},
+     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding}, and not at all for an
+     * empty result of those. The argument is a working list the library no longer changes. It holds
+     * exactly the result elements in order, and it may include {@code null}.
      *
      * <p>The return value must be a read-only list that holds exactly those elements in that
      * order, and it must not be this list. The default returns a plain read-only list. The method
-     * must not change this list and must not keep the argument.
+     * must not change this list and must not keep the argument. The method returns a new list on
+     * every call: never a cached or shared instance, because the inner lists of one result must be
+     * different objects.
      *
      * <p>The operations that call it are {@code sortBy}, {@code sortUsing}, {@code unique} (both
      * forms), {@code duplicates()}, {@code diff}, {@code intersection}, {@code filter},
-     * {@code reject}, {@code concat}, {@code reverse} and {@code partition}. {@code pad},
-     * {@code map}, {@code pluck}, {@code flatMap}, {@code zip} and {@code duplicates(function)}
-     * never call it.
+     * {@code reject}, {@code concat}, {@code reverse}, {@code partition}, {@code take},
+     * {@code skip}, {@code slice}, {@code nth}, {@code forPage}, {@code takeUntil},
+     * {@code takeWhile}, {@code skipUntil}, {@code skipWhile}, {@code chunk}, {@code chunkWhile},
+     * {@code split}, {@code splitIn} and {@code sliding}. The outer list of {@code chunk},
+     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding} is a plain list and
+     * does not call this method. {@code pad}, {@code map}, {@code pluck}, {@code flatMap},
+     * {@code zip} and {@code duplicates(function)} never call it.
      *
      * <p>A {@code null} return throws a {@code DiwanCollectionsException} with the code
      * {@code NULL_CALLBACK_RESULT}, the member set to the operation name and the argument set to
