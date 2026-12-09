@@ -120,8 +120,10 @@ B1. Six kinds of document, six homes.
 | Overview, glossary | `docs/*.md` | Living. |
 | Behavior | `docs/behavior/<feature>/README.md`, `user-stories.md`, `user-scenarios.md` | Living. What one feature does now, in plain language, with the test behind each edge case. |
 
-`README.md` and `CHANGELOG.md` stay at the repository root. A behavior folder also opens with a
-`README.md`, the one name B8's kebab-case rule does not cover. The changelog follows Keep a Changelog.
+`README.md`, `CHANGELOG.md` and `CHANGELOG_UNRELEASED.md` stay at the repository root. A behavior folder
+also opens with a `README.md`, the one name B8's kebab-case rule does not cover. The changelog follows
+Keep a Changelog. Work since the last release goes to `CHANGELOG_UNRELEASED.md`, whose top note says
+the entries can still change; at the release they move into `CHANGELOG.md` under the new version.
 
 B2. A design spec uses these sections in this order: purpose and scope, rules, contracts, naming,
 decisions, migration, open questions. Same shape for every area, so a reader knows where to look.
