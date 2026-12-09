@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the default newList and sameness hooks and a subclass that does not override them.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

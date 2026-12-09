@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Module descriptor: exports the collection package and requires diwan-contracts transitively.
+// --- about end ---
 /**
  * Diwan Collections provides read-only sequences and lists that convert to JDK collections.
  *

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests unique, duplicates, diff and intersection.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

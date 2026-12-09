@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Joins the elements of a list into one text.
+// outline: implode, join
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.List;

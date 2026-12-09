@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Package doc: what belongs in the collection package.
+// --- about end ---
 /**
  * Generic result contracts: read-only sequences that turn into JDK collections.
  *

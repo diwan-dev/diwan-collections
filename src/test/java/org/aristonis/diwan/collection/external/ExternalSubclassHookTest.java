@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the hooks from a subclass in another package.
+// --- about end ---
 package org.aristonis.diwan.collection.external;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

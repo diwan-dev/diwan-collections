@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Reshapes a list into a new one.
+// outline: filter, reject, map, flatMap, pluck, partition, reverse, pad
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

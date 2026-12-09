@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Set-style operations on a list.
+// outline: unique, duplicates, diff, intersection
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the root exception: its parents, codes, context and serialization.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that unique, duplicates, diff and intersection compare by the sameness hook.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

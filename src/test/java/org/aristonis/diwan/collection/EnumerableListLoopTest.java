@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests each, eachWhile, tap and pipe.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

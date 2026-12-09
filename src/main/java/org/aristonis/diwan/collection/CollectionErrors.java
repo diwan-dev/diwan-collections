@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Builds the usage errors the list helpers throw, so each code, message text and context key set lives in one place.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.LinkedHashMap;

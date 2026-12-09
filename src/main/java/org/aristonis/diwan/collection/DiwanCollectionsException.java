@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Root exception for every error the collections package throws on purpose.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Map;

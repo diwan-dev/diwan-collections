@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that every member rejects a null argument with a named NullPointerException.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the factories: empty, make, times and range.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Error codes of the collections package (namespace diwan.collections), each with its kind and context keys.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Arrays;

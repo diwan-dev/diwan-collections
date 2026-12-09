@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Partition holder and its Kotlin component functions.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

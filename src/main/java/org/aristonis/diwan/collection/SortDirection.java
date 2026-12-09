@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Ascending or descending order for sortBy.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 /**

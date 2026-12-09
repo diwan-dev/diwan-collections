@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that operations read a one-shot iterable once and need no index lookups.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

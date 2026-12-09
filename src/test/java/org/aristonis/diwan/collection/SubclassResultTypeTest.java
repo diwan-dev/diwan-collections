@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that element-keeping operations return the subclass type through newList.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

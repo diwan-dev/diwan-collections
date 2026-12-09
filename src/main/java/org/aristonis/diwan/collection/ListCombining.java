@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Combines a list with another iterable.
+// outline: concat, zip
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

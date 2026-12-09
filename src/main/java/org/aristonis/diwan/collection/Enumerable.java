@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Read-only sequence of results that turns into JDK collections.
+// outline: stream, toList, toSet, toMap, groupBy, count, isEmpty, findFirst
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

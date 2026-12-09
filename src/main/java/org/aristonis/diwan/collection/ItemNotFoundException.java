@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Thrown when a lookup on a list finds no matching element.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Collections;

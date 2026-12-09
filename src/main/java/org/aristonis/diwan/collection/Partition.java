@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: The passed and failed halves that partition returns.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 /**

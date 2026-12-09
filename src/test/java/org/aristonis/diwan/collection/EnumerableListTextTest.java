@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests implode and join.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

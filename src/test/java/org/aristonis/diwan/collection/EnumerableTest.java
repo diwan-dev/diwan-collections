@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the Enumerable conversions: stream, toList, toSet, toMap, groupBy, count, findFirst.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.stream.Stream;

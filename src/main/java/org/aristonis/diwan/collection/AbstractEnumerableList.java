@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Read-only base class for list implementations; refuses every mutator and holds the protected result and sameness hooks.
+// outline: newList, sameness, the final mutators
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.AbstractList;

@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests that the collection sources import no Diwan package other than contracts.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: The public list API: factories, lookups and every list operation as default members; the loops live in the List* helpers.
+// outline: factories, lookups, sort and set, transform, text
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

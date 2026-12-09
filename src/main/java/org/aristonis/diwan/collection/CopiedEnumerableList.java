@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: The private copy of the source elements that EnumerableList.of returns.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

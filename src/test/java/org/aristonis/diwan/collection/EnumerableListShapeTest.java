@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests partition and pluck.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;

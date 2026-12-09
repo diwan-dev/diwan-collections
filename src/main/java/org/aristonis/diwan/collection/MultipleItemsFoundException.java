@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Thrown when a lookup expected one element and found several.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Collections;

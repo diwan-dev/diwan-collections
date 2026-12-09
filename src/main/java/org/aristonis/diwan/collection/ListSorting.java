@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Sorting work behind the sort members of EnumerableList.
+// outline: sortBy, sortUsing
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;

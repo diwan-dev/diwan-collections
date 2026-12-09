@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Runs caller code over a list and its branches.
+// outline: each, eachWhile, tap, pipe, applyWhen, applyUnless
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Objects;

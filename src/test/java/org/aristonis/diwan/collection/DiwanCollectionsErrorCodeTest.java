@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the shipped error codes: names, order, namespace, kinds and context keys.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

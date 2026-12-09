@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the declared overloads and default members of EnumerableList.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

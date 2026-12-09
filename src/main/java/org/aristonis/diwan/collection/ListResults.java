@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Picks the result builder and the sameness key for a source list, shared by every helper.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.List;
