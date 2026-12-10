@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -21,7 +21,9 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    - Optional results: `findFirst(predicate)`, `findLast()`, `lastWhere(predicate)`.
    - Throwing results: `firstOrFail()`, `firstOrFail(predicate)`, `sole()`, `sole(predicate)`.
    - Checks: `containsWhere`, `doesntContainWhere`, `isNotEmpty`, `search` (index or `-1`).
-   - Conversions: `toList`, `toSet`, `toMap`, `groupBy`, `stream`, `count`.
+   - Conversions: `toList`, `toSet`, `toMap` (JDK conversions), `stream`, `count`.
+   - Keyed forms, each returning an `EnumerableMap` (see the next step): `flip()`, `keyBy(key)`,
+     `countBy()`, `countBy(key)`, `mapWithKeys(mapper)`, `groupBy(key)` (a map of `EnumerableList`).
    - Sort: `sortBy(key)`, `sortBy(key, SortDirection.DESC)` and `sortUsing(comparator)`.
    - Sets: `unique()`, `unique(key)`, `duplicates()`, `duplicates(value)`, `diff(others)`,
      `intersection(others)`.
@@ -53,10 +55,55 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      `max(key)`, `mode()` and `mode(value)`, `percentage(test, scale)`,
      `percentageDecimal(test, scale)` and `percentageDecimal(test, scale, mode)`,
      `reduce(initial, step)`, `every(test)`.
-5. Handle errors: catch `DiwanCollectionsException`, or `DiwanException` for every Diwan package,
+5. Make and use a keyed map, `EnumerableMap<K, V>` (a read-only `Map`):
+   - `EnumerableMap.of(map)` (read-only copy, keeps null keys and values and the order of the
+     source), `EnumerableMap.adopt(map)` (a read-only view of a map you hand over, with no copy; do
+     not change the map afterwards, and use `of` when you keep it) and `EnumerableMap.empty()`.
+   - `values()` returns an `EnumerableList` snapshot, new on each call.
+   - Operations, each returning a new `EnumerableMap`: `flip()`, `sortKeys()` and
+     `sortKeys(direction)`, `only(keys)` and `except(keys)` (each takes an `Iterable` of keys),
+     `mapWithKeys((value, key) -> map)`, `keyBy((value, key) -> newKey)`,
+     `countBy((value, key) -> group)` and `groupBy((value, key) -> group)` (a map of
+     `EnumerableList`).
+   - The same keyed forms on a list: `flip()` (element to index), `keyBy(key)`, `countBy()`,
+     `countBy(key)`, `mapWithKeys(mapper)` and `groupBy(key)`.
+
+   ```java
+   Map<String, Integer> source = new LinkedHashMap<>();   // an ordered source keeps its order
+   source.put("a", 1);
+   source.put("b", 2);
+   source.put("c", 3);
+   EnumerableMap<String, Integer> scores = EnumerableMap.of(source);
+   scores.sortKeys();                                  // {a=1, b=2, c=3}
+   scores.sortKeys(SortDirection.DESC);                // {c=3, b=2, a=1}
+   scores.only(List.of("a"));                          // {a=1}
+   scores.except(Set.of("b"));                         // {a=1, c=3}
+   scores.groupBy((v, k) -> v % 2);                    // {1=[1, 3], 0=[2]}
+   scores.keyBy((v, k) -> k + v);                      // {a1=1, b2=2, c3=3}
+   ```
+
+   Kotlin (two-parameter lambdas work and every call resolves to the library):
+
+   ```kotlin
+   val m = EnumerableMap.of(linkedMapOf("b" to 2, "a" to 1, "c" to 3))
+   val flipped = m.flip() // {2=b, 1=a, 3=c}
+   val sorted = m.sortKeys() // {a=1, b=2, c=3}
+   val sortedDesc = m.sortKeys(SortDirection.DESC) // {c=3, b=2, a=1}
+   val picked = m.only(listOf("a")) // {a=1}
+   val rest = m.except(setOf("b")) // {a=1, c=3}
+
+   val n = EnumerableMap.of(linkedMapOf("a" to 1, "b" to 2, "c" to 3))
+   val rekeyed = n.keyBy { v, k -> k + v } // {a1=1, b2=2, c3=3}
+   val grouped = n.groupBy { v, k -> v % 2 } // {1=[1, 3], 0=[2]}
+   val counted = n.countBy { v, k -> v % 2 } // {1=2, 0=1}
+   val values = n.values // [1, 2, 3], an EnumerableList snapshot
+   for ((k, v) in n) println("$k=$v") // destructuring over the map works
+   ```
+
+6. Handle errors: catch `DiwanCollectionsException`, or `DiwanException` for every Diwan package,
    and read `errorCode()` and `context()`. `ItemNotFoundException` and
    `MultipleItemsFoundException` are subtypes.
-6. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
+7. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
    `AbstractEnumerableList<T>` and supply `get(int)` and `size()`. To change what its operations
    return or how they compare elements, override `newList` and `sameness` (see the hook example).
 
@@ -70,9 +117,9 @@ The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.
 | `MULTIPLE_ITEMS_FOUND` | `sole` finds more than one | `count` |
 | `RANGE_TOO_LARGE` | `range` has more than `Integer.MAX_VALUE` values | `from`, `to` |
 | `PAD_SIZE_TOO_LARGE` | `pad` size cannot be reached | `size` |
-| `NULL_SORT_KEY` | a `sortBy` key is null | `index` |
+| `NULL_SORT_KEY` | a `sortBy` or `sortKeys` key is null | `index` |
 | `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
-| `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback or a `newList` hook returns null | `member`, `argument` |
+| `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback, a `mapWithKeys` mapper or a `newList` hook returns null | `member`, `argument` |
 | `GROUP_COUNT_TOO_SMALL` | `split` or `splitIn` gets a group count below 1 | `groups` |
 | `STEP_TOO_SMALL` | `nth` or `sliding` gets a step below 1 | `step` |
 | `SIZE_TOO_SMALL` | `chunk`, `sliding` or `forPage` gets a size or page size below 1 | `size` |
@@ -90,6 +137,7 @@ import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.collection.DiwanCollectionsException;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.collection.ItemNotFoundException;
 import org.aristonis.diwan.collection.MultipleItemsFoundException;
 import org.aristonis.diwan.collection.Partition;
@@ -97,7 +145,8 @@ import org.aristonis.diwan.collection.SortDirection;
 
 EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 
-Map<Integer, List<String>> byLength = names.groupBy(String::length);
+EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
+                                                                    // {3=[Ada], 5=[Grace], 4=[Alan]}
 String grace = names.sole(n -> n.startsWith("G"));              // "Grace"
 boolean hasAlan = names.containsWhere(n -> n.equals("Alan"));   // true
 EnumerableList<Integer> down = EnumerableList.range(3, 1);      // [3, 2, 1]
@@ -136,7 +185,7 @@ import org.aristonis.diwan.collection.SortDirection
 
 val names = EnumerableList.make("Ada", "Grace", "Alan")
 
-val byLength: Map<Int, List<String>> = names.groupBy { it.length }
+val byLength = names.groupBy { it.length }                 // {3=[Ada], 5=[Grace], 4=[Alan]}, an EnumerableMap
 val grace = names.sole { it.startsWith("G") }              // "Grace"
 val hasAlan = names.containsWhere { it == "Alan" }         // true
 val down = EnumerableList.range(3, 1)                      // [3, 2, 1]
@@ -350,8 +399,16 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
   methods throw `UnsupportedOperationException`, and so does `iterator().remove()`. `subList` is an
   unmodifiable view. To change data, copy into an `ArrayList`, change it, and call
   `EnumerableList.of` again.
-- `toList`, `toSet`, `toMap` and `groupBy` return unmodifiable copies, not live views. They keep
-  the order of the sequence.
+- `toList`, `toSet` and `toMap` return unmodifiable JDK copies, not live views, in the order of the
+  sequence. `groupBy` returns an `EnumerableMap` of `EnumerableList`: recompile callers and change a
+  `Map<K, List<T>>` target to `EnumerableMap<K, EnumerableList<T>>` (a Kotlin `Map<K, List<T>>`
+  target still compiles).
+- An `EnumerableMap` is read-only: the change methods throw `UnsupportedOperationException` with
+  `read-only`, also through the Kotlin `MutableMap` view. `values()` is a snapshot, not a live
+  view. Keys are not coerced: `Integer` 1, `Long` 1 and `"1"` are three keys. `only` and `except`
+  take an `Iterable`, not varargs. `sortKeys` on keys of mixed types throws `ClassCastException`,
+  and a null key throws `NULL_SORT_KEY`. The result order of `mapWithKeys` follows the `Map` the
+  mapper returns.
 - `firstOrFail()` throws `ItemNotFoundException` for an empty list. `sole()` throws it for an empty
   list and `MultipleItemsFoundException` for more than one item. `sole(predicate)` throws them for
   no match and for more than one match. `getCount()` is the number of items or matches found.
@@ -376,7 +433,7 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
   for a positive size and at the start for a negative size; a size that is too large throws
   `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`.
 - `sortBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
-  throws `DiwanCollectionsException` with `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or
+  in `sortBy` or `sortKeys` throws `DiwanCollectionsException` with `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or
   other orders use `sortUsing` with a `Comparator`.
 - `unique`, `duplicates`, `diff` and `intersection` compare with `equals` and `hashCode`: `1` and
   `1L` differ and arrays compare by identity. `diff` and `intersection` keep order and repeats.
@@ -399,7 +456,7 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
 - Kotlin: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
   members and return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
-  reach the library and return unmodifiable results. `size` is a property in Kotlin.
+  reach the library; `groupBy` returns an `EnumerableMap`, the others unmodifiable results. `size` is a property in Kotlin.
 - Slicing: a negative `take`, `skip`, `slice` offset or `nth` offset counts from the end and does
   not throw, so a computed negative number reads from the end instead of failing. Every slicing
   member returns a new read-only list. The nested members (`chunk`, `chunkWhile`, `split`,

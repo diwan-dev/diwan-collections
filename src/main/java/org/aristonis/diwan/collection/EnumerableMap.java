@@ -1,0 +1,273 @@
+// --- about start ---
+// desc: The read-only map type of the library, with its factories and the snapshot values list.
+// outline: type contract; of, adopt and empty factories; values; flip; sortKeys; only; except;
+//   mapWithKeys; keyBy; countBy; groupBy.
+// --- about end ---
+package org.aristonis.diwan.collection;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiFunction;
+
+/**
+ * A read-only {@link Map} with the library's ordered operations.
+ *
+ * <p>The map is ordered by its source: library results keep insertion order, and {@link #of(Map)}
+ * and {@link #adopt(Map)} keep the order of the given map. A {@code HashMap} source has no
+ * promised order. {@code null} keys and {@code null} values are ordinary entries. Keys are
+ * compared by {@code equals} and {@code hashCode} as produced, with no coercion: the
+ * {@code Integer} 1, the {@code Long} 1 and the {@code String} "1" are three different keys.
+ *
+ * <p>The 13 change methods throw {@link UnsupportedOperationException} with the message
+ * {@code read-only}, and the key set, the entry set and each entry's {@code setValue} refuse changes too.
+ * Kotlin sees this type as a {@code MutableMap}, so a call to {@code put} compiles and throws
+ * {@code read-only} at run time.
+ *
+ * <p>{@link #values()} returns a new snapshot list on each call, not a live view. This differs
+ * from {@link Map#values()} on purpose.
+ *
+ * <p>A map the library made never changes after construction, so it is safe to share once
+ * published. A map from {@link #adopt(Map)} is as thread-safe as the map that was handed over.
+ *
+ * @param <K> the key type
+ * @param <V> the value type
+ */
+public interface EnumerableMap<K, V> extends Map<K, V> {
+
+    /**
+     * Returns a read-only map holding a copy of the given entries; it copies unless the map is
+     * already one of the library's own read-only copies.
+     *
+     * <p>The copy keeps {@code null} keys and values and the iteration order of the source; a
+     * {@code HashMap} source gives an unspecified order. Later changes to the source do not show
+     * in the result.
+     *
+     * <p>A map returned by {@link #adopt(Map)} reads from the map that was handed over and is not
+     * a copy, so this method copies it. To read a map you hand over without copying it, call
+     * {@link #adopt(Map)}.
+     *
+     * @param entries the entries to copy; it may hold {@code null} keys and values
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a read-only map with the same entries; {@code entries} itself when it is already a
+     *     map the library copied
+     * @throws NullPointerException if {@code entries} is {@code null}
+     */
+    static <K, V> EnumerableMap<K, V> of(Map<? extends K, ? extends V> entries) {
+        Objects.requireNonNull(entries, "entries");
+        if (entries instanceof CopiedEnumerableMap) {
+            @SuppressWarnings("unchecked")
+            EnumerableMap<K, V> same = (EnumerableMap<K, V>) entries;
+            return same;
+        }
+        return CopiedEnumerableMap.copying(entries);
+    }
+
+    /**
+     * Returns a read-only map that reads from the given map without copying it.
+     *
+     * <p>The call hands the map over. The result holds no copy of the entries: every read goes to
+     * the given map. Use this method for a map you have just built and will not touch again; use
+     * {@link #of(Map)} when you keep the map or may change it.
+     *
+     * <p>After the call, do not change the given map, do not keep a reference that changes it
+     * later and do not pass a view of another map. A later change shows through and gives
+     * unspecified results; the result does not throw
+     * {@link java.util.ConcurrentModificationException}. The result is as thread-safe as the given
+     * map: hand it to another thread through a safe publication. The order is the order of the
+     * given map. {@code null} keys and values are kept.
+     *
+     * <p>A map this library made as its own read-only copy, or an earlier result of this method,
+     * comes back unchanged.
+     *
+     * @param entries the map to hand over; it may hold {@code null} keys and values
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a read-only map that reads from {@code entries}, or {@code entries} itself when it
+     *     is already a read-only map of this library
+     * @throws NullPointerException if {@code entries} is {@code null}
+     */
+    static <K, V> EnumerableMap<K, V> adopt(Map<K, V> entries) {
+        if (entries instanceof CopiedEnumerableMap || entries instanceof AdoptedEnumerableMap) {
+            return (EnumerableMap<K, V>) entries;
+        }
+        return new AdoptedEnumerableMap<>(entries);
+    }
+
+    /**
+     * Returns a read-only map with no entries.
+     *
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new empty read-only map
+     */
+    static <K, V> EnumerableMap<K, V> empty() {
+        return CopiedEnumerableMap.keeping(new LinkedHashMap<>());
+    }
+
+    /**
+     * Returns the values in the order of the map as a new snapshot list.
+     *
+     * <p>The list is not a live view: a later change to a handed-over map does not show in it.
+     *
+     * @return a new read-only list of the values, with {@code null} values kept
+     */
+    @Override
+    EnumerableList<V> values();
+
+    /**
+     * Returns a read-only map that turns each value into a key and each key into a value.
+     *
+     * <p>When two keys share a value, the result keeps the last of those keys, at the position
+     * the value had first. A {@code null} value becomes a {@code null} key.
+     *
+     * <p>A mutable value used as a key must not change after this call, or its entry cannot be
+     * found.
+     *
+     * @return a new read-only map of the flipped entries
+     */
+    default EnumerableMap<V, K> flip() {
+        return MapKeying.flip(this);
+    }
+
+    /**
+     * Returns a read-only map of the entries ordered by key, ascending.
+     *
+     * <p>The sort is stable. A {@code null} key throws {@code NULL_SORT_KEY} with the entry
+     * position. Keys that cannot be compared with each other throw {@link ClassCastException};
+     * this is not checked at compile time, and a map of one key never compares.
+     *
+     * @return a new read-only map of the same entries ordered by key
+     * @throws DiwanCollectionsException with {@code NULL_SORT_KEY} if a key is {@code null}
+     */
+    default EnumerableMap<K, V> sortKeys() {
+        return sortKeys(SortDirection.ASC);
+    }
+
+    /**
+     * Returns a read-only map of the entries ordered by key in the given direction.
+     *
+     * <p>The sort is stable: keys that compare equal keep receiver order in both directions. A
+     * {@code null} key throws {@code NULL_SORT_KEY} with the entry position. Keys that cannot be
+     * compared with each other throw {@link ClassCastException}; this is not checked at compile
+     * time, and a map of one key never compares.
+     *
+     * @param direction the sort direction
+     * @return a new read-only map of the same entries ordered by key
+     * @throws NullPointerException if {@code direction} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_SORT_KEY} if a key is {@code null}
+     */
+    default EnumerableMap<K, V> sortKeys(SortDirection direction) {
+        return MapKeying.sortKeys(this, direction);
+    }
+
+    /**
+     * Returns a read-only map of the entries whose keys are listed, in source order.
+     *
+     * <p>Listed keys that this map does not hold are ignored, so an empty iterable gives an
+     * empty map. The iterable is read once. Membership is by {@code equals} and {@code hashCode}
+     * as in a {@code HashSet}, and a {@code null} key in the iterable matches a {@code null} key
+     * of this map. Keys are plain values: a key with dots, such as {@code "a.b"}, is one key and
+     * is not a path.
+     *
+     * @param keys the keys to keep; it may hold {@code null}
+     * @return a new read-only map of the kept entries in source order
+     * @throws NullPointerException if {@code keys} is {@code null}
+     */
+    default EnumerableMap<K, V> only(Iterable<? extends K> keys) {
+        return MapKeying.only(this, keys);
+    }
+
+    /**
+     * Returns a read-only map of the entries whose keys are not listed, in source order.
+     *
+     * <p>Listed keys that this map does not hold are ignored, so an empty iterable gives a copy
+     * of this map. The iterable is read once. Membership is by {@code equals} and
+     * {@code hashCode} as in a {@code HashSet}, and a {@code null} key in the iterable drops a
+     * {@code null} key of this map. Keys are plain values: a key with dots, such as
+     * {@code "a.b"}, is one key and is not a path.
+     *
+     * @param keys the keys to drop; it may hold {@code null}
+     * @return a new read-only map of the remaining entries in source order
+     * @throws NullPointerException if {@code keys} is {@code null}
+     */
+    default EnumerableMap<K, V> except(Iterable<? extends K> keys) {
+        return MapKeying.except(this, keys);
+    }
+
+    /**
+     * Returns a read-only map built from the pairs the mapper returns for each entry.
+     *
+     * <p>The mapper is called once per entry, in order, with the value first and the key second.
+     * Each returned map contributes its pairs in the order that map iterates, so a
+     * {@code HashMap} result has an arbitrary order: use {@code Collections.singletonMap} or a
+     * {@code LinkedHashMap} when the order matters. An empty returned map adds nothing. A later
+     * equal key replaces the value and keeps its first position.
+     *
+     * @param mapper the function from a value and its key to the pairs to add
+     * @param <K2> the key type of the result
+     * @param <V2> the value type of the result
+     * @return a new read-only map of the collected pairs
+     * @throws NullPointerException if {@code mapper} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the mapper
+     *     returns {@code null}
+     */
+    default <K2, V2> EnumerableMap<K2, V2> mapWithKeys(
+            BiFunction<? super V, ? super K, ? extends Map<? extends K2, ? extends V2>> mapper) {
+        return MapKeying.mapWithKeys(this, mapper);
+    }
+
+    /**
+     * Returns a read-only map keyed by the key the function computes for each entry.
+     *
+     * <p>The function runs once per entry, in order, with the value first and the key second. A
+     * later equal key replaces the value and keeps the position of the first. A {@code null} key
+     * returned by the function is kept as an ordinary key.
+     *
+     * @param key the function from a value and its key to the new key
+     * @param <K2> the key type of the result
+     * @return a new read-only map of the values under their new keys
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default <K2> EnumerableMap<K2, V> keyBy(
+            BiFunction<? super V, ? super K, ? extends K2> key) {
+        return MapKeying.keyBy(this, key);
+    }
+
+    /**
+     * Returns a read-only map of how many entries the function computes for each key.
+     *
+     * <p>The function runs once per entry, in order, with the value first and the key second.
+     * Keys keep the order in which they are first seen, and a {@code null} key returned by the
+     * function is counted like any other key. Each count is a {@code Long}. A keyed map has no
+     * {@code countBy()} without an argument: use {@code values().countBy()} to count equal
+     * values.
+     *
+     * @param key the function from a value and its key to the key to count
+     * @param <K2> the key type of the result
+     * @return a new read-only map from each computed key to its count
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default <K2> EnumerableMap<K2, Long> countBy(
+            BiFunction<? super V, ? super K, ? extends K2> key) {
+        return MapKeying.countBy(this, key);
+    }
+
+    /**
+     * Returns a read-only map from each computed key to the read-only list of its values.
+     *
+     * <p>The function runs once per entry, in order, with the value first and the key second.
+     * Keys keep the order in which they are first seen, and the values of a group keep receiver
+     * order. A {@code null} key returned by the function is kept as an ordinary key.
+     *
+     * @param key the function from a value and its key to the group key
+     * @param <K2> the key type of the result
+     * @return a new read-only map from each computed key to its group
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default <K2> EnumerableMap<K2, EnumerableList<V>> groupBy(
+            BiFunction<? super V, ? super K, ? extends K2> key) {
+        return MapKeying.groupBy(this, key);
+    }
+}

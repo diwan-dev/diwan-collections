@@ -31,7 +31,8 @@ import java.util.function.UnaryOperator;
  * <p>A subclass can shape what its operations return and how they compare elements by overriding
  * {@link #newList(List)} and {@link #sameness(Object)}. Both have defaults, so a subclass that
  * overrides neither behaves as a plain list. The default {@code newList} keeps the list it
- * receives instead of copying it.
+ * receives instead of copying it. The {@code groupBy} operation builds each group through
+ * {@code newList}.
  *
  * @param <T> the element type
  */
@@ -71,9 +72,11 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * {@code reject}, {@code concat}, {@code reverse}, {@code partition}, {@code take},
      * {@code skip}, {@code slice}, {@code nth}, {@code forPage}, {@code takeUntil},
      * {@code takeWhile}, {@code skipUntil}, {@code skipWhile}, {@code chunk}, {@code chunkWhile},
-     * {@code split}, {@code splitIn}, {@code sliding} and {@code mode()}. The outer list of
+     * {@code split}, {@code splitIn}, {@code sliding}, {@code mode()} and {@code groupBy}, which
+     * calls it once per group in key order. The outer list of
      * {@code chunk}, {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding} is a
-     * plain list and does not call this method. {@code pad}, {@code map}, {@code pluck},
+     * plain list and does not call this method. The outer map of {@code groupBy} is a plain map
+     * and does not call it. {@code pad}, {@code map}, {@code pluck},
      * {@code flatMap}, {@code zip} and {@code duplicates(function)} never call it. The scalar
      * aggregates {@code sum}, {@code sumDouble}, {@code sumDecimal}, {@code avg}, {@code median},
      * {@code min}, {@code max}, {@code percentage}, {@code percentageDecimal}, {@code reduce} and

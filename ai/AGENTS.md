@@ -31,8 +31,27 @@ EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + 
 EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
 ```
 
+Keyed data is an `EnumerableMap<K, V>`, read-only like the list. Start from `EnumerableMap.of`,
+`adopt` or `empty`, and use the keyed operations on the map or the list:
+
+```java
+EnumerableMap<String, Integer> lengths = EnumerableMap.of(sourceMap);   // read-only copy of any Map
+EnumerableMap<String, Integer> view = EnumerableMap.adopt(builtMap);    // read-only view, no copy
+EnumerableMap<String, Integer> none = EnumerableMap.empty();
+EnumerableMap<String, Integer> sorted = lengths.sortKeys();             // ordered by key
+EnumerableMap<String, Integer> some = lengths.only(List.of("Ada"));     // entries for these keys
+EnumerableMap<String, Integer> rest = lengths.except(List.of("Ada"));   // all but these keys
+EnumerableMap<Integer, String> swapped = lengths.flip();                // value becomes the key
+EnumerableList<Integer> values = lengths.values();                      // snapshot list of values
+EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
+EnumerableMap<Character, String> byInitial = names.keyBy(n -> n.charAt(0));
+EnumerableMap<Integer, Long> counts = names.countBy(String::length);
+EnumerableMap<String, Integer> pairs = names.mapWithKeys(n -> Collections.singletonMap(n, 1));
+Map<Integer, String> plain = names.toMap(String::length);               // a Map copy, not an EnumerableMap
+```
+
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
-`toSet`, `toMap`, `groupBy`, `count`, `isEmpty` and `findFirst`. For your own list, extend
+`toSet`, `toMap`, `groupBy` (an `EnumerableMap` of `EnumerableList` values), `count`, `isEmpty` and `findFirst`. For your own list, extend
 `AbstractEnumerableList<T>` and supply `get(int)` and `size()`.
 
 ## Rules
@@ -43,7 +62,8 @@ Always:
   change methods throw `UnsupportedOperationException`. Copy to a new list to change data.
 - Use `adopt` only for a list you just built and will not touch again; use `of` when you keep the
   list.
-- Expect `toList`, `toSet`, `toMap` and `groupBy` to return unmodifiable copies, not live views.
+- Expect `toList`, `toSet` and `toMap` to return unmodifiable copies, not live views. `groupBy`
+  returns an `EnumerableMap` of `EnumerableList` values, not an unmodifiable JDK copy.
 - Use `findFirst`, `findLast` and `lastWhere` when "no match" is a normal result (they return an
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
 - Catch `DiwanCollectionsException` for every error the library throws on purpose, or
@@ -53,8 +73,9 @@ Always:
   `MultipleItemsFoundException` (`sole` found more than one; `getCount()` gives how many) stay.
   The codes, with the context keys:
   `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
-  `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`); `NULL_FLAT_MAP_RESULT` (`index`);
-  `NULL_CALLBACK_RESULT` (`member`, `argument`); `GROUP_COUNT_TOO_SMALL` (`groups`);
+  `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`, from `sortBy` and `sortKeys`);
+  `NULL_FLAT_MAP_RESULT` (`index`); `NULL_CALLBACK_RESULT` (`member`, `argument`, also from
+  `mapWithKeys`); `GROUP_COUNT_TOO_SMALL` (`groups`);
   `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
   `SCALE_TOO_SMALL` (`scale`). That is all twelve. Match on the code, not the message text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
@@ -83,8 +104,8 @@ Always:
   `SIZE_TOO_SMALL`, a group count below 1 `GROUP_COUNT_TOO_SMALL`, a step below 1
   `STEP_TOO_SMALL`. `sliding` copies each window (memory is about windows times size), and the
   position members read the list from the start.
-- Expect `sortBy` to be stable, and to throw `DiwanCollectionsException` with `NULL_SORT_KEY` and
-  the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
+- Expect `sortBy` and `sortKeys` to be stable, and to throw `DiwanCollectionsException` with
+  `NULL_SORT_KEY` and the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
@@ -102,8 +123,8 @@ Always:
   `NoSuchElementException`, not the library exceptions.
 - To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
   hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
-  `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse` and `partition`
-  (twice); return a read-only list with exactly those elements in order, never `this`. The
+  `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`
+  (twice) and each group of `groupBy` when the hook source is this list; return a read-only list with exactly those elements in order, never `this`. The
   default keeps the argument as the storage of the result, so do not keep another reference that
   changes it, and pass `super.newList` only a list nothing else changes. A null return throws
   `NULL_CALLBACK_RESULT` with `argument` set to `newList`.

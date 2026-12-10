@@ -53,6 +53,14 @@ class EnumerableListApiGrowthTest {
 
     private static final int NEW_DECLARATION_COUNT = 15;
 
+    private static final List<String> KEYED_NAMES = Arrays.asList(
+            "flip", "mapWithKeys", "keyBy", "groupBy", "countBy");
+
+    private static final List<String> KEYED_NAMES_NEW_TO_ENUMERABLE = Arrays.asList(
+            "flip", "mapWithKeys", "keyBy", "countBy");
+
+    private static final int KEYED_DECLARATION_COUNT = 6;
+
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
             "intersect", "diffUsing", "diffAssoc", "intersectUsing",
@@ -336,12 +344,79 @@ class EnumerableListApiGrowthTest {
         Set<String> added = declared.stream()
                 .filter(name -> !SHIPPED_NAMES.contains(name))
                 .collect(Collectors.toCollection(TreeSet::new));
-        assertEquals(new TreeSet<>(NEW_NAMES), added);
+        Set<String> expectedAdded = new TreeSet<>(NEW_NAMES);
+        expectedAdded.addAll(KEYED_NAMES);
+        assertEquals(expectedAdded, added);
     }
 
     @Test
     void sortIsNotDeclaredOnEnumerableListItself() {
         assertTrue(declaredNamed(EnumerableList.class, "sort").isEmpty());
+    }
+
+    @Test
+    void keyedNamesDeclareTheDeclaredOverloadCountPerName() {
+        for (String name : KEYED_NAMES) {
+            int expected = name.equals("countBy") ? 2 : 1;
+            assertEquals(expected, declaredNamed(EnumerableList.class, name).size(),
+                    name + " overload count");
+        }
+    }
+
+    @Test
+    void keyedNamesDeclareSixMembersInTotal() {
+        int total = 0;
+        for (String name : KEYED_NAMES) {
+            total += declaredNamed(EnumerableList.class, name).size();
+        }
+
+        assertEquals(KEYED_DECLARATION_COUNT, total);
+    }
+
+    @Test
+    void keyedMembersAreDefaultAndNotStatic() {
+        for (String name : KEYED_NAMES) {
+            for (Method method : declaredNamed(EnumerableList.class, name)) {
+                assertTrue(method.isDefault(), method + " is not a default method");
+                assertFalse(Modifier.isStatic(method.getModifiers()), method + " is static");
+                assertFalse(Modifier.isAbstract(method.getModifiers()), method + " is abstract");
+            }
+        }
+    }
+
+    @Test
+    void keyedNamesAreNotMethodNamesOfJavaUtilList() {
+        List<String> listNames = publicMethodNames(List.class);
+
+        for (String name : KEYED_NAMES) {
+            assertFalse(listNames.contains(name), name + " is a java.util.List method");
+        }
+    }
+
+    @Test
+    void flipTakesNoArgumentsAndReturnsEnumerableMap() {
+        assertSignature(EnumerableMap.class, "flip");
+    }
+
+    @Test
+    void mapWithKeysTakesAFunctionAndReturnsEnumerableMap() {
+        assertSignature(EnumerableMap.class, "mapWithKeys", Function.class);
+    }
+
+    @Test
+    void keyByTakesAFunctionAndReturnsEnumerableMap() {
+        assertSignature(EnumerableMap.class, "keyBy", Function.class);
+    }
+
+    @Test
+    void groupByTakesAFunctionAndReturnsEnumerableMap() {
+        assertSignature(EnumerableMap.class, "groupBy", Function.class);
+    }
+
+    @Test
+    void countByDeclaresNoArgumentAndFunctionOverloadsReturningEnumerableMap() {
+        assertSignature(EnumerableMap.class, "countBy");
+        assertSignature(EnumerableMap.class, "countBy", Function.class);
     }
 
     // Static factories
@@ -383,6 +458,21 @@ class EnumerableListApiGrowthTest {
         for (String name : NEW_NAMES) {
             assertTrue(declaredNamed(Enumerable.class, name).isEmpty(), name + " is declared on Enumerable");
         }
+    }
+
+    @Test
+    void enumerableDeclaresNoneOfTheNewKeyedNames() {
+        for (String name : KEYED_NAMES_NEW_TO_ENUMERABLE) {
+            assertTrue(declaredNamed(Enumerable.class, name).isEmpty(),
+                    name + " is declared on Enumerable");
+        }
+    }
+
+    @Test
+    void enumerableGroupByReturnsEnumerableMap() throws NoSuchMethodException {
+        Method groupBy = Enumerable.class.getDeclaredMethod("groupBy", Function.class);
+
+        assertEquals(EnumerableMap.class, groupBy.getReturnType());
     }
 
     // Subclass hooks

@@ -39,21 +39,35 @@ final class ListSorting {
         for (T element : source) {
             K elementKey = key.apply(element);
             if (elementKey == null) {
-                throw CollectionErrors.nullSortKey(index);
+                throw CollectionErrors.nullSortKey("sortBy", index);
             }
             keyed.add(new Keyed<>(element, elementKey));
             index++;
         }
-        Comparator<K> keyOrder = direction == SortDirection.ASC
-                ? Comparator.<K>naturalOrder()
-                : Comparator.<K>reverseOrder();
-        // A reversed comparator on a stable sort, not a reversed result, so ties keep receiver order.
-        keyed.sort((left, right) -> keyOrder.compare(left.key, right.key));
+        Comparator<K> order = keyOrder(direction);
+        keyed.sort((left, right) -> order.compare(left.key, right.key));
         List<T> result = new ArrayList<>(keyed.size());
         for (Keyed<T, K> entry : keyed) {
             result.add(entry.element);
         }
         return ListResults.keep(source, result, "sortBy");
+    }
+
+    /**
+     * Returns the comparator that orders sort keys in the given direction.
+     *
+     * @param direction the sort direction
+     * @param <K> the key type
+     * @return a comparator for keys in {@code direction} order
+     * @throws NullPointerException if {@code direction} is {@code null}
+     */
+    static <K extends Comparable<? super K>> Comparator<K> keyOrder(SortDirection direction) {
+        Objects.requireNonNull(direction, "direction");
+        // A reversed comparator on a stable sort, not a reversed result,
+        // so ties keep receiver order.
+        return direction == SortDirection.ASC
+                ? Comparator.<K>naturalOrder()
+                : Comparator.<K>reverseOrder();
     }
 
     /**

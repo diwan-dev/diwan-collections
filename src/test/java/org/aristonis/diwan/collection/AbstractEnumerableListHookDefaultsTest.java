@@ -341,4 +341,43 @@ class AbstractEnumerableListHookDefaultsTest {
         assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, error.errorCode());
         assertEquals(Map.of("member", "filter", "argument", "newList"), error.context());
     }
+
+    @Test
+    void groupByGroupsAreLibraryListsWithTheElementsInOrder() {
+        ArrayBacked source = new ArrayBacked("a", "bb", "cc", "d");
+
+        EnumerableMap<Integer, EnumerableList<String>> groups = source.groupBy(String::length);
+
+        assertPlain(Arrays.asList("a", "d"), groups.get(1));
+        assertPlain(Arrays.asList("bb", "cc"), groups.get(2));
+    }
+
+    @Test
+    void groupByKeepsNullElementsInTheirGroup() {
+        ArrayBacked source = new ArrayBacked("a", null, "b");
+
+        EnumerableMap<String, EnumerableList<String>> groups = source.groupBy(text -> "all");
+
+        assertEquals(Arrays.asList("a", null, "b"), groups.get("all"));
+    }
+
+    @Test
+    void groupByGroupIsNotTheReceiver() {
+        ArrayBacked source = new ArrayBacked("a", "b");
+
+        EnumerableMap<String, EnumerableList<String>> groups = source.groupBy(text -> "all");
+
+        assertNotSame(source, groups.get("all"));
+    }
+
+    @Test
+    void groupByRejectsANullNewListResultWithTheCallbackCode() {
+        NullNewList source = new NullNewList("a", "b");
+
+        DiwanCollectionsException error = assertThrows(
+                DiwanCollectionsException.class, () -> source.groupBy(text -> text));
+
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, error.errorCode());
+        assertEquals(Map.of("member", "groupBy", "argument", "newList"), error.context());
+    }
 }

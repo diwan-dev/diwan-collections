@@ -32,8 +32,10 @@ import java.util.stream.StreamSupport;
  * can be both a {@code List} and an {@code Enumerable}. Such a class overrides {@link #stream()} and
  * {@link #isEmpty()} to choose the {@code List} versions.
  *
- * <p>Every collection returned by a conversion is a new, unmodifiable collection that keeps
- * {@code null} elements; the sequence itself is not changed.
+ * <p>Every collection returned by {@code toList}, {@code toSet} and {@code toMap} is a new,
+ * unmodifiable JDK collection that keeps {@code null} elements; {@code groupBy} returns a
+ * read-only {@link EnumerableMap} of {@link EnumerableList} groups instead. The sequence itself
+ * is not changed.
  *
  * @param <T> the element type
  */
@@ -119,19 +121,13 @@ public interface Enumerable<T> extends Iterable<T> {
      *
      * @param key the function that yields the group key of an element; it may return {@code null}
      * @param <K> the key type
-     * @return a new unmodifiable map in first-seen key order, each key holding an unmodifiable list
-     *     of its elements in iteration order; a {@code null} key is allowed
+     * @return a new read-only {@link EnumerableMap} in first-seen key order, each key holding a
+     *     read-only {@link EnumerableList} of its elements in iteration order; a {@code null} key
+     *     is allowed
      * @throws NullPointerException if {@code key} is {@code null}
      */
-    default <K> Map<K, List<T>> groupBy(Function<? super T, ? extends K> key) {
-        Objects.requireNonNull(key, "key");
-        Map<K, List<T>> groups = new LinkedHashMap<>();
-        for (T element : this) {
-            groups.computeIfAbsent(key.apply(element), k -> new ArrayList<>()).add(element);
-        }
-        Map<K, List<T>> result = new LinkedHashMap<>();
-        groups.forEach((k, list) -> result.put(k, Collections.unmodifiableList(list)));
-        return Collections.unmodifiableMap(result);
+    default <K> EnumerableMap<K, EnumerableList<T>> groupBy(Function<? super T, ? extends K> key) {
+        return ListKeying.groupBy(this, null, key);
     }
 
     /**

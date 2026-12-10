@@ -5,7 +5,8 @@
  * Generic result contracts: read-only sequences that turn into JDK collections.
  *
  * <p>This package holds {@link org.aristonis.diwan.collection.Enumerable}, the read-only list
- * contract {@link org.aristonis.diwan.collection.EnumerableList} and its base class
+ * contract {@link org.aristonis.diwan.collection.EnumerableList}, the keyed read-only map contract
+ * {@link org.aristonis.diwan.collection.EnumerableMap}, the base class
  * {@link org.aristonis.diwan.collection.AbstractEnumerableList}, together with the sort direction
  * {@link org.aristonis.diwan.collection.SortDirection} and the partition result
  * {@link org.aristonis.diwan.collection.Partition}. It depends on the JDK and

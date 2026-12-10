@@ -1,0 +1,280 @@
+// --- about start ---
+// desc: Tests the public surface of EnumerableMap and the non-public map classes.
+// --- about end ---
+package org.aristonis.diwan.collection;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.Serializable;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiFunction;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+class EnumerableMapApiTest {
+
+    private static final String PACKAGE_PREFIX = "org.aristonis.diwan.collection.";
+
+    private static final List<String> CHANGE_NAMES = Arrays.asList(
+            "put", "remove", "putAll", "clear", "putIfAbsent", "replace", "replaceAll",
+            "computeIfAbsent", "computeIfPresent", "compute", "merge");
+
+    private static final int CHANGE_METHOD_COUNT = 13;
+
+    private static List<Method> declaredNamed(Class<?> type, String name) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic())
+                .filter(method -> method.getName().equals(name))
+                .collect(Collectors.toList());
+    }
+
+    private static Method onlyDeclared(String name) {
+        List<Method> found = declaredNamed(EnumerableMap.class, name);
+        assertEquals(1, found.size(), name + " declared once");
+        return found.get(0);
+    }
+
+    private static Set<String> publicDeclaredNames(Class<?> type) {
+        return Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic())
+                .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .map(Method::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static Class<?> load(String simpleName) throws ClassNotFoundException {
+        return Class.forName(PACKAGE_PREFIX + simpleName);
+    }
+
+    private static void assertSignature(Method method, Class<?> returnType,
+            Class<?>... parameterTypes) {
+        assertEquals(returnType, method.getReturnType(), method + " return type");
+        assertArrayEquals(parameterTypes, method.getParameterTypes(), method + " parameters");
+    }
+
+    // The public type
+
+    @Test
+    void enumerableMapIsPublic() {
+        assertTrue(Modifier.isPublic(EnumerableMap.class.getModifiers()));
+    }
+
+    @Test
+    void enumerableMapIsAnInterface() {
+        assertTrue(EnumerableMap.class.isInterface());
+    }
+
+    @Test
+    void enumerableMapHasOnlyMapAsDirectSuperInterface() {
+        assertEquals(1, EnumerableMap.class.getInterfaces().length);
+        assertEquals(Map.class, EnumerableMap.class.getInterfaces()[0]);
+    }
+
+    @Test
+    void enumerableMapIsNotIterable() {
+        assertFalse(Iterable.class.isAssignableFrom(EnumerableMap.class));
+    }
+
+    @Test
+    void enumerableMapIsNotEnumerable() {
+        assertFalse(Enumerable.class.isAssignableFrom(EnumerableMap.class));
+    }
+
+    // Declared members
+
+    @Test
+    void declaredPublicMethodsAreExactlyTheDesignedSet() {
+        Set<String> expected = new TreeSet<>(Arrays.asList(
+                "of", "adopt", "empty", "values", "flip", "sortKeys", "only", "except",
+                "mapWithKeys", "keyBy", "groupBy", "countBy"));
+
+        assertEquals(expected, publicDeclaredNames(EnumerableMap.class));
+    }
+
+    @Test
+    void declaredPublicMethodCountIsThirteenWithTwoSortKeys() {
+        long count = Arrays.stream(EnumerableMap.class.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic())
+                .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .count();
+
+        assertEquals(13, count);
+    }
+
+    @Test
+    void sortKeysHasTwoDeclaredOverloads() {
+        assertEquals(2, declaredNamed(EnumerableMap.class, "sortKeys").size());
+    }
+
+    @Test
+    void everyOtherNamedMemberIsDeclaredOnce() {
+        for (String name : Arrays.asList("of", "adopt", "empty", "values", "flip", "only",
+                "except", "mapWithKeys", "keyBy", "groupBy", "countBy")) {
+            assertEquals(1, declaredNamed(EnumerableMap.class, name).size(), name);
+        }
+    }
+
+    @Test
+    void countByHasNoZeroArgumentForm() {
+        List<Method> overloads = declaredNamed(EnumerableMap.class, "countBy");
+
+        assertEquals(1, overloads.size());
+        assertEquals(1, overloads.get(0).getParameterCount());
+    }
+
+    @Test
+    void factoriesAreStatic() {
+        for (String name : Arrays.asList("of", "adopt", "empty")) {
+            assertTrue(Modifier.isStatic(onlyDeclared(name).getModifiers()), name);
+        }
+    }
+
+    @Test
+    void everyInstanceMemberExceptValuesIsADefaultMethod() {
+        for (Method method : EnumerableMap.class.getDeclaredMethods()) {
+            if (method.isSynthetic() || Modifier.isStatic(method.getModifiers())
+                    || method.getName().equals("values")) {
+                continue;
+            }
+            assertTrue(method.isDefault(), method + " is not a default method");
+        }
+    }
+
+    @Test
+    void valuesIsAbstractAndReturnsEnumerableList() {
+        Method values = onlyDeclared("values");
+
+        assertFalse(values.isDefault());
+        assertTrue(Modifier.isAbstract(values.getModifiers()));
+        assertSignature(values, EnumerableList.class);
+    }
+
+    // Signatures
+
+    @Test
+    void flipTakesNothingAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("flip"), EnumerableMap.class);
+    }
+
+    @Test
+    void sortKeysOverloadsAreNoArgumentAndSortDirection() {
+        List<Method> overloads = declaredNamed(EnumerableMap.class, "sortKeys");
+        Set<List<Class<?>>> shapes = overloads.stream()
+                .map(method -> Arrays.<Class<?>>asList(method.getParameterTypes()))
+                .collect(Collectors.toSet());
+
+        Set<List<Class<?>>> expected = new java.util.HashSet<>();
+        expected.add(Arrays.<Class<?>>asList());
+        expected.add(Arrays.<Class<?>>asList(SortDirection.class));
+        assertEquals(expected, shapes);
+        for (Method method : overloads) {
+            assertEquals(EnumerableMap.class, method.getReturnType());
+        }
+    }
+
+    @Test
+    void onlyTakesAnIterableAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("only"), EnumerableMap.class, Iterable.class);
+    }
+
+    @Test
+    void exceptTakesAnIterableAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("except"), EnumerableMap.class, Iterable.class);
+    }
+
+    @Test
+    void mapWithKeysTakesABiFunctionAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("mapWithKeys"), EnumerableMap.class, BiFunction.class);
+    }
+
+    @Test
+    void keyByTakesABiFunctionAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("keyBy"), EnumerableMap.class, BiFunction.class);
+    }
+
+    @Test
+    void groupByTakesABiFunctionAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("groupBy"), EnumerableMap.class, BiFunction.class);
+    }
+
+    @Test
+    void countByTakesABiFunctionAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("countBy"), EnumerableMap.class, BiFunction.class);
+    }
+
+    // Non-public classes
+
+    @Test
+    void readOnlyEnumerableMapIsNotPublic() throws ClassNotFoundException {
+        assertFalse(Modifier.isPublic(load("ReadOnlyEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void copiedEnumerableMapIsNotPublic() throws ClassNotFoundException {
+        assertFalse(Modifier.isPublic(load("CopiedEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void adoptedEnumerableMapIsNotPublic() throws ClassNotFoundException {
+        assertFalse(Modifier.isPublic(load("AdoptedEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void mapKeyingIsNotPublic() throws ClassNotFoundException {
+        assertFalse(Modifier.isPublic(load("MapKeying").getModifiers()));
+    }
+
+    @Test
+    void listKeyingIsNotPublic() throws ClassNotFoundException {
+        assertFalse(Modifier.isPublic(load("ListKeying").getModifiers()));
+    }
+
+    @Test
+    void readOnlyEnumerableMapIsAbstract() throws ClassNotFoundException {
+        assertTrue(Modifier.isAbstract(load("ReadOnlyEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void copiedEnumerableMapIsFinal() throws ClassNotFoundException {
+        assertTrue(Modifier.isFinal(load("CopiedEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void adoptedEnumerableMapIsFinal() throws ClassNotFoundException {
+        assertTrue(Modifier.isFinal(load("AdoptedEnumerableMap").getModifiers()));
+    }
+
+    @Test
+    void readOnlyEnumerableMapDeclaresTheChangeMethodsAsFinalPublic()
+            throws ClassNotFoundException {
+        Class<?> type = load("ReadOnlyEnumerableMap");
+
+        List<Method> changes = Arrays.stream(type.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic())
+                .filter(method -> CHANGE_NAMES.contains(method.getName()))
+                .collect(Collectors.toList());
+
+        assertEquals(CHANGE_METHOD_COUNT, changes.size());
+        for (Method method : changes) {
+            assertTrue(Modifier.isPublic(method.getModifiers()), method + " is not public");
+            assertTrue(Modifier.isFinal(method.getModifiers()), method + " is not final");
+        }
+    }
+
+    @Test
+    void noMapClassImplementsSerializable() throws ClassNotFoundException {
+        for (String name : Arrays.asList("ReadOnlyEnumerableMap", "CopiedEnumerableMap",
+                "AdoptedEnumerableMap")) {
+            assertFalse(Serializable.class.isAssignableFrom(load(name)), name);
+        }
+    }
+}

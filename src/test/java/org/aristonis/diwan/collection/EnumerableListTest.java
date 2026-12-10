@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -92,7 +93,11 @@ class EnumerableListTest {
         assertEquals(3, list.size());
         assertEquals(2, list.indexOf("c"));
         assertEquals(Map.of("a", "a", "b", "b", "c", "c"), list.toMap(e -> e));
-        assertEquals(Map.of(1, Arrays.asList("a", "b", "c")), list.groupBy(e -> 1));
+        Map<Integer, List<String>> expectedGroups = new LinkedHashMap<>();
+        expectedGroups.put(1, Arrays.asList("a", "b", "c"));
+        Object groups = list.groupBy(e -> 1);
+        assertEquals(expectedGroups, groups);
+        assertTrue(groups instanceof EnumerableMap);
         assertEquals(Set.of("a", "b", "c"), list.toSet());
     }
 

@@ -7,8 +7,8 @@ diwan-contracts.
 Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`. The unreleased
 `SortDirection` and `Partition` types are added after 0.1.0. The five types of 0.1.0 are:
 
-- `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`,
-  `count`, `isEmpty` and `findFirst`.
+- `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`
+  (which returns an `EnumerableMap`), `count`, `isEmpty` and `findFirst`.
 - `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`.
 - `AbstractEnumerableList<T>`: a base class for `EnumerableList`. A subclass supplies `get(int)`
   and `size()`, and every change method is final and throws `UnsupportedOperationException`.
@@ -48,11 +48,11 @@ as an `Enumerable`.
 
 ```java
 import java.util.List;
-import java.util.Map;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.EnumerableMap;
 
 EnumerableList<String> names = EnumerableList.of(List.of("Ada", "Grace", "Alan"));
-Map<Integer, List<String>> byLength = names.groupBy(String::length);
+EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
 ```
 
 To read a list you have just built without a second copy, hand it over with `adopt`: `EnumerableList<String> view = EnumerableList.adopt(builtList);`. Do not change the list afterwards; use `of` when you keep it.
@@ -60,9 +60,19 @@ To read a list you have just built without a second copy, hand it over with `ado
 Rules for `Enumerable`:
 
 - No method changes the sequence.
-- `toList`, `toSet`, `toMap` and `groupBy` return unmodifiable copies. Callers must not expect
-  them to be live views.
+- `toList`, `toSet` and `toMap` return unmodifiable copies, and `groupBy` returns a read-only
+  `EnumerableMap`. Callers must not expect them to be live views.
 - `findFirst` returns an `Optional`, and it is empty for an empty sequence.
+
+### EnumerableMap
+
+`EnumerableMap<K, V>` is a read-only `Map`. `groupBy` and `mapWithKeys` return one, and its keys
+keep the order in which they were first seen.
+
+```java
+EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
+EnumerableList<String> fiveLetters = byLength.get(5); // [Grace]
+```
 
 ### Factories and access
 
@@ -197,9 +207,11 @@ The twelve codes are in `DiwanCollectionsErrorCode`:
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
 - `RANGE_TOO_LARGE`: a range is too large to build (context keys `from` and `to`).
 - `PAD_SIZE_TOO_LARGE`: a pad size is too large to build (context key `size`).
-- `NULL_SORT_KEY`: a sort key callback returned null (context key `index`).
+- `NULL_SORT_KEY`: a sort key callback in `sortBy` returned null, or `sortKeys` met a null key
+  (context key `index`).
 - `NULL_FLAT_MAP_RESULT`: a flat-map callback returned null (context key `index`).
-- `NULL_CALLBACK_RESULT`: a callback or hook returned null (context keys `member` and `argument`).
+- `NULL_CALLBACK_RESULT`: a callback or hook returned null, such as the mapper of `mapWithKeys`
+  (context keys `member` and `argument`).
 - `GROUP_COUNT_TOO_SMALL`: a group count is below 1 (context key `groups`).
 - `STEP_TOO_SMALL`: a step is below 1 (context key `step`).
 - `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.RandomAccess;
@@ -117,6 +118,31 @@ class ListKeepPathTest {
         for (EnumerableList<Integer> piece : result) {
             assertKept(piece, piece);
         }
+    }
+
+    // --- groupBy on a plain list ---
+
+    @Test
+    void groupByOnAPlainListGivesReadOnlyGroupsThatOfGivesBackUnchanged() {
+        EnumerableMap<Integer, EnumerableList<Integer>> groups =
+                plain(1, 2, 3, 4).groupBy(x -> x % 2);
+
+        assertKept(asList(1, 3), groups.get(1));
+        assertKept(asList(2, 4), groups.get(0));
+    }
+
+    @Test
+    void groupByResultIgnoresALaterChangeToTheReceiver() {
+        List<Integer> working = new ArrayList<>(asList(1, 2, 3, 4));
+        EnumerableMap<Integer, EnumerableList<Integer>> groups =
+                ListResults.keep(plain(1, 2), working, "member").groupBy(x -> x % 2);
+        Map<Integer, List<Integer>> expected = new LinkedHashMap<>();
+        expected.put(1, asList(1, 3));
+        expected.put(0, asList(2, 4));
+
+        working.add(6);
+
+        assertEquals(expected, groups);
     }
 
     // --- a subclass that does not override newList ---

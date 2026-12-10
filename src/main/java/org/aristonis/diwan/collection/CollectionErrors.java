@@ -49,13 +49,14 @@ final class CollectionErrors {
     /**
      * Builds the error for a sort key function that returned null.
      *
+     * @param member the operation that read the key, for example {@code sortBy}
      * @param index the position of the element whose key was null
      * @return the error carrying {@code NULL_SORT_KEY}
      */
-    static DiwanCollectionsException nullSortKey(int index) {
+    static DiwanCollectionsException nullSortKey(String member, int index) {
         return new DiwanCollectionsException(
                 DiwanCollectionsErrorCode.NULL_SORT_KEY,
-                "sortBy key is null at index " + index,
+                member + " key is null at index " + index,
                 context("index", index));
     }
 

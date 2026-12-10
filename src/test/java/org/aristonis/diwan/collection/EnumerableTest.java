@@ -156,7 +156,7 @@ class EnumerableTest {
     void groupByKeepsFirstSeenKeyOrderAndElementOrder() {
         Enumerable<String> items = over(Arrays.asList("bb", "a", "cc", "d", "eee"));
 
-        Map<Integer, List<String>> result = items.groupBy(String::length);
+        EnumerableMap<Integer, EnumerableList<String>> result = items.groupBy(String::length);
 
         assertEquals(Arrays.asList(2, 1, 3), new ArrayList<>(result.keySet()));
         assertEquals(Arrays.asList("bb", "cc"), result.get(2));
@@ -165,9 +165,10 @@ class EnumerableTest {
 
     @Test
     void groupByReturnsUnmodifiableMapAndLists() {
-        Map<Integer, List<String>> result = over(Arrays.asList("a")).groupBy(String::length);
+        EnumerableMap<Integer, EnumerableList<String>> result =
+                over(Arrays.asList("a")).groupBy(String::length);
 
-        assertThrows(UnsupportedOperationException.class, () -> result.put(9, new ArrayList<>()));
+        assertThrows(UnsupportedOperationException.class, () -> result.put(9, EnumerableList.empty()));
         assertThrows(UnsupportedOperationException.class, () -> result.get(1).add("b"));
     }
 
@@ -175,10 +176,21 @@ class EnumerableTest {
     void groupByAllowsANullKey() {
         Enumerable<String> items = over(Arrays.asList("a", "b", "c"));
 
-        Map<String, List<String>> result = items.groupBy(s -> s.equals("b") ? null : "k");
+        EnumerableMap<String, EnumerableList<String>> result =
+                items.groupBy(s -> s.equals("b") ? null : "k");
 
         assertEquals(Arrays.asList("b"), result.get(null));
         assertEquals(Arrays.asList("a", "c"), result.get("k"));
+    }
+
+    @Test
+    void groupByGroupsAreEnumerableLists() {
+        Enumerable<String> items = over(Arrays.asList("bb", "a", "cc"));
+
+        EnumerableMap<Integer, EnumerableList<String>> result = items.groupBy(String::length);
+        result.get(2).sortBy(s -> s);
+
+        assertEquals(Arrays.asList("bb", "cc"), result.get(2));
     }
 
     @Test

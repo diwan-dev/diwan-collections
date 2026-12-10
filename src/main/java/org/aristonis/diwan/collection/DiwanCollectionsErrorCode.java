@@ -48,7 +48,7 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     PAD_SIZE_TOO_LARGE(ErrorKind.USAGE, "size"),
 
     /**
-     * A sort key callback that returned null for an item.
+     * A sort key callback in {@code sortBy} or {@code sortKeys} that returned null for an item.
      *
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code index} holds the position of the item.
      */
@@ -62,7 +62,8 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     NULL_FLAT_MAP_RESULT(ErrorKind.USAGE, "index"),
 
     /**
-     * A callback or hook that returned null where a value is required.
+     * A callback or hook that returned null where a value is required, such as the function of
+     * {@code mapWithKeys} or the {@code newList} hook of {@code groupBy}.
      *
      * <p>Kind {@link ErrorKind#USAGE}; context keys {@code member} and {@code argument} name the
      * method and the argument involved.

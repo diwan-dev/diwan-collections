@@ -39,8 +39,15 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `take(n)` and
   `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
   the last `n` items instead of throwing `IllegalArgumentException`.
+- `EnumerableMap<K, V>`, a read-only map that keeps the order of its entries, with `of` (copies),
+  `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and nine default methods: `flip`,
+  `sortKeys` (two forms), `only`, `except`, `mapWithKeys`, `keyBy`, `groupBy` and `countBy`.
+- Six default methods on `EnumerableList` that build an `EnumerableMap`: `flip`, `mapWithKeys`,
+  `keyBy`, `groupBy` and `countBy` (two forms).
 
 ### Changed
+- `NULL_SORT_KEY` is now also thrown by `sortKeys`, and `NULL_CALLBACK_RESULT` by `mapWithKeys`
+  (a null map from its function) and by the `newList` hook when `groupBy` builds its groups.
 - The default `newList` of `AbstractEnumerableList` keeps the list it receives instead of copying
   it. Only an override that hands `super.newList` a list it still shares sees a difference.
 
@@ -55,3 +62,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `DiwanCollectionsException` (a `DiwanException`) instead of `RuntimeException` directly. They are
   still `RuntimeException`s.
 - New runtime dependency `diwan-contracts` 0.2.0, and the module now requires it.
+- `Enumerable.groupBy` and `EnumerableList.groupBy` return `EnumerableMap<K, EnumerableList<T>>`
+  instead of `Map<K, List<T>>`. Java code that assigns the result to a `Map<K, List<T>>` no longer
+  compiles: use `EnumerableMap<K, EnumerableList<T>>` or `Map<K, ? extends List<T>>`. Kotlin code
+  that assigns it to a `Map<K, List<T>>` still compiles. Code compiled against 0.1.0 must be
+  recompiled.

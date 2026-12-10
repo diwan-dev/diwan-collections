@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -1715,5 +1716,104 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      */
     default boolean every(Predicate<? super T> test) {
         return ListFlow.every(this, test);
+    }
+
+    /**
+     * Maps each element to its index, so the element becomes the key and the index the value.
+     *
+     * <p>The keys keep list order. A repeated element keeps the position of its first
+     * occurrence and takes the index of its last one. A {@code null} element becomes a
+     * {@code null} key. The list is not changed, and no new list is built.
+     *
+     * @return a read-only map from each element to its last index
+     */
+    default EnumerableMap<T, Integer> flip() {
+        return ListKeying.flip(this);
+    }
+
+    /**
+     * Builds the read-only map of the pairs the mapper returns for each element, in list order.
+     *
+     * <p>A later equal key replaces the value and keeps its first position. The list is not
+     * changed.
+     *
+     * @param <K> the key type of the result
+     * @param <V> the value type of the result
+     * @param mapper the function from an element to the pairs to add
+     * @return a new read-only map of the collected pairs
+     * @throws NullPointerException if {@code mapper} is {@code null}
+     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the mapper
+     *     returns {@code null}
+     */
+    default <K, V> EnumerableMap<K, V> mapWithKeys(
+            Function<? super T, ? extends Map<? extends K, ? extends V>> mapper) {
+        return ListKeying.mapWithKeys(this, mapper);
+    }
+
+    /**
+     * Keys each element by the function, so the element becomes the value of its key.
+     *
+     * <p>A later element with an equal key replaces the earlier one and keeps the first
+     * position. A {@code null} key is kept as a key. The function runs once per element, in
+     * list order. The list is not changed.
+     *
+     * @param <K> the key type of the result
+     * @param key the function that gives the key of an element
+     * @return a new read-only map from each key to the last element with that key
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default <K> EnumerableMap<K, T> keyBy(Function<? super T, ? extends K> key) {
+        return ListKeying.keyBy(this, key);
+    }
+
+    /**
+     * Counts how many times each element appears, with the element as its key.
+     *
+     * <p>The keys keep the order in which each element first appears. A {@code null} element
+     * is counted under a {@code null} key. The counts are {@link Long} values. The list is not
+     * changed.
+     *
+     * @return a new read-only map from each element to the number of times it appears
+     */
+    default EnumerableMap<T, Long> countBy() {
+        return ListKeying.countBy(this);
+    }
+
+    /**
+     * Counts the elements per key, where the function gives the key of an element.
+     *
+     * <p>The keys keep the order in which each key first appears. A {@code null} key is counted
+     * under a {@code null} key. The function runs once per element, in list order. The list is
+     * not changed.
+     *
+     * @param <K> the key type of the result
+     * @param key the function that gives the key of an element
+     * @return a new read-only map from each key to the number of elements with that key
+     * @throws NullPointerException if {@code key} is {@code null}
+     */
+    default <K> EnumerableMap<K, Long> countBy(Function<? super T, ? extends K> key) {
+        return ListKeying.countBy(this, key);
+    }
+
+    /**
+     * Groups the elements by a function of each element, in first-seen key order.
+     *
+     * <p>Each group keeps the list order of its elements, and a {@code null} key is allowed. The
+     * function runs once per element, in list order. On a subclass of
+     * {@link AbstractEnumerableList} each group is built by
+     * {@link AbstractEnumerableList#newList(List)}, one call per group in key order with a fresh
+     * working list; on a plain list the groups are plain read-only lists. The outer map is
+     * always plain. The list is not changed.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the group key of an element
+     * @return a new read-only map from each key to its group
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     *     {@code newList} override returns {@code null}
+     */
+    @Override
+    default <K> EnumerableMap<K, EnumerableList<T>> groupBy(Function<? super T, ? extends K> key) {
+        return ListKeying.groupBy(this, this, key);
     }
 }
