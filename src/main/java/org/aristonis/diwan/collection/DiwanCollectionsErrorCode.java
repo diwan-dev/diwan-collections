@@ -103,7 +103,23 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      *
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code scale} holds the requested scale.
      */
-    SCALE_TOO_SMALL(ErrorKind.USAGE, "scale");
+    SCALE_TOO_SMALL(ErrorKind.USAGE, "scale"),
+
+    /**
+     * A value at a path that is not an instance of the requested type.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; context keys {@code path} holds the dot path, {@code
+     * expected} the name of the requested class and {@code actual} the name of the class found.
+     */
+    PATH_VALUE_TYPE_MISMATCH(ErrorKind.DATA, "path", "expected", "actual"),
+
+    /**
+     * An empty list of path segments where at least one is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code member} holds the name of the operation
+     * that rejected the list.
+     */
+    EMPTY_PATH(ErrorKind.USAGE, "member");
 
     private static final String NAMESPACE = "diwan.collections";
 

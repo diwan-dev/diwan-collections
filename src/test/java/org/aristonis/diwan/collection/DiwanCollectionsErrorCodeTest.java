@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class DiwanCollectionsErrorCodeTest {
 
     @Test
-    void valuesListTheTwelveCodesInOrder() {
+    void valuesListTheFourteenCodesInOrder() {
         List<String> names = Arrays.stream(DiwanCollectionsErrorCode.values())
                 .map(Enum::name)
                 .collect(Collectors.toList());
@@ -46,7 +46,9 @@ class DiwanCollectionsErrorCodeTest {
                         "STEP_TOO_SMALL",
                         "SIZE_TOO_SMALL",
                         "SUM_OVERFLOW",
-                        "SCALE_TOO_SMALL"),
+                        "SCALE_TOO_SMALL",
+                        "PATH_VALUE_TYPE_MISMATCH",
+                        "EMPTY_PATH"),
                 names);
     }
 
@@ -85,6 +87,8 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.SIZE_TOO_SMALL.kind());
         assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.SUM_OVERFLOW.kind());
         assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.SCALE_TOO_SMALL.kind());
+        assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH.kind());
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.EMPTY_PATH.kind());
     }
 
     @Test
@@ -102,6 +106,9 @@ class DiwanCollectionsErrorCodeTest {
         assertEquals(List.of("size"), keys(DiwanCollectionsErrorCode.SIZE_TOO_SMALL));
         assertEquals(List.of(), keys(DiwanCollectionsErrorCode.SUM_OVERFLOW));
         assertEquals(List.of("scale"), keys(DiwanCollectionsErrorCode.SCALE_TOO_SMALL));
+        assertEquals(List.of("path", "expected", "actual"),
+                keys(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH));
+        assertEquals(List.of("member"), keys(DiwanCollectionsErrorCode.EMPTY_PATH));
     }
 
     @Test
@@ -118,7 +125,7 @@ class DiwanCollectionsErrorCodeTest {
             codes.add(code.code());
         }
 
-        assertEquals(12, codes.size());
+        assertEquals(14, codes.size());
     }
 
     @Test

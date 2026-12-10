@@ -134,6 +134,22 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
     }
 
     /**
+     * Wraps one value into a read-only list with one element.
+     *
+     * <p>A {@code null} value gives an empty list. A {@link List} argument is wrapped as one
+     * element: the list is held, not copied or spread, so a caller who wants its elements calls
+     * {@link #of(List)}. For a {@code List<X>} argument the result is an
+     * {@code EnumerableList<List<X>>}.
+     *
+     * @param value the value to wrap, may be {@code null}
+     * @param <T> the type of the value
+     * @return the one-element or empty read-only list
+     */
+    static <T> EnumerableList<T> wrap(T value) {
+        return value == null ? empty() : of(Collections.singletonList(value));
+    }
+
+    /**
      * Returns a read-only list with no elements.
      *
      * @param <T> the element type

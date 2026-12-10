@@ -9,7 +9,8 @@
  * {@link org.aristonis.diwan.collection.EnumerableMap}, the base class
  * {@link org.aristonis.diwan.collection.AbstractEnumerableList}, together with the sort direction
  * {@link org.aristonis.diwan.collection.SortDirection} and the partition result
- * {@link org.aristonis.diwan.collection.Partition}. It depends on the JDK and
+ * {@link org.aristonis.diwan.collection.Partition}, and the static path helpers
+ * {@link org.aristonis.diwan.collection.Arr} over nested maps and lists. It depends on the JDK and
  * {@code org.aristonis.diwan.contracts}, and has no dependency on the database packages, so any
  * module can use its types without pulling in the connection or the query builder. It does not
  * hold row types, query types or anything that talks to a database.

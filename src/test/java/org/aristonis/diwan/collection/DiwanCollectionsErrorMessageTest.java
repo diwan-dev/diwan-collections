@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -385,5 +386,55 @@ class DiwanCollectionsErrorMessageTest {
         for (Supplier<?> call : calls) {
             assertTrue(thrownBy(call).getMessage().startsWith("diwan.collections."));
         }
+    }
+
+    @Test
+    void getAsWrongTypeMessageNamesPathAndClassesAndHidesSiblingValues() {
+        Map<String, Object> root = PathFixtures.map(
+                "a", PathFixtures.map("i", 1),
+                SECRET, "hidden");
+
+        DiwanCollectionsException error =
+                thrownBy(() -> Arr.getAs(root, "a.i", String.class));
+
+        assertEquals("diwan.collections.PATH_VALUE_TYPE_MISMATCH: "
+                + "getAs value at path a.i is java.lang.Integer, expected java.lang.String",
+                error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertEquals("a.i", error.context().get("path"));
+        assertEquals("java.lang.String", error.context().get("expected"));
+        assertEquals("java.lang.Integer", error.context().get("actual"));
+        assertNoSecret(error);
+    }
+
+    @Test
+    void dataGetEmptySegmentsMessageNamesMemberAsDataGet() {
+        Map<String, Object> root = PathFixtures.map("a", 1);
+        List<String> noSegments = Collections.emptyList();
+
+        DiwanCollectionsException error =
+                thrownBy(() -> Arr.dataGet(root, noSegments, null));
+
+        assertEquals("diwan.collections.EMPTY_PATH: dataGet segments must not be empty",
+                error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.EMPTY_PATH, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals("dataGet", error.context().get("member"));
+    }
+
+    @Test
+    void dataSetEmptySegmentsMessageNamesMemberAsDataSet() {
+        Map<String, Object> root = PathFixtures.map("a", 1);
+        List<String> noSegments = Collections.emptyList();
+
+        DiwanCollectionsException error =
+                thrownBy(() -> Arr.dataSet(root, noSegments, "x"));
+
+        assertEquals("diwan.collections.EMPTY_PATH: dataSet segments must not be empty",
+                error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.EMPTY_PATH, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals("dataSet", error.context().get("member"));
     }
 }

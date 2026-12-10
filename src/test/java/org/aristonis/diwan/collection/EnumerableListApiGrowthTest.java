@@ -70,7 +70,7 @@ class EnumerableListApiGrowthTest {
             "sumInt", "summarize", "some");
 
     private static final Set<String> STATIC_FACTORY_NAMES = new TreeSet<>(Arrays.asList(
-            "of", "empty", "make", "times", "range", "adopt"));
+            "of", "empty", "make", "times", "range", "adopt", "wrap"));
 
     private static final String ADOPTED_CLASS_NAME =
             "org.aristonis.diwan.collection.AdoptedEnumerableList";
@@ -449,6 +449,18 @@ class EnumerableListApiGrowthTest {
     @Test
     void adoptReturnsEnumerableList() {
         assertSignature(EnumerableList.class, "adopt", List.class);
+    }
+
+    @Test
+    void wrapIsDeclaredOnceAsPublicStaticGenericFactoryReturningEnumerableList() {
+        assertEquals(1, declaredNamed(EnumerableList.class, "wrap").size());
+
+        Method wrap = declaredWith("wrap", Object.class);
+
+        assertTrue(Modifier.isPublic(wrap.getModifiers()), "wrap is not public");
+        assertTrue(Modifier.isStatic(wrap.getModifiers()), "wrap is not static");
+        assertEquals(1, wrap.getTypeParameters().length, "wrap type parameter count");
+        assertEquals(EnumerableList.class, wrap.getReturnType(), "wrap return type");
     }
 
     // Enumerable

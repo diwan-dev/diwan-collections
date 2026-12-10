@@ -195,13 +195,43 @@ tests: `reduce` and `every`.
 - `reduce` needs an initial value. It returns the initial value unchanged for an empty list.
 - `every` is `true` when all elements pass, and `true` for an empty list.
 
+## Path helpers
+
+`Arr` reads, writes and removes values in nested maps and lists by dot path. `Arr.get(root, path,
+fallback)` returns the value at the path, or the fallback when a segment is missing, and `Arr.set`
+returns a new tree with the value changed. `Arr.dataGet` reads with a `*` wildcard, which collects
+the value of the path from every item of a list.
+
+```java
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.collection.Arr;
+
+Map<String, Object> config = Map.of("app", Map.of("name", "Diwan", "port", 8080));
+Object name = Arr.get(config, "app.name", null);           // "Diwan"
+Object host = Arr.get(config, "app.host", "localhost");   // "localhost"
+EnumerableMap<String, Object> updated = Arr.set(config, "app.port", 9090);
+Object port = Arr.get(config, "app.port", null);          // 8080: the input is unchanged
+
+List<Map<String, Object>> users = List.of(Map.of("name", "Ada"), Map.of("name", "Grace"));
+Object names = Arr.dataGet(users, "*.name", null);        // [Ada, Grace]
+```
+
+- A path is split on every dot, and an empty segment is a key of its own.
+- A stored `null` is a present value, so the fallback is not used for it.
+- A fallback is returned as it is. A `Supplier` given as the fallback is never called.
+- `Arr.set` copies only the nodes on the path and shares the rest with the input, so do not change
+  the input afterwards.
+- `Arr.getAs` checks the type of the value. A value of another type throws
+  `PATH_VALUE_TYPE_MISMATCH`.
+
 ## Errors
 
 Every error the package throws on purpose is a `DiwanCollectionsException`, so one catch covers
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The twelve codes are in `DiwanCollectionsErrorCode`:
+The fourteen codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -217,6 +247,8 @@ The twelve codes are in `DiwanCollectionsErrorCode`:
 - `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).
 - `SUM_OVERFLOW`: the exact total of a `sum` does not fit a `long`.
 - `SCALE_TOO_SMALL`: a scale of `percentage`, `percentageDecimal` or `sumDecimal` is below 0 (context key `scale`).
+- `PATH_VALUE_TYPE_MISMATCH`: a value at a path is not the type `getAs` expects (context keys `path`, `expected` and `actual`).
+- `EMPTY_PATH`: the segment list passed to `Arr.dataGet` or `Arr.dataSet` is empty (context key `member`).
 
 ```java
 try {

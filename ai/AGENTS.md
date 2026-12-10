@@ -31,6 +31,21 @@ EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + 
 EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
 ```
 
+Nested data is read with `Arr` by dot path, and every `Arr` write returns a new read-only result:
+
+```java
+Object host = Arr.get(config, "db.host", "localhost");            // fallback only for a missing path
+Optional<Integer> port = Arr.getAs(config, "db.port", Integer.class);  // empty for missing or null
+boolean hasHost = Arr.has(config, "db.host");                     // a stored null counts as present
+boolean hasAll = Arr.has(config, List.of("db.host", "db.port"));  // stops at the first missing path
+Map<String, ?> moved = Arr.set(config, "db.port", 5432);          // only the path is copied
+Map<String, ?> trimmed = Arr.forget(config, "db.port");           // a missing path changes nothing
+Map<String, ?> flat = Arr.dot(config);                            // keys such as "db.host"
+Map<String, ?> nested = Arr.undot(flat);                          // splits every dot
+Object hosts = Arr.dataGet(servers, "*.host", null);              // * reads every element
+EnumerableList<String> wrapped = EnumerableList.wrap(value);      // one element; null gives empty
+```
+
 Keyed data is an `EnumerableMap<K, V>`, read-only like the list. Start from `EnumerableMap.of`,
 `adopt` or `empty`, and use the keyed operations on the map or the list:
 
@@ -77,7 +92,9 @@ Always:
   `NULL_FLAT_MAP_RESULT` (`index`); `NULL_CALLBACK_RESULT` (`member`, `argument`, also from
   `mapWithKeys`); `GROUP_COUNT_TOO_SMALL` (`groups`);
   `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
-  `SCALE_TOO_SMALL` (`scale`). That is all twelve. Match on the code, not the message text.
+  `SCALE_TOO_SMALL` (`scale`); `PATH_VALUE_TYPE_MISMATCH` (`path`, `expected`, `actual`, from
+  `Arr.getAs`); `EMPTY_PATH` (`member`). That is all fourteen. Match on the code, not the message
+  text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -108,6 +125,14 @@ Always:
   `NULL_SORT_KEY` and the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
+- Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`: only a missing path
+  gets the fallback, and a stored `null` is returned as `null`.
+- Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged; untouched branches
+  are the same objects as in the input, so do not change the input afterwards.
+- Expect `Arr.undot` and `Arr.set` to build a list only when the keys are `0` to `n-1` in order;
+  any other nested node is a map.
+- Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element of a map or list;
+  there is no way to name a literal key `*`.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
   subtype's extra members.
 - In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:

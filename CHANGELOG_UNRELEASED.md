@@ -44,6 +44,15 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `sortKeys` (two forms), `only`, `except`, `mapWithKeys`, `keyBy`, `groupBy` and `countBy`.
 - Six default methods on `EnumerableList` that build an `EnumerableMap`: `flip`, `mapWithKeys`,
   `keyBy`, `groupBy` and `countBy` (two forms).
+- `Arr`, static helpers that read and write nested maps and lists by a dot path: `get`, `getAs`,
+  `has` (two forms), `set`, `forget`, `dot`, `undot`, `dataGet` (two forms) and `dataSet` (two
+  forms). Writes return a new read-only map or list and leave the input unchanged.
+- A static method `EnumerableList.wrap(T)` that returns a one-element list, or an empty list for
+  null.
+- Two error codes: `PATH_VALUE_TYPE_MISMATCH` and `EMPTY_PATH`.
+- For Kotlin callers: `Arr.dataGet(root, null, null)` does not compile (the two forms are
+  ambiguous); pass a typed path. A lambda passed as a fallback is returned as it is and is never
+  called.
 
 ### Changed
 - `NULL_SORT_KEY` is now also thrown by `sortKeys`, and `NULL_CALLBACK_RESULT` by `mapWithKeys`

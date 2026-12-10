@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -107,6 +107,65 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    `AbstractEnumerableList<T>` and supply `get(int)` and `size()`. To change what its operations
    return or how they compare elements, override `newList` and `sameness` (see the hook example).
 
+## Path helpers
+
+`Arr` reads and writes nested maps and lists by dot path. A path like `app.port` walks one segment
+at a time: a `Map` is read by the exact `String` key, a `List` by a canonical index (digits only,
+no sign, no leading zero, below the size). Nothing else is a node, so a path that reaches an
+object, an array or a `Set` is missing. A path is split on every dot and empty segments are kept.
+
+- Read: `Arr.get(root, path, fallback)`, `Arr.getAs(root, path, Type.class)` (an `Optional`),
+  `Arr.has(root, path)` and `Arr.has(root, paths)` (true only when every path is present).
+  `get` and `has` try the whole path as one key first, so a key that contains dots is found.
+- Write: `Arr.set(root, path, value)` and `Arr.forget(root, path)` return a new read-only
+  `EnumerableMap`; the input is not changed. Only the nodes on the path are copied, so do not
+  change the input afterwards. `set` creates missing nodes and replaces a null or scalar on the
+  path. A written node is a list when its keys are `0` to `n-1` in order, otherwise a map; a write
+  at the index equal to the size appends. `forget` on a missing path changes nothing.
+- Flatten and expand: `Arr.dot(root)` gives one level of dot keys, `Arr.undot(map)` the reverse.
+- Wildcard and segment forms: `Arr.dataGet(root, path, fallback)` and
+  `Arr.dataSet(root, path, value)` take any node as the root, accept `*` as a segment (every
+  element of a map or list) and never try the whole path as one key. `dataGet` with `*` returns a
+  new read-only `EnumerableList` with `null` where the rest of the path is missing. Both also take
+  a `List<String>` of segments, so a segment may hold a dot; an empty list throws `EMPTY_PATH`.
+  A literal key named `*` cannot be named.
+- `EnumerableList.wrap(value)` gives a one-element list, an empty list for `null`, and holds a
+  `List` argument as one element (call `of` to spread it).
+- Not offered: reading by getter, by array or by `Set`; cycle detection (a cycle recurses until
+  `StackOverflowError`).
+
+Null versus missing: a stored `null` is a present value. `get` returns it (not the fallback) and
+`has` is true. Only a path with no node to read is missing. A fallback is a plain value: a
+`Supplier` or Kotlin lambda is returned as it is and never called.
+
+`getAs` throws `PATH_VALUE_TYPE_MISMATCH` (context `path`, `expected`, `actual`) when the value is
+of another type; a missing path or a stored `null` gives an empty `Optional`.
+
+```java
+Map<String, Object> config = Map.of(
+        "app", Map.of("name", "Diwan", "port", 8080),
+        "tags", List.of("a", "b"));
+Arr.get(config, "app.name", null);                  // Diwan
+Arr.get(config, "app.host", "localhost");           // localhost
+Arr.getAs(config, "app.port", Integer.class);       // Optional[8080]
+Arr.has(config, List.of("app.name", "tags.0"));     // true
+EnumerableMap<String, Object> updated = Arr.set(config, "app.port", 9090);
+Arr.get(config, "app.port", null);                  // 8080, the input is unchanged
+Arr.dataGet(users, "*.name", null);                 // [Ada, Grace]
+```
+
+Kotlin (`get` returns `Any?`; pass the boxed class to `getAs`; do not pass a bare `null` as the
+path of `dataGet`, which is ambiguous, pass a typed path):
+
+```kotlin
+val name = Arr.get(config, "app.name", null)                          // Diwan
+val port = Arr.getAs(config, "app.port", Int::class.javaObjectType)   // Optional[8080]
+val ok = Arr.has(config, listOf("app.name", "tags.0"))                // true
+val updated = Arr.set(config, "app.port", 9090)
+val names = Arr.dataGet(users, "*.name", null)                        // [Ada, Grace]
+val one = EnumerableList.wrap(listOf("x"))                            // [[x]]
+```
+
 ## Error codes
 
 The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.<CODE>`.
@@ -125,8 +184,10 @@ The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.
 | `SIZE_TOO_SMALL` | `chunk`, `sliding` or `forPage` gets a size or page size below 1 | `size` |
 | `SUM_OVERFLOW` | the exact total of `sum` is outside the long range | none |
 | `SCALE_TOO_SMALL` | `sumDecimal`, `percentage` or `percentageDecimal` gets a scale below 0 | `scale` |
+| `PATH_VALUE_TYPE_MISMATCH` | `Arr.getAs` finds a value of another type than the one asked for | `path`, `expected`, `actual` |
+| `EMPTY_PATH` | `Arr.dataGet` or `Arr.dataSet` gets an empty segment list | `member` |
 
-All twelve codes are listed here. `sliding(size, step)` checks `size` before `step`.
+All fourteen codes are listed here. `sliding(size, step)` checks `size` before `step`.
 
 Match on the code, not the message text.
 
@@ -477,5 +538,9 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
   a plain read-only `List`, not an `EnumerableList`.
 - On Android, API 28 and later is supported. Nothing else is needed: the library has no
   dependencies besides diwan-contracts and no reflection.
+- Paths: a stored `null` is present (`get` returns `null`, `has` is true); only a node that cannot
+  be read is missing. `set`, `forget` and `dataSet` never change the input but share its untouched
+  branches, so do not change the input afterwards. `getAs` with the wrong type throws
+  `PATH_VALUE_TYPE_MISMATCH`; an empty segment list throws `EMPTY_PATH`.
 
 Docs: pages under `docs/en/collections/` in https://github.com/diwan-dev/diwan-docs

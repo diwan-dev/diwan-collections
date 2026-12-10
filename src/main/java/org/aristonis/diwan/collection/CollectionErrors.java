@@ -157,6 +157,36 @@ final class CollectionErrors {
     }
 
     /**
+     * Builds the error for a value at a path whose type does not match the requested type.
+     *
+     * @param path the path of the value
+     * @param expected the requested type
+     * @param actual the type of the value found at the path
+     * @return the error carrying {@code PATH_VALUE_TYPE_MISMATCH}
+     */
+    static DiwanCollectionsException pathValueTypeMismatch(
+            String path, Class<?> expected, Class<?> actual) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH,
+                "getAs value at path " + path + " is " + actual.getName()
+                        + ", expected " + expected.getName(),
+                context("path", path, "expected", expected.getName(), "actual", actual.getName()));
+    }
+
+    /**
+     * Builds the error for a path with an empty segment.
+     *
+     * @param member the name of the operation that rejected the path
+     * @return the error carrying {@code EMPTY_PATH}
+     */
+    static DiwanCollectionsException emptyPath(String member) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.EMPTY_PATH,
+                member + " segments must not be empty",
+                context("member", member));
+    }
+
+    /**
      * Builds an insertion-ordered context map from alternating keys and values.
      *
      * @param pairs the keys and values in turn, each key a {@code String}
