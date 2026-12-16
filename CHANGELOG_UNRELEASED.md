@@ -30,7 +30,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `DiwanCollectionsErrorCode`, with the seven codes of the package.
 - `DiwanCollectionsException`, the root of the errors the package throws on purpose.
 - Protected hooks `newList` and `sameness` on `AbstractEnumerableList`.
-- Dependency on `diwan-contracts` 0.2.0.
+- Dependency on `diwan-contracts` 0.3.0.
 - Eleven default methods on `EnumerableList` that return a flat subset: `take`, `skip`, `slice` (two
   forms), `nth` (two forms), `forPage`, `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile`.
 - Five default methods on `EnumerableList` that return lists of lists: `chunk`, `chunkWhile`,
@@ -59,6 +59,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   (a null map from its function) and by the `newList` hook when `groupBy` builds its groups.
 - The default `newList` of `AbstractEnumerableList` keeps the list it receives instead of copying
   it. Only an override that hands `super.newList` a list it still shares sees a difference.
+- Builds on `diwan-contracts` 0.3.0. The error codes are pinned in a shipped-codes file, which the
+  contracts testing kit checks; the kit is a test dependency only.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of
@@ -70,7 +72,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `ItemNotFoundException` and `MultipleItemsFoundException` now extend
   `DiwanCollectionsException` (a `DiwanException`) instead of `RuntimeException` directly. They are
   still `RuntimeException`s.
-- New runtime dependency `diwan-contracts` 0.2.0, and the module now requires it.
+- New runtime dependency `diwan-contracts` 0.3.0, and the module now requires it.
 - `Enumerable.groupBy` and `EnumerableList.groupBy` return `EnumerableMap<K, EnumerableList<T>>`
   instead of `Map<K, List<T>>`. Java code that assigns the result to a `Map<K, List<T>>` no longer
   compiles: use `EnumerableMap<K, EnumerableList<T>>` or `Map<K, ? extends List<T>>`. Kotlin code

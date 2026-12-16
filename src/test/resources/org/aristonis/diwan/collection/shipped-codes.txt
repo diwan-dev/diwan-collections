@@ -1,0 +1,18 @@
+# Every code shipped in a release, one line each: code, kind, context keys.
+# A shipped code (name, kind, context keys) changes or is removed only on purpose, as a BREAKING
+# change listed in CHANGELOG_UNRELEASED.md; a removed code is never reused.
+# Add new codes at the end.
+diwan.collections.ITEM_NOT_FOUND DATA -
+diwan.collections.MULTIPLE_ITEMS_FOUND DATA count
+diwan.collections.RANGE_TOO_LARGE USAGE from,to
+diwan.collections.PAD_SIZE_TOO_LARGE USAGE size
+diwan.collections.NULL_SORT_KEY USAGE index
+diwan.collections.NULL_FLAT_MAP_RESULT USAGE index
+diwan.collections.NULL_CALLBACK_RESULT USAGE member,argument
+diwan.collections.GROUP_COUNT_TOO_SMALL USAGE groups
+diwan.collections.STEP_TOO_SMALL USAGE step
+diwan.collections.SIZE_TOO_SMALL USAGE size
+diwan.collections.SUM_OVERFLOW DATA -
+diwan.collections.SCALE_TOO_SMALL USAGE scale
+diwan.collections.PATH_VALUE_TYPE_MISMATCH DATA path,expected,actual
+diwan.collections.EMPTY_PATH USAGE member

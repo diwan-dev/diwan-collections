@@ -8,6 +8,10 @@ dependencies {
     // An api dependency, because DiwanException and ErrorCode appear in the public signatures.
     // The version lives in gradle.properties.
     api("org.aristonis:diwan-contracts:${property("diwanContractsVersion")}")
+
+    // The shipped-codes pin check of the error-code enum.
+    testImplementation(
+        "org.aristonis:diwan-contracts-testing:${property("diwanContractsVersion")}")
 }
 
 // Code-size report: lists main Java files over 500 code lines. It only reports; it never fails the build and
