@@ -1,20 +1,23 @@
 // --- about start ---
-// desc: Tests Arr.set: copy-on-path writes, shared untouched branches, scalar replacement and the
-//   list-or-map shape rule for nodes the library builds.
+// desc: Tests Arr.set: copy-on-path writes, shared untouched branches, conflicts on a value in
+//   the way, caller node types and the list-or-map shape rule for nodes the library builds.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.aristonis.diwan.collection.PathFixtures.list;
 import static org.aristonis.diwan.collection.PathFixtures.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrSetTest {
@@ -48,31 +51,129 @@ class ArrSetTest {
     }
 
     @Test
-    void setThroughAScalarReplacesItWithoutError() {
+    void setThroughAScalarThrowsAConflictAndLeavesTheInputUnchanged() {
         Map<String, Object> root = map("a", 5);
 
-        EnumerableMap<String, Object> result = Arr.set(root, "a.b", 1);
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(root, "a.b", 1));
 
-        assertEquals(map("a", map("b", 1)), result);
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertEquals("set", error.context().get("member"));
+        assertEquals(1, error.context().get("position"));
+        assertEquals("java.lang.Integer", error.context().get("actual"));
+        assertEquals(map("a", 5), root);
     }
 
     @Test
-    void setThroughAScalarDeepInThePathReplacesIt() {
-        Map<String, Object> root = map("a", map("b", "text"));
+    void setThroughANullThrowsAConflictWithActualNull() {
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", null), "a.b", 1));
 
-        EnumerableMap<String, Object> result = Arr.set(root, "a.b.c.d", 1);
-
-        assertEquals(map("a", map("b", map("c", map("d", 1)))), result);
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals("null", error.context().get("actual"));
     }
 
     @Test
-    void setThroughAListWithANonIndexSegmentGivesAMap() {
-        Map<String, Object> root = map("a", list("products"));
+    void setThroughFalsyScalarsThrowsAConflict() {
+        for (Object scalar : new Object[] {0, "", false}) {
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.set(map("a", scalar), "a.b", 1));
 
-        EnumerableMap<String, Object> result = Arr.set(root, "a.desk.price", 200);
+            assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+            assertEquals(1, error.context().get("position"));
+        }
+    }
 
-        assertEquals(map("a", map("0", "products", "desk", map("price", 200))), result);
+    @Test
+    void setThroughAScalarDeepInThePathReportsItsPosition() {
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", map("b", "text")), "a.b.c.d", 1));
+
+        assertEquals(2, error.context().get("position"));
+        assertEquals("java.lang.String", error.context().get("actual"));
+    }
+
+    @Test
+    void setConflictNeverHoldsThePathOrTheValues() {
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", "secret"), "a.hidden", "payload"));
+
+        String text = error.getMessage() + error.context();
+        assertFalse(text.contains("hidden"));
+        assertFalse(text.contains("secret"));
+        assertFalse(text.contains("payload"));
+    }
+
+    @Test
+    void setOnAMissingPathBuildsIt() {
+        assertEquals(map("a", map("b", 1)), Arr.set(map(), "a.b", 1));
+    }
+
+    @Test
+    void setIntoAnEmptyMapWritesTheKey() {
+        assertEquals(map("a", map("b", 1)), Arr.set(map("a", map()), "a.b", 1));
+    }
+
+    @Test
+    void setAtTheLastSegmentReplacesAScalar() {
+        assertEquals(map("a", 1), Arr.set(map("a", 5), "a", 1));
+    }
+
+    @Test
+    void setAtTheLastSegmentReplacesANodeWithChildren() {
+        assertEquals(map("a", 5), Arr.set(map("a", map("b", 1)), "a", 5));
+        assertEquals(map("a", 5), Arr.set(map("a", list(1, 2)), "a", 5));
+    }
+
+    @Test
+    void setIntoAMapNodeWithKeysZeroAndOneKeepsItAMap() {
+        Map<String, Object> root = map("a", map("0", "x", "1", "y"));
+
+        EnumerableMap<String, Object> result = Arr.set(root, "a.2", "z");
+
         assertTrue(result.get("a") instanceof EnumerableMap);
+        assertEquals(map("0", "x", "1", "y", "2", "z"), result.get("a"));
+    }
+
+    @Test
+    void setAtTheSizeOfACallerListAppendsAndStaysAList() {
+        EnumerableMap<String, Object> result = Arr.set(map("a", list("x", "y")), "a.2", "z");
+
+        assertTrue(result.get("a") instanceof EnumerableList);
+        assertEquals(list("x", "y", "z"), result.get("a"));
+    }
+
+    @Test
+    void setPastTheEndOfACallerListThrowsAConflict() {
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", list("x", "y")), "a.5", "z"));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals(1, error.context().get("position"));
+    }
+
+    @Test
+    void setANonIndexSegmentOnACallerListThrowsAConflict() {
+        for (String path : new String[] {"a.k", "a.01", "a.-1"}) {
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.set(map("a", list("x", "y")), path, "z"));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        }
+    }
+
+    @Test
+    void setThroughAListWithANonIndexSegmentThrowsAConflict() {
+        assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", list("products")), "a.desk.price", 200));
+    }
+
+    @Test
+    void setAtAnExistingIndexOfACallerListReplacesTheElement() {
+        EnumerableMap<String, Object> result = Arr.set(map("a", list("x", "y")), "a.0", "z");
+
+        assertEquals(list("z", "y"), result.get("a"));
     }
 
     @Test
@@ -107,32 +208,12 @@ class ArrSetTest {
     }
 
     @Test
-    void setPastTheEndOfAListGivesAMapWithTheGap() {
-        Map<String, Object> root = map("a", list("x"));
-
-        EnumerableMap<String, Object> result = Arr.set(root, "a.5", "y");
-
-        assertEquals(map("0", "x", "5", "y"), result.get("a"));
-        assertTrue(result.get("a") instanceof EnumerableMap);
-    }
-
-    @Test
     void setAtTheSizeOfANestedListAppends() {
         Map<String, Object> root = map("a", map("items", list("p", "q", "r")));
 
         EnumerableMap<String, Object> result = Arr.set(root, "a.items.3", "s");
 
         assertEquals(map("a", map("items", list("p", "q", "r", "s"))), result);
-    }
-
-    @Test
-    void setIntoAMapNodeWithKeysZeroAndOneAtTwoGivesAList() {
-        Map<String, Object> root = map("x", map("0", "a", "1", "b"));
-
-        EnumerableMap<String, Object> result = Arr.set(root, "x.2", "c");
-
-        assertEquals(list("a", "b", "c"), result.get("x"));
-        assertTrue(result.get("x") instanceof EnumerableList);
     }
 
     @Test
@@ -249,16 +330,6 @@ class ArrSetTest {
         EnumerableMap<String, Object> result = Arr.set(root, "a.b", 9);
 
         assertEquals(map("a.b", 1, "a", map("b", 9)), result);
-    }
-
-    @Test
-    void setTurnsAUserMapWithListShapedKeysIntoAList() {
-        Map<String, Object> root = map("a", map("0", "x", "1", "y"));
-
-        EnumerableMap<String, Object> result = Arr.set(root, "a.2", "z");
-
-        assertTrue(result.get("a") instanceof EnumerableList);
-        assertEquals(list("x", "y", "z"), result.get("a"));
     }
 
     @Test

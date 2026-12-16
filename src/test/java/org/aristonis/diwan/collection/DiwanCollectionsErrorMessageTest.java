@@ -389,7 +389,7 @@ class DiwanCollectionsErrorMessageTest {
     }
 
     @Test
-    void getAsWrongTypeMessageNamesPathAndClassesAndHidesSiblingValues() {
+    void getAsWrongTypeMessageNamesClassesAndHidesPathAndSiblingValues() {
         Map<String, Object> root = PathFixtures.map(
                 "a", PathFixtures.map("i", 1),
                 SECRET, "hidden");
@@ -398,11 +398,13 @@ class DiwanCollectionsErrorMessageTest {
                 thrownBy(() -> Arr.getAs(root, "a.i", String.class));
 
         assertEquals("diwan.collections.PATH_VALUE_TYPE_MISMATCH: "
-                + "getAs value at path a.i is java.lang.Integer, expected java.lang.String",
+                + "getAs value is java.lang.Integer, expected java.lang.String",
                 error.getMessage());
         assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
         assertEquals(ErrorKind.DATA, error.errorCode().kind());
-        assertEquals("a.i", error.context().get("path"));
+        assertFalse(error.getMessage().contains("a.i"), error.getMessage());
+        assertFalse(error.context().containsKey("path"), error.context().toString());
+        assertEquals("getAs", error.context().get("member"));
         assertEquals("java.lang.String", error.context().get("expected"));
         assertEquals("java.lang.Integer", error.context().get("actual"));
         assertNoSecret(error);

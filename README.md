@@ -217,11 +217,14 @@ List<Map<String, Object>> users = List.of(Map.of("name", "Ada"), Map.of("name", 
 Object names = Arr.dataGet(users, "*.name", null);        // [Ada, Grace]
 ```
 
-- A path is split on every dot, and an empty segment is a key of its own.
+- A string path is always split on every dot. An empty path or an empty segment (such as `a..b`)
+  throws `PATH_MALFORMED`. A key that holds a dot is reached only with a segment list, such as
+  `List.of("a.b")` in `Arr.dataGet` or `Arr.dataSet`.
 - A stored `null` is a present value, so the fallback is not used for it.
 - A fallback is returned as it is. A `Supplier` given as the fallback is never called.
 - `Arr.set` copies only the nodes on the path and shares the rest with the input, so do not change
-  the input afterwards.
+  the input afterwards. A caller map stays a map and a caller list stays a list. Writing through a
+  scalar or a stored `null` throws `PATH_SET_CONFLICT` and changes nothing.
 - `Arr.getAs` checks the type of the value. A value of another type throws
   `PATH_VALUE_TYPE_MISMATCH`.
 
@@ -231,7 +234,7 @@ Every error the package throws on purpose is a `DiwanCollectionsException`, so o
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The fourteen codes are in `DiwanCollectionsErrorCode`:
+The eighteen codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -247,8 +250,21 @@ The fourteen codes are in `DiwanCollectionsErrorCode`:
 - `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).
 - `SUM_OVERFLOW`: the exact total of a `sum` does not fit a `long`.
 - `SCALE_TOO_SMALL`: a scale of `percentage`, `percentageDecimal` or `sumDecimal` is below 0 (context key `scale`).
-- `PATH_VALUE_TYPE_MISMATCH`: a value at a path is not the type `getAs` expects (context keys `path`, `expected` and `actual`).
-- `EMPTY_PATH`: the segment list passed to `Arr.dataGet` or `Arr.dataSet` is empty (context key `member`).
+- `PATH_VALUE_TYPE_MISMATCH`: a value at a path is not the type `getAs` expects (context keys
+  `member`, `expected` and `actual`).
+- `EMPTY_PATH`: the segment list passed to `Arr.dataGet` or `Arr.dataSet` is empty (context key
+  `member`).
+- `PATH_MALFORMED`: a path is empty or has an empty segment (context keys `member` and
+  `position`, the segment index).
+- `PATH_SET_CONFLICT`: a write meets a scalar or a stored `null` before its last segment, or a list
+  index is above the size or not an index (context keys `member`, `position` and `actual`, the
+  class name of the value found).
+- `PATH_KEY_NOT_SEGMENT`: `Arr.dot` meets a map key that is empty or holds a dot (context keys
+  `member` and `depth`, the nesting level).
+- `PATH_CYCLE`: `Arr.dot` finds a cycle in the tree (context keys `member` and `depth`).
+
+Every `Arr` error carries only the member name, positions or depths and class names. It never
+carries a key, path text or a value.
 
 ```java
 try {

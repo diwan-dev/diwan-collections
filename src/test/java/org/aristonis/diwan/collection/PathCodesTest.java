@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the two path error codes: their place in the enum, kinds, codes, messages and
-//   context, and the errors that Arr throws for them.
+// desc: Tests the path error codes: their place in the enum, kinds, codes, context keys, the
+//   factories that build them, and the errors that Arr throws for getAs and empty segments.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -24,6 +24,9 @@ class PathCodesTest {
     private static final String NAMESPACE_PREFIX = "diwan.collections.";
     private static final String DATA_GET_MEMBER = "dataGet";
     private static final String DATA_SET_MEMBER = "dataSet";
+    private static final String MEMBER_KEY = "member";
+    private static final String DEPTH_KEY = "depth";
+    private static final String POSITION_KEY = "position";
 
     @Test
     void pathCodesFollowScaleTooSmallInOrder() {
@@ -33,7 +36,10 @@ class PathCodesTest {
 
         List<String> tail = names.subList(names.indexOf("SCALE_TOO_SMALL") + 1, names.size());
 
-        assertEquals(Arrays.asList(PATH_MISMATCH_NAME, EMPTY_PATH_NAME), tail);
+        assertEquals(
+                Arrays.asList(PATH_MISMATCH_NAME, EMPTY_PATH_NAME, "PATH_MALFORMED",
+                        "PATH_SET_CONFLICT", "PATH_KEY_NOT_SEGMENT", "PATH_CYCLE"),
+                tail);
     }
 
     @Test
@@ -61,9 +67,9 @@ class PathCodesTest {
     }
 
     @Test
-    void pathValueTypeMismatchContextKeysAreExactlyPathExpectedAndActual() {
+    void pathValueTypeMismatchContextKeysAreExactlyMemberExpectedAndActual() {
         assertEquals(
-                List.of("path", "expected", "actual"),
+                List.of("member", "expected", "actual"),
                 List.copyOf(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH.contextKeys()));
     }
 
@@ -86,7 +92,7 @@ class PathCodesTest {
     }
 
     @Test
-    void getAsMismatchMessageNamesPathActualClassAndExpectedClass() {
+    void getAsMismatchMessageNamesActualClassAndExpectedClassButNoPath() {
         Map<String, Object> root = map("name", "Ada");
 
         DiwanCollectionsException thrown = assertThrows(
@@ -94,13 +100,13 @@ class PathCodesTest {
                 () -> Arr.getAs(root, "name", Integer.class));
 
         assertEquals(
-                "diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value at path name"
+                "diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value"
                         + " is java.lang.String, expected java.lang.Integer",
                 thrown.getMessage());
     }
 
     @Test
-    void getAsMismatchContextHoldsPathExpectedAndActualClassNames() {
+    void getAsMismatchContextHoldsMemberExpectedAndActualClassNames() {
         Map<String, Object> root = map("name", "Ada");
 
         DiwanCollectionsException thrown = assertThrows(
@@ -108,7 +114,8 @@ class PathCodesTest {
                 () -> Arr.getAs(root, "name", Integer.class));
 
         assertEquals(
-                map("path", "name", "expected", "java.lang.Integer", "actual", "java.lang.String"),
+                map("member", "getAs", "expected", "java.lang.Integer",
+                        "actual", "java.lang.String"),
                 thrown.context());
     }
 
@@ -214,5 +221,107 @@ class PathCodesTest {
                 () -> Arr.dataGet(root, Collections.<String>emptyList(), null));
 
         assertThrows(UnsupportedOperationException.class, () -> thrown.context().put("x", 1));
+    }
+
+    @Test
+    void newCodesHaveTheirKinds() {
+        assertEquals(ErrorKind.USAGE, DiwanCollectionsErrorCode.PATH_MALFORMED.kind());
+        assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.PATH_SET_CONFLICT.kind());
+        assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT.kind());
+        assertEquals(ErrorKind.DATA, DiwanCollectionsErrorCode.PATH_CYCLE.kind());
+    }
+
+    @Test
+    void newCodesAreNamespacedWithTheirNames() {
+        assertEquals(NAMESPACE_PREFIX + "PATH_MALFORMED",
+                DiwanCollectionsErrorCode.PATH_MALFORMED.code());
+        assertEquals(NAMESPACE_PREFIX + "PATH_SET_CONFLICT",
+                DiwanCollectionsErrorCode.PATH_SET_CONFLICT.code());
+        assertEquals(NAMESPACE_PREFIX + "PATH_KEY_NOT_SEGMENT",
+                DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT.code());
+        assertEquals(NAMESPACE_PREFIX + "PATH_CYCLE",
+                DiwanCollectionsErrorCode.PATH_CYCLE.code());
+    }
+
+    @Test
+    void newCodesContextKeysAreExact() {
+        assertEquals(List.of(MEMBER_KEY, POSITION_KEY),
+                List.copyOf(DiwanCollectionsErrorCode.PATH_MALFORMED.contextKeys()));
+        assertEquals(List.of(MEMBER_KEY, POSITION_KEY, "actual"),
+                List.copyOf(DiwanCollectionsErrorCode.PATH_SET_CONFLICT.contextKeys()));
+        assertEquals(List.of(MEMBER_KEY, DEPTH_KEY),
+                List.copyOf(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT.contextKeys()));
+        assertEquals(List.of(MEMBER_KEY, DEPTH_KEY),
+                List.copyOf(DiwanCollectionsErrorCode.PATH_CYCLE.contextKeys()));
+    }
+
+    @Test
+    void pathMalformedFactoryBuildsCodeMessageAndContext() {
+        DiwanCollectionsException error = CollectionErrors.pathMalformed("dataGet", 2);
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals(
+                "diwan.collections.PATH_MALFORMED: dataGet path has an empty segment at"
+                        + " position 2",
+                error.getMessage());
+        assertEquals(map(MEMBER_KEY, "dataGet", POSITION_KEY, 2), error.context());
+    }
+
+    @Test
+    void pathSetConflictFactoryKeepsOnlyTheClassNameOfTheValue() {
+        DiwanCollectionsException error =
+                CollectionErrors.pathSetConflict("dataSet", 1, new PathFixtures.Exploding());
+
+        String actual = PathFixtures.Exploding.class.getName();
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals(
+                "diwan.collections.PATH_SET_CONFLICT: dataSet cannot write segment 1 into a value"
+                        + " of type " + actual,
+                error.getMessage());
+        assertEquals(map(MEMBER_KEY, "dataSet", POSITION_KEY, 1, "actual", actual),
+                error.context());
+    }
+
+    @Test
+    void pathSetConflictFactoryNamesAStoredNullAsNull() {
+        DiwanCollectionsException error = CollectionErrors.pathSetConflict("dataSet", 0, null);
+
+        assertEquals("null", error.context().get("actual"));
+    }
+
+    @Test
+    void pathKeyNotSegmentFactoryBuildsCodeMessageAndContext() {
+        DiwanCollectionsException error = CollectionErrors.pathKeyNotSegment("dot", 3);
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, error.errorCode());
+        assertEquals(
+                "diwan.collections.PATH_KEY_NOT_SEGMENT: dot met a key that is empty or holds a"
+                        + " dot at depth 3",
+                error.getMessage());
+        assertEquals(map(MEMBER_KEY, "dot", DEPTH_KEY, 3), error.context());
+    }
+
+    @Test
+    void pathCycleFactoryBuildsCodeMessageAndContext() {
+        DiwanCollectionsException error = CollectionErrors.pathCycle("dot", 4);
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
+        assertEquals("diwan.collections.PATH_CYCLE: dot met a cycle at depth 4",
+                error.getMessage());
+        assertEquals(map(MEMBER_KEY, "dot", DEPTH_KEY, 4), error.context());
+    }
+
+    @Test
+    void pathValueTypeMismatchFactoryHasNoPathText() {
+        DiwanCollectionsException error =
+                CollectionErrors.pathValueTypeMismatch(Integer.class, String.class);
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
+        assertEquals(
+                "diwan.collections.PATH_VALUE_TYPE_MISMATCH: getAs value is java.lang.String,"
+                        + " expected java.lang.Integer",
+                error.getMessage());
+        assertEquals(map(MEMBER_KEY, "getAs", "expected", "java.lang.Integer",
+                "actual", "java.lang.String"), error.context());
     }
 }

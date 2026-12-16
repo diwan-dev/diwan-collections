@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests Arr.getAs: the typed Optional, the type-mismatch error, subclass matches,
-//   literal keys, the primitive classes and that a stored value is never touched.
+//   the always-walk path rule, the primitive classes and that a stored value is never touched.
 // outline: ArrGetAsTest
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrGetAsTest {
@@ -79,9 +79,9 @@ class ArrGetAsTest {
                 () -> Arr.getAs(root, "a.i", String.class));
 
         assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
-        assertEquals(ERROR_PREFIX + "getAs value at path a.i is " + INTEGER_NAME
+        assertEquals(ERROR_PREFIX + "getAs value is " + INTEGER_NAME
                 + ", expected " + STRING_NAME, error.getMessage());
-        assertEquals(expectedContext("a.i", STRING_NAME, INTEGER_NAME), error.context());
+        assertEquals(expectedContext(STRING_NAME, INTEGER_NAME), error.context());
     }
 
     @Test
@@ -92,7 +92,7 @@ class ArrGetAsTest {
                 () -> Arr.getAs(root, "a.i", Long.class));
 
         assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
-        assertEquals(expectedContext("a.i", "java.lang.Long", INTEGER_NAME), error.context());
+        assertEquals(expectedContext("java.lang.Long", INTEGER_NAME), error.context());
     }
 
     @Test
@@ -112,7 +112,7 @@ class ArrGetAsTest {
                 () -> Arr.getAs(root, "n", long.class));
 
         assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
-        assertEquals(expectedContext("n", "java.lang.Long", INTEGER_NAME), error.context());
+        assertEquals(expectedContext("java.lang.Long", INTEGER_NAME), error.context());
     }
 
     @Test
@@ -198,12 +198,33 @@ class ArrGetAsTest {
     }
 
     @Test
-    void literalDottedKeyIsTriedFirst() {
-        Map<String, Object> root = map("a.b", 1);
+    void dottedPathAlwaysWalksTheNestedBranch() {
+        Map<String, Object> root = map("a.b", 1, "a", map("b", 2));
 
         Optional<Integer> result = Arr.getAs(root, "a.b", Integer.class);
 
-        assertEquals(Optional.of(1), result);
+        assertEquals(Optional.of(2), result);
+    }
+
+    @Test
+    void dottedKeyAloneIsNotReachedByAPath() {
+        Map<String, Object> root = map("a.b", 1);
+
+        assertEquals(Optional.empty(), Arr.getAs(root, "a.b", Integer.class));
+    }
+
+    @Test
+    void emptySegmentThrowsPathMalformedWithTheGetAsMember() {
+        Map<String, Object> root = map("a", map("b", 1));
+
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.getAs(root, "a.", Integer.class));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals("getAs", error.context().get("member"));
+        assertEquals(1, error.context().get("position"));
+        assertFalse(error.getMessage().contains("a."));
     }
 
     @Test
@@ -214,13 +235,13 @@ class ArrGetAsTest {
                 () -> Arr.getAs(root, "a.x", String.class));
 
         assertEquals(DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH, error.errorCode());
-        assertEquals(ERROR_PREFIX + "getAs value at path a.x is "
+        assertEquals(ERROR_PREFIX + "getAs value is "
                 + PathFixtures.Exploding.class.getName() + ", expected " + STRING_NAME,
                 error.getMessage());
     }
 
     @Test
-    void mismatchErrorHoldsOnlyPathAndClassNamesNeverTheValue() {
+    void mismatchErrorHoldsOnlyMemberAndClassNamesNeverTheValueOrPath() {
         String secret = "secret-value-123";
         Map<String, Object> root = map("a", map("v", secret));
 
@@ -228,21 +249,21 @@ class ArrGetAsTest {
                 () -> Arr.getAs(root, "a.v", Integer.class));
 
         assertFalse(error.getMessage().contains(secret));
+        assertFalse(error.getMessage().contains("a.v"));
         assertEquals(3, error.context().size());
         for (Object contextValue : error.context().values()) {
             assertNotNull(contextValue);
             assertEquals(String.class, contextValue.getClass());
             assertFalse(((String) contextValue).contains(secret));
         }
-        assertTrue(error.context().containsKey("path"));
-        assertTrue(error.context().containsKey("expected"));
-        assertTrue(error.context().containsKey("actual"));
+        assertEquals(List.of("member", "expected", "actual"),
+                List.copyOf(error.context().keySet()));
+        assertEquals("getAs", error.context().get("member"));
     }
 
-    private static Map<String, Object> expectedContext(String path, String expected,
-            String actual) {
+    private static Map<String, Object> expectedContext(String expected, String actual) {
         Map<String, Object> context = new LinkedHashMap<>();
-        context.put("path", path);
+        context.put("member", "getAs");
         context.put("expected", expected);
         context.put("actual", actual);
         return context;

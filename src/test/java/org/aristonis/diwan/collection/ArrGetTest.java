@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests Arr.get: dot path reads, the literal root key, canonical list indexes,
-//   empty segments, a stored null against a missing path, and values that are not nodes.
+// desc: Tests Arr.get: dot path reads, the always-walk rule, canonical list indexes,
+//   malformed paths, a stored null against a missing path, and values that are not nodes.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -10,12 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrGetTest {
@@ -23,12 +25,12 @@ class ArrGetTest {
     private static final String FALLBACK = "d";
 
     @Test
-    void readsNestedKeyAndFindsLiteralKeyForm() {
+    void readsNestedKeyAndFallsBackForADottedKeyAlone() {
         Map<String, Object> nested = map("products", map("desk", map("price", 100)));
-        Map<String, Object> literal = map("products.desk", map("price", 100));
+        Map<String, Object> dottedKey = map("products.desk", map("price", 100));
 
         assertEquals(map("price", 100), Arr.get(nested, "products.desk", FALLBACK));
-        assertEquals(map("price", 100), Arr.get(literal, "products.desk", FALLBACK));
+        assertEquals(FALLBACK, Arr.get(dottedKey, "products.desk", FALLBACK));
     }
 
     @Test
@@ -101,21 +103,28 @@ class ArrGetTest {
     }
 
     @Test
-    void literalKeyWinsOverTheNestedBranch() {
+    void dottedPathAlwaysWalksTheNestedBranch() {
         Map<String, Object> root = map("a.b", 1, "a", map("b", 2));
 
-        assertEquals(1, Arr.get(root, "a.b", FALLBACK));
+        assertEquals(2, Arr.get(root, "a.b", FALLBACK));
     }
 
     @Test
-    void literalKeyIsTriedEvenWhenThePathHasNoDot() {
+    void dottedKeyAloneGivesTheFallback() {
+        Map<String, Object> root = map("a.b", 1);
+
+        assertEquals("fb", Arr.get(root, "a.b", "fb"));
+    }
+
+    @Test
+    void aPathWithoutADotReadsTheRootKey() {
         Map<String, Object> root = map("name", "taylor");
 
         assertEquals("taylor", Arr.get(root, "name", FALLBACK));
     }
 
     @Test
-    void nestedBranchAnswersWhenNoLiteralKeyExists() {
+    void nestedBranchAnswersForANestedPath() {
         Map<String, Object> root = map("products", map("desk", map("price", 1)));
 
         assertEquals(map("price", 1), Arr.get(root, "products.desk", FALLBACK));
@@ -136,6 +145,19 @@ class ArrGetTest {
     }
 
     @Test
+    void canonicalIndexTenIsReadNumerically() {
+        Object[] items = new Object[12];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = "e" + i;
+        }
+        Map<String, Object> root = map("l", list(items));
+
+        assertEquals("e10", Arr.get(root, "l.10", FALLBACK));
+        assertEquals("e2", Arr.get(root, "l.2", FALLBACK));
+        assertTrue(Arr.has(root, "l.10"));
+    }
+
+    @Test
     void findsAMapKeyWrittenWithALeadingZero() {
         Map<String, Object> root = map("01", "x");
 
@@ -143,32 +165,33 @@ class ArrGetTest {
     }
 
     @Test
-    void readsTheEmptyPathFromTheEmptyRootKey() {
-        Map<String, Object> root = map("", "bar", "x", map("", "baz"));
+    void rejectsAPathWithAnEmptySegmentAtItsFirstEmptyPosition() {
+        Map<String, Object> root = map("", map("", "bar"), "a", map("", 5));
+        String[] paths = {"", ".", "a.", ".a", "a..b"};
+        int[] positions = {0, 0, 1, 0, 1};
 
-        assertEquals("bar", Arr.get(root, "", FALLBACK));
+        for (int i = 0; i < paths.length; i++) {
+            String path = paths[i];
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.get(root, path, FALLBACK));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+            assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+            assertEquals("get", error.context().get("member"));
+            assertEquals(positions[i], error.context().get("position"));
+            assertEquals(2, error.context().size());
+        }
     }
 
     @Test
-    void readsTheDotPathAsTwoEmptySegments() {
-        Map<String, Object> root = map("", map("", "bar"));
+    void malformedPathErrorHoldsNoPathText() {
+        Map<String, Object> root = map("secret", map("x", 1));
 
-        assertEquals("bar", Arr.get(root, ".", FALLBACK));
-    }
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.get(root, "secret..x", FALLBACK));
 
-    @Test
-    void readsATrailingEmptySegmentAsTheEmptyKey() {
-        Map<String, Object> root = map("", "bar", "x", map("", "baz"), "a", map("", 5));
-
-        assertEquals("baz", Arr.get(root, "x.", FALLBACK));
-        assertEquals(5, Arr.get(root, "a.", FALLBACK));
-    }
-
-    @Test
-    void walksAnEmptyMiddleSegment() {
-        Map<String, Object> root = map("a", map("", map("b", "deep")));
-
-        assertEquals("deep", Arr.get(root, "a..b", FALLBACK));
+        assertFalse(error.getMessage().contains("secret"));
+        assertFalse(error.context().toString().contains("secret"));
     }
 
     @Test
@@ -238,9 +261,11 @@ class ArrGetTest {
             assertSame(sentinel, Arr.get(root, path, sentinel));
             assertFalse(Arr.has(root, path));
         }
-        EnumerableMap<String, Object> written =
-                Arr.set(map("a", list("p")), "a.4294967296", "z");
-        assertEquals(map("a", map("0", "p", "4294967296", "z")), written);
-        assertFalse(written.get("a") instanceof List);
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(map("a", list("p")), "a.4294967296", "z"));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals(1, error.context().get("position"));
+        assertEquals("set", error.context().get("member"));
     }
 }

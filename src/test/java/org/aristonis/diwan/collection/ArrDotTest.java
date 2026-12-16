@@ -1,10 +1,11 @@
 // --- about start ---
-// desc: Tests Arr.dot: nested maps and lists flatten to dot keys, leaves are kept, collisions
-//   keep the first position, and null or non-String nested keys are rejected.
+// desc: Tests Arr.dot: nested maps and lists flatten to dot keys, leaves are kept, keys with
+//   dots or empty keys, cycles, null and non-String keys are rejected, and deep nesting works.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,9 +16,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 final class ArrDotTest {
+
+    private static final int DEEP_LEVELS = 10_000;
 
     @Test
     void dotFlattensNestedMapsToDotKeys() {
@@ -90,32 +94,6 @@ final class ArrDotTest {
         Map<String, Object> result = Arr.dot(root);
 
         assertSame(tags, result.get("tags"));
-    }
-
-    @Test
-    void dotLaterCollidingEntryWinsAtFirstPosition() {
-        Map<String, Object> root = PathFixtures.map(
-                "a.b", 1,
-                "c", 3,
-                "a", PathFixtures.map("b", 2));
-
-        Map<String, Object> result = Arr.dot(root);
-
-        assertEquals(PathFixtures.map("a.b", 2, "c", 3), result);
-        assertEquals(List.of("a.b", "c"), new ArrayList<>(result.keySet()));
-    }
-
-    @Test
-    void dotLaterCollidingDottedKeyWinsOverNestedEntry() {
-        Map<String, Object> root = PathFixtures.map(
-                "a", PathFixtures.map("b", 2),
-                "c", 3,
-                "a.b", 1);
-
-        Map<String, Object> result = Arr.dot(root);
-
-        assertEquals(PathFixtures.map("a.b", 1, "c", 3), result);
-        assertEquals(List.of("a.b", "c"), new ArrayList<>(result.keySet()));
     }
 
     @Test
@@ -193,5 +171,135 @@ final class ArrDotTest {
         Map<String, Object> result = Arr.dot(root);
 
         assertEquals(PathFixtures.map("a.b", 1), result);
+    }
+
+    @Test
+    void dotRejectsADottedKeyAtDepthZero() {
+        Map<String, Object> root = PathFixtures.map("a.b", 1);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(root));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, error.errorCode());
+        assertEquals(PathFixtures.map("member", "dot", "depth", 0), error.context());
+    }
+
+    @Test
+    void dotRejectsAnEmptyKeyAtDepthOne() {
+        Map<String, Object> root = PathFixtures.map("a", PathFixtures.map("", 1));
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(root));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, error.errorCode());
+        assertEquals(PathFixtures.map("member", "dot", "depth", 1), error.context());
+    }
+
+    @Test
+    void dotThenUndotRoundTripsAPlainNestedKey() {
+        Map<String, Object> root = PathFixtures.map("a", PathFixtures.map("b", 1));
+
+        Map<String, Object> flat = Arr.dot(root);
+
+        assertEquals(PathFixtures.map("a.b", 1), flat);
+        assertEquals(root, Arr.undot(flat));
+    }
+
+    @Test
+    void dotRejectsAMapThatHoldsItself() {
+        Map<String, Object> root = PathFixtures.map("x", 1);
+        root.put("self", root);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(root));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertEquals("dot", error.context().get("member"));
+    }
+
+    @Test
+    void dotRejectsATwoStepCycle() {
+        Map<String, Object> a = PathFixtures.map();
+        Map<String, Object> b = PathFixtures.map("a", a);
+        a.put("b", b);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(a));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
+    }
+
+    @Test
+    void dotRejectsACycleThroughAList() {
+        Map<String, Object> root = new LinkedHashMap<>();
+        List<Object> list = new ArrayList<>();
+        list.add(root);
+        root.put("k", list);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(root));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertEquals("dot", error.context().get("member"));
+    }
+
+    @Test
+    void dotFlattensANodeReachedByTwoBranchesUnderBothKeys() {
+        Map<String, Object> shared = PathFixtures.map("k", 1);
+        Map<String, Object> root = PathFixtures.map("x", shared, "y", shared);
+
+        Map<String, Object> result = Arr.dot(root);
+
+        assertEquals(PathFixtures.map("x.k", 1, "y.k", 1), result);
+    }
+
+    @Test
+    void dotFlattensADeepDiamondUnderBothKeys() {
+        Map<String, Object> shared = PathFixtures.map("v", 1);
+        Map<String, Object> root = PathFixtures.map(
+                "x", shared,
+                "y", PathFixtures.map("z", shared));
+
+        Map<String, Object> result = Arr.dot(root);
+
+        assertEquals(PathFixtures.map("x.v", 1, "y.z.v", 1), result);
+    }
+
+    @Test
+    void dotFlattensASharedListUnderTwoKeys() {
+        List<Object> shared = PathFixtures.list(1, 2);
+        Map<String, Object> root = PathFixtures.map("a", shared, "b", shared);
+
+        Map<String, Object> result = Arr.dot(root);
+
+        assertEquals(
+                PathFixtures.map("a.0", 1, "a.1", 2, "b.0", 1, "b.1", 2),
+                result);
+    }
+
+    @Test
+    void dotResultIsReadOnly() {
+        Map<String, Object> result = Arr.dot(PathFixtures.map("a", PathFixtures.map("b", 1)));
+
+        assertFalse(result.isEmpty());
+        PathFixtures.assertReadOnly(result);
+    }
+
+    @Test
+    void dotFlattensTenThousandNestedLevelsWithoutOverflow() {
+        Map<String, Object> node = PathFixtures.map("k", 1);
+        for (int i = 0; i < DEEP_LEVELS; i++) {
+            node = PathFixtures.map("n", node);
+        }
+
+        Map<String, Object> result = Arr.dot(node);
+
+        assertEquals(1, result.size());
+        String key = result.keySet().iterator().next();
+        assertEquals(DEEP_LEVELS + 1, key.split("\\.").length);
+        assertTrue(key.endsWith(".k"));
+        assertEquals(1, result.values().iterator().next());
     }
 }

@@ -1,14 +1,16 @@
 // --- about start ---
-// desc: Tests that Arr reads each node of a path once per step, copies only the nodes on a
-//   written path, and iterates each map once in dot and undot.
+// desc: Tests the exact read counts of Arr: one get per node of a path, a containsKey only
+//   after a null, one copy per written node, and one iteration per map in dot and undot.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import org.aristonis.diwan.collection.PathFixtures.CountingMap;
 import org.junit.jupiter.api.Test;
 
@@ -17,8 +19,6 @@ class ArrCostTest {
     private static final String PATH = "a.b.c.d.e";
     private static final String LEAF = "leaf";
     private static final int DEPTH = 5;
-    private static final int ROOT_MAX_GETS = 2;
-    private static final int NODE_MAX_GETS = 1;
     private static final List<String> KEYS = Arrays.asList("a", "b", "c", "d", "e");
 
     /** A depth 5 chain of counting maps, each with one counting sibling off the path. */
@@ -49,35 +49,49 @@ class ArrCostTest {
         }
     }
 
-    private static void assertReadBounds(Chain chain) {
+    private static void assertPathReads(Chain chain) {
         for (int level = 0; level < DEPTH; level++) {
             CountingMap node = chain.pathNodes[level];
-            int maxGets = level == 0 ? ROOT_MAX_GETS : NODE_MAX_GETS;
-            assertTrue(node.getCalls() <= maxGets, "gets at level " + level);
-            assertTrue(node.containsKeyCalls() <= 1, "containsKey at level " + level);
+            assertEquals(1, node.getCalls(), "gets at level " + level);
+            assertEquals(0, node.containsKeyCalls(), "containsKey at level " + level);
             assertEquals(0, node.entrySetCalls(), "entrySet at level " + level);
         }
         assertOffPathUntouched(chain);
     }
 
     @Test
-    void getReadsEachNodeAtMostOncePerStepAndNeverIterates() {
+    void getReadsEachNodeOnceAndNeverIterates() {
         Chain chain = new Chain();
 
         Object result = Arr.get(chain.root(), PATH, null);
 
         assertEquals(LEAF, result);
-        assertReadBounds(chain);
+        assertPathReads(chain);
     }
 
     @Test
-    void hasReadsEachNodeAtMostOncePerStepAndNeverIterates() {
+    void hasReadsEachNodeOnceAndNeverIterates() {
         Chain chain = new Chain();
 
         boolean result = Arr.has(chain.root(), PATH);
 
         assertTrue(result);
-        assertReadBounds(chain);
+        assertPathReads(chain);
+    }
+
+    @Test
+    void getAddsOneContainsKeyOnlyWhereTheGetReturnedNull() {
+        CountingMap nullHolder = PathFixtures.counting(PathFixtures.map("n", null));
+        CountingMap root = PathFixtures.counting(PathFixtures.map("a", nullHolder));
+
+        Object result = Arr.get(root, "a.n", "fallback");
+
+        assertNull(result);
+        assertEquals(1, root.getCalls());
+        assertEquals(0, root.containsKeyCalls());
+        assertEquals(1, nullHolder.getCalls());
+        assertEquals(1, nullHolder.containsKeyCalls());
+        assertEquals(0, nullHolder.entrySetCalls());
     }
 
     @Test
@@ -96,6 +110,21 @@ class ArrCostTest {
     }
 
     @Test
+    void dotIteratesEveryMapOfTheChainExactlyOnceAndNeverReadsByKey() {
+        Chain chain = new Chain();
+
+        Object result = Arr.dot(chain.root());
+
+        assertEquals(DEPTH + 1, ((Map<?, ?>) result).size());
+        for (int level = 0; level < DEPTH; level++) {
+            assertEquals(1, chain.pathNodes[level].entrySetCalls(), "path level " + level);
+            assertEquals(0, chain.pathNodes[level].getCalls(), "path gets " + level);
+            assertEquals(1, chain.offPathNodes[level].entrySetCalls(), "side level " + level);
+            assertEquals(0, chain.offPathNodes[level].getCalls(), "side gets " + level);
+        }
+    }
+
+    @Test
     void dotIteratesEachNestedMapExactlyOnce() {
         CountingMap inner = PathFixtures.counting(PathFixtures.map("c", 1, "d", 2));
         CountingMap middle = PathFixtures.counting(PathFixtures.map("b", inner, "e", 3));
@@ -107,6 +136,9 @@ class ArrCostTest {
         assertEquals(1, root.entrySetCalls());
         assertEquals(1, middle.entrySetCalls());
         assertEquals(1, inner.entrySetCalls());
+        assertEquals(0, root.getCalls() + middle.getCalls() + inner.getCalls());
+        assertEquals(0, root.containsKeyCalls() + middle.containsKeyCalls()
+                + inner.containsKeyCalls());
     }
 
     @Test

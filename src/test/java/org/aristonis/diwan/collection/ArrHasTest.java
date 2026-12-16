@@ -1,11 +1,12 @@
 // --- about start ---
-// desc: Tests Arr.has for one path and for many paths: presence, stored nulls, the empty
-//   key, the literal dotted key, and the list index rule.
+// desc: Tests Arr.has for one path and for many paths: presence, stored nulls, a path that
+//   is never tried as one key, malformed paths, and the list index rule.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrHasTest {
@@ -131,39 +133,82 @@ class ArrHasTest {
     }
 
     @Test
-    void hasReturnsTrueForEmptyKeyWhenRootHoldsEmptyKey() {
+    void hasThrowsPathMalformedForEmptyPathEvenWhenEmptyKeyIsStored() {
         Map<String, Object> root = PathFixtures.map("", "some");
 
-        boolean found = Arr.has(root, "");
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.has(root, ""));
 
-        assertTrue(found);
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals("has", error.context().get("member"));
+        assertEquals(0, error.context().get("position"));
     }
 
     @Test
-    void hasReturnsTrueForEmptyKeyWhenEmptyKeyHoldsList() {
-        Map<String, Object> root = PathFixtures.map("", PathFixtures.list(""));
-
-        boolean found = Arr.has(root, "");
-
-        assertTrue(found);
-    }
-
-    @Test
-    void hasReturnsFalseForEmptyKeyWhenRootIsEmpty() {
+    void hasThrowsPathMalformedForEmptyPathOnAnEmptyRoot() {
         Map<String, Object> root = PathFixtures.map();
 
-        boolean found = Arr.has(root, "");
+        assertThrows(DiwanCollectionsException.class, () -> Arr.has(root, ""));
+    }
+
+    @Test
+    void hasThrowsPathMalformedAtTheFirstEmptySegmentOfEachMalformedPath() {
+        Map<String, Object> root = PathFixtures.map("a", PathFixtures.map("", 5));
+        String[] paths = {"", ".", "a.", ".a", "a..b"};
+        int[] positions = {0, 0, 1, 0, 1};
+
+        for (int i = 0; i < paths.length; i++) {
+            String path = paths[i];
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.has(root, path));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+            assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+            assertEquals("has", error.context().get("member"));
+            assertEquals(positions[i], error.context().get("position"));
+            assertEquals(2, error.context().size());
+        }
+    }
+
+    @Test
+    void hasIterableThrowsPathMalformedWhenOnePathIsMalformed() {
+        Map<String, Object> root = PathFixtures.map(
+                "user", PathFixtures.map("name", "Ada"));
+
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.has(root, Arrays.asList("user.name", "user.")));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals("has", error.context().get("member"));
+        assertEquals(1, error.context().get("position"));
+    }
+
+    @Test
+    void hasDoesNotTryTheWholePathAsOneKey() {
+        Map<String, Object> root = PathFixtures.map("a.b", 1);
+
+        boolean found = Arr.has(root, "a.b");
 
         assertFalse(found);
     }
 
     @Test
-    void hasReturnsTrueForLiteralDottedKey() {
-        Map<String, Object> root = PathFixtures.map("a.b", 1);
+    void hasWalksTheNestedFormEvenWhenALiteralDottedKeyIsAlsoStored() {
+        Map<String, Object> root = PathFixtures.map(
+                "a.b", 1, "a", PathFixtures.map("b", 2));
 
         boolean found = Arr.has(root, "a.b");
 
         assertTrue(found);
+    }
+
+    @Test
+    void hasReturnsFalseWhenAScalarSitsOnThePath() {
+        Map<String, Object> root = PathFixtures.map("a", 5);
+
+        boolean found = Arr.has(root, "a.b");
+
+        assertFalse(found);
     }
 
     @Test

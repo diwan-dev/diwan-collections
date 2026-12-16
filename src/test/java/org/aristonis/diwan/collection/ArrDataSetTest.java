@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Tests Arr.dataSet: path and segment forms, the wildcard, non-node values on the path,
-//   root shape, sharing of untouched branches and a read-only result.
+// desc: Tests Arr.dataSet: path and segment forms, the wildcard, conflicts when a scalar or null
+//   is in the way, root rules (null starts a map, scalar throws, map and list keep their type),
+//   sharing of untouched branches and a read-only result.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrDataSetTest {
@@ -35,6 +37,13 @@ class ArrDataSetTest {
     @SuppressWarnings("unchecked")
     private static List<Object> asList(Object node) {
         return (List<Object>) node;
+    }
+
+    private static void assertConflict(DiwanCollectionsException error, int position) {
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals(ErrorKind.DATA, error.errorCode().kind());
+        assertEquals("dataSet", error.context().get("member"));
+        assertEquals(position, error.context().get("position"));
     }
 
     // write and build (path form)
@@ -54,26 +63,59 @@ class ArrDataSetTest {
     }
 
     @Test
-    void starOverScalarReplacesItByEmptyMapAndWritesNothing() {
-        Object result = Arr.dataSet(map("foo", "bar", "baz", "kaboom"), "foo.*", "noop");
-
-        assertEquals(map("foo", map(), "baz", "kaboom"), result);
+    void dataSetAtTheLastSegmentReplacesANodeWithChildren() {
+        assertEquals(map("a", 5), Arr.dataSet(map("a", map("b", 1)), "a", 5));
+        assertEquals(map("a", 5), Arr.dataSet(map("a", list(1, 2)), "a", 5));
     }
 
     @Test
-    void scalarOnPathBecomesMapHoldingTheValue() {
-        Object result = Arr.dataSet(map("foo", "bar", "baz", "kaboom"), "foo.bar", "boom");
+    void starOverScalarThrowsAndLeavesTheInputUnchanged() {
+        Object input = map("foo", "bar", "baz", "kaboom");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "foo.*", "noop"));
 
-        assertEquals(map("foo", map("bar", "boom"), "baz", "kaboom"), result);
+        assertConflict(error, 1);
+        assertEquals(before, input);
     }
 
     @Test
-    void scalarAtPathBecomesMapHoldingTheValueUnderAnotherKey() {
+    void scalarOnThePathThrowsAtTheSegmentThatCannotBeWritten() {
+        Object input = map("foo", "bar", "baz", "kaboom");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "foo.bar", "boom"));
+
+        assertConflict(error, 1);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void scalarDeeperOnThePathReportsItsOwnPosition() {
         Object input = map("foo", map("bar", "boom"), "baz", "kaboom");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "baz.bar.x", "boom"));
 
-        Object result = Arr.dataSet(input, "baz.bar", "boom");
+        assertConflict(error, 1);
+        assertEquals(before, input);
+    }
 
-        assertEquals(map("foo", map("bar", "boom"), "baz", map("bar", "boom")), result);
+    @Test
+    void storedNullOnThePathThrows() {
+        Object input = map("a", null);
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(input, "a.b", 1));
+
+        assertConflict(error, 1);
+        assertEquals(before, input);
     }
 
     @Test
@@ -88,8 +130,17 @@ class ArrDataSetTest {
     }
 
     @Test
-    void emptySegmentsAreKeptInThePath() {
-        Object result = Arr.dataSet(map(), "a..b", 1);
+    void emptySegmentInAStringPathThrowsMalformed() {
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(map(), "a..b", 1));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals("dataSet", error.context().get("member"));
+    }
+
+    @Test
+    void emptySegmentInTheSegmentListIsTakenAsGiven() {
+        Object result = Arr.dataSet(map(), Arrays.asList("a", "", "b"), 1);
 
         assertEquals(map("a", map("", map("b", 1))), result);
     }
@@ -97,10 +148,82 @@ class ArrDataSetTest {
     // star
 
     @Test
-    void starInTheMiddleOverScalarGivesEmptyMap() {
-        Object result = Arr.dataSet(map("foo", "bar"), "foo.*.bar", "noop");
+    void starInTheMiddleOverScalarThrows() {
+        Object input = map("foo", "bar");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "foo.*.bar", "noop"));
 
-        assertEquals(map("foo", map()), result);
+        assertConflict(error, 1);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void starOverAScalarThrowsAtTheStarPosition() {
+        Object input = map("a", 5);
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "a.*.b", 1));
+
+        assertConflict(error, 1);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void starOverNullThrows() {
+        Object input = map("a", null);
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(input, "a.*", 1));
+
+        assertConflict(error, 1);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void starOverANullElementThrowsAConflict() {
+        Object input = map("a", list(map(), null));
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "a.*.b", 1));
+
+        assertConflict(error, 2);
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals("null", error.context().get("actual"));
+        assertEquals(before, input);
+    }
+
+    @Test
+    void scalarElementAmongContainersFailsTheWholeCall() {
+        Object input = map("a", map("x", map(), "y", 5));
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "a.*.b", 1));
+
+        assertConflict(error, 2);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void lastStarReplacesEveryElementEvenWhenTheyAreScalars() {
+        Object result = Arr.dataSet(map("a", map("x", 1, "y", 2)), "a.*", 0);
+
+        assertEquals(map("a", map("x", 0, "y", 0)), result);
+    }
+
+    @Test
+    void starInTheMiddleOverAListOfMapsWritesEach() {
+        Object result = Arr.dataSet(map("a", list(map(), map())), "a.*.b", 1);
+
+        assertEquals(map("a", list(map("b", 1), map("b", 1))), result);
     }
 
     @Test
@@ -166,7 +289,9 @@ class ArrDataSetTest {
                 map(
                         "posts",
                         list(
-                                map("comments", list(map("name", "Filled"), map("name", "Filled"))),
+                                map(
+                                        "comments",
+                                        list(map("name", "Filled"), map("name", "Filled"))),
                                 map(
                                         "comments",
                                         list(map("name", "Filled"), map("name", "Filled"))))),
@@ -204,7 +329,9 @@ class ArrDataSetTest {
                 map(
                         "posts",
                         list(
-                                map("comments", list(map("name", "Filled"), map("name", "Filled"))),
+                                map(
+                                        "comments",
+                                        list(map("name", "Filled"), map("name", "Filled"))),
                                 map("comments", list(map("name", "Filled"))))),
                 result);
     }
@@ -216,7 +343,7 @@ class ArrDataSetTest {
         assertEquals(map("a", map()), result);
     }
 
-    // star over a node that holds nothing to write to (pins)
+    // star over a node that holds nothing to write to
 
     @Test
     void lastStarOverEmptyListKeepsAnEmptyList() {
@@ -237,12 +364,16 @@ class ArrDataSetTest {
     }
 
     @Test
-    void lastStarOverScalarGivesEmptyMap() {
-        Object result = Arr.dataSet(map("a", 5), "a.*", "v");
+    void lastStarOverScalarThrows() {
+        Object input = map("a", 5);
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "a.*", "v"));
 
-        Object a = asMap(result).get("a");
-        assertFalse(a instanceof List);
-        assertEquals(map("a", map()), result);
+        assertConflict(error, 1);
+        assertEquals(before, input);
     }
 
     // segment form
@@ -288,11 +419,32 @@ class ArrDataSetTest {
     }
 
     @Test
-    void listRootWithAGapBecomesAMap() {
-        Object result = Arr.dataSet(list("x"), Collections.singletonList("5"), "y");
+    void listRootWithAGapThrows() {
+        Object input = list("x");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, Collections.singletonList("5"), "y"));
 
-        assertInstanceOf(EnumerableMap.class, result);
-        assertEquals(map("0", "x", "5", "y"), result);
+        assertConflict(error, 0);
+        assertEquals(before, input);
+    }
+
+    @Test
+    void listRootStaysAListWhenAnExistingIndexIsWritten() {
+        Object result = Arr.dataSet(list("x", "y"), "1", "z");
+
+        assertInstanceOf(EnumerableList.class, result);
+        assertEquals(list("x", "z"), result);
+    }
+
+    @Test
+    void listRootAppendsWithAStringPath() {
+        Object result = Arr.dataSet(list("x", "y"), "2", "z");
+
+        assertInstanceOf(EnumerableList.class, result);
+        assertEquals(list("x", "y", "z"), result);
     }
 
     @Test
@@ -303,11 +455,16 @@ class ArrDataSetTest {
     }
 
     @Test
-    void nonCanonicalIndexIsAMapKeyNotAPosition() {
-        Object result = Arr.dataSet(list("x"), Collections.singletonList("01"), "y");
+    void nonCanonicalIndexOnAListRootThrows() {
+        Object input = list("x");
+        Object before = deepCopyOf(input);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, Collections.singletonList("01"), "y"));
 
-        assertInstanceOf(EnumerableMap.class, result);
-        assertEquals(map("0", "x", "01", "y"), result);
+        assertConflict(error, 0);
+        assertEquals(before, input);
     }
 
     @Test
@@ -353,18 +510,21 @@ class ArrDataSetTest {
     }
 
     @Test
-    void scalarRootBecomesAnEmptyMapBeforeTheWrite() {
-        Object result = Arr.dataSet("text", "a", 1);
+    void scalarRootThrowsAtPositionZero() {
+        for (Object root : new Object[] {5, "text"}) {
+            DiwanCollectionsException error =
+                    assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(root, "a", 1));
 
-        assertInstanceOf(EnumerableMap.class, result);
-        assertEquals(map("a", 1), result);
+            assertConflict(error, 0);
+        }
     }
 
     @Test
-    void starOverScalarRootGivesEmptyMap() {
-        Object result = Arr.dataSet(5, "*", "v");
+    void starOverScalarRootThrows() {
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(5, "*", "v"));
 
-        assertEquals(map(), result);
+        assertConflict(error, 0);
     }
 
     @Test
@@ -460,16 +620,21 @@ class ArrDataSetTest {
     }
 
     @Test
-    void rootFollowsTheShapeRule() {
+    void mapRootStaysAMapEvenWithIndexLikeKeys() {
         Object overwritten = Arr.dataSet(map("0", "a", "1", "b"), "0", "z");
         Object appended = Arr.dataSet(map("0", "a"), "1", "b");
         Object fromNull = Arr.dataSet(null, "0", "z");
 
-        assertInstanceOf(EnumerableList.class, overwritten);
-        assertEquals(list("z", "b"), overwritten);
-        assertInstanceOf(EnumerableList.class, appended);
-        assertEquals(list("a", "b"), appended);
-        assertInstanceOf(EnumerableList.class, fromNull);
-        assertEquals(list("z"), fromNull);
+        assertInstanceOf(EnumerableMap.class, overwritten);
+        assertEquals(map("0", "z", "1", "b"), overwritten);
+        assertInstanceOf(EnumerableMap.class, appended);
+        assertEquals(map("0", "a", "1", "b"), appended);
+        assertInstanceOf(EnumerableMap.class, fromNull);
+        assertEquals(map("0", "z"), fromNull);
+    }
+
+    @Test
+    void nullRootStartsAMap() {
+        assertEquals(map("a", 1), Arr.dataSet(null, "a", 1));
     }
 }

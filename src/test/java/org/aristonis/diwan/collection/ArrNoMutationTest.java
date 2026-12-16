@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Tests that the Arr members accept read-only inputs, never change their input, share
 //   every untouched branch with it and keep no static state.
-// outline: frozen inputs per member, no hidden mutation, shared and copied nodes, static state
+// outline: frozen inputs per member, no hidden mutation, shared and copied nodes, read-only
+//   list results, static state
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -10,11 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,6 +39,13 @@ class ArrNoMutationTest {
                 "n", null,
                 "list", PathFixtures.list(10, 20, 30),
                 "k.dot", "literal");
+    }
+
+    /** The nested input without its dotted key, which Arr.dot rejects. */
+    private static Map<String, Object> nestedWithoutDottedKey() {
+        Map<String, Object> input = nested();
+        input.remove("k.dot");
+        return input;
     }
 
     @SuppressWarnings("unchecked")
@@ -60,7 +70,7 @@ class ArrNoMutationTest {
         assertEquals(FALLBACK, Arr.get(input, "a.zz", FALLBACK));
         assertEquals(FALLBACK, Arr.get(input, "a.e.q", FALLBACK));
         assertEquals(20, Arr.get(input, "list.1", FALLBACK));
-        assertEquals("literal", Arr.get(input, "k.dot", FALLBACK));
+        assertEquals(FALLBACK, Arr.get(input, "k.dot", FALLBACK));
         assertEquals(null, Arr.get(input, "n", FALLBACK));
     }
 
@@ -82,13 +92,14 @@ class ArrNoMutationTest {
         assertTrue(Arr.has(input, "n"));
         assertFalse(Arr.has(input, "a.e.q"));
         assertFalse(Arr.has(input, "list.3"));
-        assertTrue(Arr.has(input, Arrays.asList("a.e", "x.y", "k.dot")));
+        assertTrue(Arr.has(input, Arrays.asList("a.e", "x.y")));
+        assertFalse(Arr.has(input, Arrays.asList("a.e", "k.dot")));
         assertFalse(Arr.has(input, Arrays.asList("a.e", "x.zz")));
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void setOnReadOnlyInputWritesAtExistingMissingAndScalarPaths() {
+    void setOnReadOnlyInputWritesAtExistingAndMissingPathsAndRefusesAScalar() {
         Map<String, Object> input = frozenNested();
 
         Map<String, Object> existing = Arr.set(input, "a.b.0.c", 9);
@@ -102,32 +113,30 @@ class ArrNoMutationTest {
         expectedCreated.put("new", PathFixtures.map("deep", PathFixtures.map("key", "v")));
         assertEquals(expectedCreated, created);
 
-        Map<String, Object> replaced = Arr.set(input, "a.e.q", "v");
-        Map<String, Object> expectedReplaced = nested();
-        ((Map<String, Object>) expectedReplaced.get("a")).put("e", PathFixtures.map("q", "v"));
-        assertEquals(expectedReplaced, replaced);
+        assertThrows(DiwanCollectionsException.class, () -> Arr.set(input, "a.e.q", "v"));
+        assertEquals(nested(), input);
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void forgetOnReadOnlyInputRemovesAtPathLiteralKeyAndMissingPath() {
+    void forgetOnReadOnlyInputRemovesAtPathAndIgnoresDottedKeyAndMissingPath() {
         Map<String, Object> input = frozenNested();
 
         Map<String, Object> expectedPath = nested();
         ((Map<String, Object>) expectedPath.get("a")).remove("e");
         assertEquals(expectedPath, Arr.forget(input, "a.e"));
 
-        Map<String, Object> expectedLiteral = nested();
-        expectedLiteral.remove("k.dot");
-        assertEquals(expectedLiteral, Arr.forget(input, "k.dot"));
+        assertEquals(nested(), Arr.forget(input, "k.dot"));
 
         assertEquals(nested(), Arr.forget(input, "a.e.q"));
         assertEquals(nested(), Arr.forget(input, "zz.yy"));
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void dotOnReadOnlyInputFlattensMapsAndLists() {
-        Map<String, Object> input = frozenNested();
+        Map<String, Object> input =
+                (Map<String, Object>) PathFixtures.frozen(nestedWithoutDottedKey());
 
         Map<String, Object> expected = PathFixtures.map(
                 "a.b.0.c", 1,
@@ -137,8 +146,7 @@ class ArrNoMutationTest {
                 "n", null,
                 "list.0", 10,
                 "list.1", 20,
-                "list.2", 30,
-                "k.dot", "literal");
+                "list.2", 30);
 
         assertEquals(expected, Arr.dot(input));
     }
@@ -197,7 +205,8 @@ class ArrNoMutationTest {
 
         Object result = Arr.dataSet(input, "*.a", 0);
 
-        assertEquals(PathFixtures.list(PathFixtures.map("a", 0), PathFixtures.map("a", 0)), result);
+        assertEquals(
+                PathFixtures.list(PathFixtures.map("a", 0), PathFixtures.map("a", 0)), result);
     }
 
     @Test
@@ -207,7 +216,7 @@ class ArrNoMutationTest {
 
         Arr.set(input, "a.b.0.c", 9);
         Arr.set(input, "new.deep.key", "v");
-        Arr.set(input, "a.e.q", "v");
+        assertThrows(DiwanCollectionsException.class, () -> Arr.set(input, "a.e.q", "v"));
 
         assertEquals(before, input);
     }
@@ -236,7 +245,7 @@ class ArrNoMutationTest {
 
     @Test
     void dotLeavesPlainMutableInputEqualToItsCopy() {
-        Map<String, Object> input = nested();
+        Map<String, Object> input = nestedWithoutDottedKey();
         Object before = PathFixtures.deepCopyOf(input);
 
         Arr.dot(input);
@@ -252,7 +261,7 @@ class ArrNoMutationTest {
         Arr.dataSet(input, "x.y", 6);
         Arr.dataSet(input, "a.b.*.c", 7);
         Arr.dataSet(input, "list.*", 0);
-        Arr.dataSet(input, "a.e.*", 0);
+        assertThrows(DiwanCollectionsException.class, () -> Arr.dataSet(input, "a.e.*", 0));
 
         assertEquals(before, input);
     }
@@ -302,9 +311,75 @@ class ArrNoMutationTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aSetResultListIsReadOnlyAndLeavesTheInputUnchanged() {
+        Map<String, Object> input = PathFixtures.map("l", PathFixtures.list("x"));
+
+        Map<String, Object> result = Arr.set(input, "l.1", "y");
+
+        assertReadOnlyList((List<Object>) result.get("l"));
+        assertEquals(PathFixtures.map("l", PathFixtures.list("x")), input);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aForgetResultListAfterAShiftIsReadOnlyAndLeavesTheInputUnchanged() {
+        Map<String, Object> input = PathFixtures.map("l", PathFixtures.list("x", "y", "z"));
+
+        Map<String, Object> result = Arr.forget(input, "l.0");
+
+        List<Object> shifted = (List<Object>) result.get("l");
+        assertEquals(PathFixtures.list("y", "z"), shifted);
+        assertReadOnlyList(shifted);
+        assertEquals(PathFixtures.map("l", PathFixtures.list("x", "y", "z")), input);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void callerMutationAfterTheCallLeavesCopiedPathNodesUnchanged() {
+        Map<String, Object> setInput = twoBranches();
+        Map<String, Object> forgetInput = twoBranches();
+        Map<String, Object> dataSetInput = twoBranches();
+
+        Map<String, Object> set = Arr.set(setInput, "a.b", 2);
+        Map<String, Object> forgotten = Arr.forget(forgetInput, "a.b");
+        Map<String, Object> dataSet = (Map<String, Object>) Arr.dataSet(dataSetInput, "a.b", 2);
+        for (Map<String, Object> input : List.of(setInput, forgetInput, dataSetInput)) {
+            ((Map<String, Object>) input.get("a")).put("b", 9);
+            ((Map<String, Object>) input.get("a")).put("c", 9);
+            ((Map<String, Object>) input.get("k")).put("x", 9);
+        }
+
+        assertEquals(2, Arr.get(set, "a.b", null));
+        assertEquals(9, Arr.get(set, "k.x", null));
+        assertFalse(Arr.has(forgotten, "a.b"));
+        assertEquals(3, Arr.get(forgotten, "a.c", null));
+        assertEquals(9, Arr.get(forgotten, "k.x", null));
+        assertEquals(2, Arr.get(dataSet, "a.b", null));
+        assertEquals(3, Arr.get(dataSet, "a.c", null));
+        assertEquals(9, Arr.get(dataSet, "k.x", null));
+    }
+
+    private static Map<String, Object> twoBranches() {
+        return PathFixtures.map(
+                "a", PathFixtures.map("b", 1, "c", 3),
+                "k", PathFixtures.map("x", 1));
+    }
+
+    private static void assertReadOnlyList(List<Object> list) {
+        assertFalse(list.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> list.set(0, "z"));
+        assertThrows(UnsupportedOperationException.class,
+                () -> list.sort(Comparator.comparing(Object::toString)));
+        assertThrows(UnsupportedOperationException.class, () -> list.replaceAll(item -> "z"));
+        assertThrows(UnsupportedOperationException.class, () -> list.add("z"));
+    }
+
+    @Test
     void utilityClassesDeclareNoNonFinalStaticField() {
         for (Class<?> type : new Class<?>[] {
-            Arr.class, PathWalk.class, PathWriting.class, PathFlattening.class}) {
+            Arr.class, PathGrammar.class, PathWalk.class, PathWriting.class,
+            PathFlattening.class}) {
             for (Field field : type.getDeclaredFields()) {
                 if (field.isSynthetic() || !Modifier.isStatic(field.getModifiers())) {
                     continue;
@@ -317,6 +392,7 @@ class ArrNoMutationTest {
 
     @Test
     void helperClassesAreNotPublic() {
+        assertFalse(Modifier.isPublic(PathGrammar.class.getModifiers()));
         assertFalse(Modifier.isPublic(PathWalk.class.getModifiers()));
         assertFalse(Modifier.isPublic(PathWriting.class.getModifiers()));
         assertFalse(Modifier.isPublic(PathFlattening.class.getModifiers()));

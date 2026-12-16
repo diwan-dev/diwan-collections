@@ -1,5 +1,6 @@
 // --- about start ---
-// desc: The path helpers: read, write, remove, flatten and expand nested maps and lists by path.
+// desc: The path helpers: read, write, remove, flatten and expand nested maps and lists by path,
+//     with one walk rule, strict path errors and writes that never change their input.
 // outline: get, getAs, has, set, forget, dot, undot, dataGet, dataSet
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -16,15 +17,19 @@ import java.util.Optional;
  *
  * <p><b>Walk rule.</b> A path is walked one segment at a time. A {@link Map} is read by the exact
  * {@code String} key equal to the segment. A {@link java.util.List} is read by a canonical index:
- * digits only, no sign, no leading zero except {@code "0"}, below the list size. Nothing else is
- * a node: an object with getters, an array-like type or a {@link java.util.Set}
- * is not walked, and a path that reaches one is missing. A {@link Map} whose keys are not
- * {@code String}s, such as a {@link java.util.TreeMap} with {@link Integer} keys, may throw the
- * JDK {@link ClassCastException} when a {@code String} segment is looked up.
+ * digits only, no sign, no leading zero except {@code "0"}, below the list size. Nodes are
+ * {@link Map} and {@link List} only: an object with getters, an array-like type or a
+ * {@link java.util.Set} is not walked, and a path that reaches one is missing. A {@link Map}
+ * whose keys are not {@code String}s, such as a {@link java.util.TreeMap} with {@link Integer}
+ * keys, may throw the JDK {@link ClassCastException} when a {@code String} segment is looked up.
  *
- * <p><b>Split rule.</b> A path is split on every dot and empty segments are kept, so
- * {@code "a..b"} has the segments {@code "a"}, {@code ""} and {@code "b"}, and {@code "a."} has
- * {@code "a"} and {@code ""}.
+ * <p><b>Path strings.</b> A {@code String} path always splits on the dot and is never tried as
+ * one key, so a key that holds a dot cannot be named by a {@code String} path. An empty path or
+ * an empty segment, as in {@code "a..b"} or {@code "a."}, throws a
+ * {@link DiwanCollectionsException} with {@code PATH_MALFORMED}, kind {@code USAGE}. The
+ * segment-list forms of {@link #dataGet(Object, List, Object)} and
+ * {@link #dataSet(Object, List, Object)} take the segments as given, so a segment may be empty or
+ * hold a dot, and an empty list throws {@code EMPTY_PATH}, kind {@code USAGE}.
  *
  * <p><b>Null versus missing.</b> A stored {@code null} is a present value. A path is missing only
  * when a segment has no node to read.
@@ -34,16 +39,30 @@ import java.util.Optional;
  *
  * <p><b>Writes.</b> A member that changes a tree does not change its input: it returns a new
  * read-only map or list. It copies only the nodes on the path and shares every other branch with
- * the input, so the caller must not change the input afterwards.
+ * the input, so the caller must not change the input afterwards. A node the caller gave keeps its
+ * type: a {@link Map} stays a map and a {@link List} stays a list. On a list, a write at the
+ * index equal to the size appends; a larger index or a segment that is not an index throws
+ * {@code PATH_SET_CONFLICT}, kind {@code DATA}. A scalar or a stored {@code null} in the way of a
+ * write throws {@code PATH_SET_CONFLICT} too and nothing changes, while a write at the last
+ * segment replaces the value found there.
  *
- * <p><b>Shape rule.</b> A written node is a list when its keys are the indexes {@code 0} to
- * {@code n-1} in order, with {@code n} at least 1, and a map otherwise.
+ * <p><b>Shape rule.</b> A node that Arr creates for a missing entry is a list only when its keys
+ * are the indexes {@code 0} to {@code n-1} in order, with {@code n} at least 1, and a map
+ * otherwise.
+ *
+ * <p><b>Wildcard.</b> In {@code dataGet} and {@code dataSet}, a segment equal to {@code *} stands
+ * for every element of a map or list. A read gives a list of the per-element results, with
+ * {@code null} for an element whose rest of the path is missing, and a second {@code *}
+ * collapses the lists. A write reaches every element; a value that is not a map or a list in the
+ * way throws {@code PATH_SET_CONFLICT}, and a missing target becomes an empty map.
  *
  * <p><b>Order.</b> The source order of a {@link java.util.HashMap} is unspecified, so the order
  * of a result built from one is unspecified too.
  *
- * <p><b>Cycles.</b> A cycle in the input is not detected. A member that meets one recurses until
- * a {@link StackOverflowError}.
+ * <p><b>Errors.</b> Every error that names a path carries the member name, positions or depths
+ * and class names only, never a key or a value. Only {@link #dot} reads the whole tree: it
+ * throws {@code PATH_KEY_NOT_SEGMENT} for a key that is empty or holds a dot and
+ * {@code PATH_CYCLE} for a cycle, and deep nesting does not overflow the stack.
  *
  * <p><b>Null arguments.</b> A {@code null} argument throws a {@link NullPointerException} named
  * by the parameter.
@@ -56,35 +75,34 @@ public final class Arr {
     /**
      * Reads the value at a dot path.
      *
-     * <p>The whole path is tried as one key of {@code root} first, so a key that contains dots is
-     * found before the path is split. A stored {@code null} is returned as {@code null}; the
-     * fallback is returned only for a missing path.
+     * <p>The path is split on the dot and walked by the walk rule. A stored {@code null} is
+     * returned as {@code null}; the fallback is returned only for a missing path.
      *
      * @param root the map to read
      * @param path the dot path
      * @param fallback the value for a missing path, may be {@code null}
      * @return the stored value, which may be {@code null}, or {@code fallback} for a missing path
      * @throws NullPointerException if {@code root} or {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment, its position being that of the first empty segment
      */
     public static Object get(Map<String, ?> root, String path, Object fallback) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(path, "path");
-        Object found = PathWalk.find(root, path);
+        Object found = PathWalk.find(root, path, PathGrammar.MEMBER_GET);
         return found == PathWalk.MISSING ? fallback : found;
     }
 
     /**
      * Reads the value at a dot path as a value of the requested type.
      *
-     * <p>The path is walked as in {@link #get}, with the whole path tried as one key of
-     * {@code root} first. A missing path and a stored {@code null} both give an empty
-     * {@link Optional}. A value that is an instance of {@code type}, a subclass included, is
-     * returned as it is, with no conversion, so an {@link Integer} is not a {@link Long}. A
-     * primitive class such as {@code int.class} is boxed first, so a Kotlin {@code Int::class.java}
-     * works. Any other value throws a {@link DiwanCollectionsException} with the code
-     * {@code PATH_VALUE_TYPE_MISMATCH}, kind {@code DATA}, and the context {@code path},
-     * {@code expected} and {@code actual}, which hold the path and class names only, never the
-     * value.
+     * <p>The path is walked as in {@link #get}. A missing path and a stored {@code null} both give
+     * an empty {@link Optional}. A value that is an instance of {@code type}, a subclass
+     * included, is returned as it is, with no conversion, so an {@link Integer} is not a
+     * {@link Long}. A primitive class such as {@code int.class} is boxed first, so a Kotlin
+     * {@code Int::class.java} works. Any other value throws {@code PATH_VALUE_TYPE_MISMATCH},
+     * kind {@code DATA}, with the context {@code member}, {@code expected} and {@code actual},
+     * which hold the operation name and class names only, never the value.
      *
      * @param <T> the requested type
      * @param root the map to read
@@ -92,7 +110,9 @@ public final class Arr {
      * @param type the requested class, which may be a primitive class
      * @return the value, or an empty {@link Optional} for a missing path or a stored {@code null}
      * @throws NullPointerException if {@code root}, {@code path} or {@code type} is {@code null}
-     * @throws DiwanCollectionsException if the value is not an instance of the requested type
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment, and with {@code PATH_VALUE_TYPE_MISMATCH} if the value is not an
+     *     instance of the requested type
      */
     public static <T> Optional<T> getAs(Map<String, ?> root, String path, Class<T> type) {
         Objects.requireNonNull(root, "root");
@@ -104,13 +124,15 @@ public final class Arr {
     /**
      * Tells whether a dot path exists.
      *
-     * <p>The whole path is tried as one key of {@code root} first, as in {@link #get}. A stored
-     * {@code null} counts as present, and an empty {@code root} gives {@code false}.
+     * <p>The path is split on the dot and walked as in {@link #get}. A stored {@code null} counts
+     * as present.
      *
      * @param root the map to read
      * @param path the dot path
      * @return {@code true} when the path exists, {@code false} when it is missing
      * @throws NullPointerException if {@code root} or {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment
      */
     public static boolean has(Map<String, ?> root, String path) {
         Objects.requireNonNull(root, "root");
@@ -131,6 +153,8 @@ public final class Arr {
      *     path is missing
      * @throws NullPointerException if {@code root} or {@code paths} is {@code null}, or an
      *     element of {@code paths} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if a checked path is empty or
+     *     has an empty segment
      */
     public static boolean has(Map<String, ?> root, Iterable<String> paths) {
         Objects.requireNonNull(root, "root");
@@ -141,21 +165,23 @@ public final class Arr {
     /**
      * Writes a value at a dot path and returns the result as a new map.
      *
-     * <p>The whole path is never tried as one key, so a path with dots always walks. Missing nodes
-     * are created, and a {@code null}, a scalar or a missing node on the path is replaced by a new
-     * map without an error. The value is stored as it is and may be {@code null}.
+     * <p>The path is split on the dot. Missing nodes are created by the shape rule. A caller
+     * {@link Map} stays a map and a caller {@link List} stays a list. On a list, an index equal to
+     * the size appends. The value is stored as it is and may be {@code null}.
      *
      * <p>The result is a new read-only {@link EnumerableMap}. Only the nodes on the path are
      * copied; every other branch is the same object as in the input, so the input must not be
-     * changed afterwards. A node written with the keys {@code 0} to {@code n-1} in order is an
-     * {@link EnumerableList}; a write at the index equal to the size appends, and a write beyond
-     * the size gives a map. The root is always a map.
+     * changed afterwards. The root is always a map.
      *
      * @param root the map to read, left unchanged
      * @param path the dot path
      * @param value the value to store, may be {@code null}
      * @return a new read-only map with the value written
      * @throws NullPointerException if {@code root} or {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment, and with {@code PATH_SET_CONFLICT} if a scalar or a stored
+     *     {@code null} is in the way, a list index is larger than the size or a segment on a list
+     *     is not an index
      */
     public static EnumerableMap<String, Object> set(
             Map<String, ?> root, String path, Object value) {
@@ -167,19 +193,20 @@ public final class Arr {
     /**
      * Removes the entry at a dot path and returns the result as a new map.
      *
-     * <p>The whole path is tried as one key of {@code root} first, then the path is walked. A
-     * missing path changes nothing: the result has the same content and no error is thrown.
-     * Removing the only element of a list leaves an empty list, and removing a middle element
-     * leaves a map keyed by the remaining indexes, which are not renumbered.
+     * <p>The path is split on the dot and walked by the walk rule. A missing path changes nothing:
+     * the result has the same content and no error is thrown. Removing an element of a list
+     * removes it and shifts the later elements down, so the list stays a list.
      *
      * <p>The result is a new read-only {@link EnumerableMap}. Only the nodes on the path are
      * copied; every other branch is the same object as in the input, so the input must not be
      * changed afterwards. The root is always a map.
      *
      * @param root the map to read, left unchanged
-     * @param path the dot path, or a key that contains dots
+     * @param path the dot path
      * @return a new read-only map without the entry
      * @throws NullPointerException if {@code root} or {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment
      */
     public static EnumerableMap<String, Object> forget(Map<String, ?> root, String path) {
         Objects.requireNonNull(root, "root");
@@ -190,11 +217,11 @@ public final class Arr {
     /**
      * Flattens a nested map into one level of dot keys.
      *
-     * <p>A nested map or list with entries is flattened, and a list item takes its index as the key
-     * segment, so a list of lists gives double-index keys. An empty nested map or list and every
-     * other value is a leaf and is stored as the same object. A later entry with an equal flat key
-     * replaces the value and keeps the position of the first one. A map that contains itself
-     * recurses until a {@link StackOverflowError}.
+     * <p>A nested map or list with entries is flattened, and a list item takes its index as the
+     * key segment, so a list of lists gives double-index keys. An empty nested map or list and
+     * every other value is a leaf and is stored as the same object. The walk uses an explicit
+     * stack, so deep nesting does not overflow the call stack, and a node reached by two branches
+     * without a cycle is flattened under both.
      *
      * <p>A nested {@link EnumerableMap} or {@link EnumerableList} is flattened like any
      * {@link Map} or {@link List}.
@@ -207,6 +234,8 @@ public final class Arr {
      * @throws NullPointerException if {@code root} is {@code null}, or if a nested map holds a
      *     {@code null} key
      * @throws ClassCastException if a nested map holds a key that is not a {@link String}
+     * @throws DiwanCollectionsException with {@code PATH_KEY_NOT_SEGMENT} if a key is empty or
+     *     holds a dot, and with {@code PATH_CYCLE} if a map or list holds itself
      */
     public static EnumerableMap<String, Object> dot(Map<String, ?> root) {
         Objects.requireNonNull(root, "root");
@@ -216,12 +245,13 @@ public final class Arr {
     /**
      * Expands a map of dot keys into nested maps and lists.
      *
-     * <p>Every key is split on every dot, with no shortcut for a key that holds a literal dot.
-     * Entries are applied in order, and a later key replaces what an earlier key built. A
-     * nested node whose keys are the indexes {@code 0} to {@code n-1} in order, with {@code n}
-     * at least 1, is a list; any other nested node is a map. The root is always a map, even
-     * when its keys are {@code 0} and {@code 1}. A value that is a {@link Map} or a
-     * {@link java.util.List} is stored as the same object.
+     * <p>Every key is split on the dot. Entries are applied in order, and a later key replaces a
+     * value an earlier key wrote at the same path. A key that goes through a scalar or a stored
+     * {@code null} an earlier key wrote throws. A {@link Map} or {@link List} an earlier key
+     * stored is copied, and the later key writes into the copy, so the caller's map or list is
+     * never changed. A node that Arr creates is a list by the shape rule and a map otherwise. The
+     * root is always a map, even when its keys are {@code 0} and {@code 1}. A value that is a
+     * {@link Map} or a {@link List} is stored as the same object, and the values are not walked.
      *
      * <p>The result is a new read-only {@link EnumerableMap}.
      *
@@ -229,6 +259,9 @@ public final class Arr {
      * @return a new read-only map of the expanded nodes
      * @throws NullPointerException if {@code root} is {@code null}, or if a key of {@code root}
      *     is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if a key is empty or has an
+     *     empty segment, and with {@code PATH_SET_CONFLICT} if a key goes through a scalar or a
+     *     stored {@code null} an earlier key wrote
      */
     public static EnumerableMap<String, Object> undot(Map<String, ?> root) {
         Objects.requireNonNull(root, "root");
@@ -238,16 +271,14 @@ public final class Arr {
     /**
      * Reads the value at a dot path of a node, with the {@code *} wildcard.
      *
-     * <p>The path is split on every dot, and the whole path is never tried as one literal key. A
-     * segment equal to {@code *} reads every element of a {@link Map}, its values, or of a
-     * {@link List}, in iteration order, and gives a new read-only {@link EnumerableList} that
-     * holds {@code null} for an element whose rest of the path is missing. A second {@code *}
-     * collapses the lists: the per-element lists are concatenated and every other result is
-     * dropped. A {@code *} over something that is not a map or a list gives the fallback. A
-     * {@code null}, a scalar or any other non-node root is missing. A stored {@code null} is
-     * returned as {@code null}. The fallback is a value: a {@link java.util.function.Supplier}
-     * is returned as it is and not called. There is no way to name a literal key {@code *}.
-     * A cycle in the input recurses until a {@link StackOverflowError}.
+     * <p>The path is split on the dot and walked by the walk rule. A segment equal to {@code *}
+     * reads every element of a {@link Map}, its values, or of a {@link List}, in iteration order,
+     * and gives a new read-only {@link EnumerableList} that holds {@code null} for an element
+     * whose rest of the path is missing. A second {@code *} collapses the lists: the per-element
+     * lists are concatenated and every other result is dropped. A {@code *} over something that
+     * is not a map or a list gives the fallback. A {@code null}, a scalar or any other non-node
+     * root is missing. A stored {@code null} is returned as {@code null}. There is no way to name
+     * a key {@code *}.
      *
      * @param root the node to read, may be {@code null}
      * @param path the dot path
@@ -255,26 +286,26 @@ public final class Arr {
      * @return the stored value, which may be {@code null}, a new read-only list for a wildcard
      *     path, or {@code fallback} for a missing path
      * @throws NullPointerException if {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment
      */
     public static Object dataGet(Object root, String path, Object fallback) {
         Objects.requireNonNull(path, "path");
-        return PathWalk.dataGet(root, PathWalk.split(path), fallback);
+        return PathWalk.dataGet(
+                root, PathGrammar.split(path, PathGrammar.MEMBER_DATA_GET), fallback);
     }
 
     /**
      * Reads the value at a path of segments of a node, with the {@code *} wildcard.
      *
-     * <p>The segments are used as given, so a segment may hold a dot, and the whole path is never
-     * tried as one literal key. A segment equal to {@code *} reads every element of a
-     * {@link Map}, its values, or of a {@link List}, in iteration order, and gives a new
-     * read-only {@link EnumerableList} that holds {@code null} for an element whose rest of the
-     * path is missing. A second {@code *} collapses the lists: the per-element lists are
-     * concatenated and every other result is dropped. A {@code *} over something that is not a
-     * map or a list gives the fallback. A {@code null}, a scalar or any other non-node root is
-     * missing. A stored {@code null} is returned as {@code null}. The fallback is a value: a
-     * {@link java.util.function.Supplier} is returned as it is and not called. There is no way
-     * to name a literal key {@code *}. A cycle in the input recurses until a
-     * {@link StackOverflowError}.
+     * <p>The segments are taken as given, so a segment may be empty or hold a dot. A segment
+     * equal to {@code *} reads every element of a {@link Map}, its values, or of a {@link List},
+     * in iteration order, and gives a new read-only {@link EnumerableList} that holds
+     * {@code null} for an element whose rest of the path is missing. A second {@code *} collapses
+     * the lists: the per-element lists are concatenated and every other result is dropped. A
+     * {@code *} over something that is not a map or a list gives the fallback. A {@code null}, a
+     * scalar or any other non-node root is missing. A stored {@code null} is returned as
+     * {@code null}. There is no way to name a key {@code *}.
      *
      * @param root the node to read, may be {@code null}
      * @param segments the path segments, at least one
@@ -285,62 +316,64 @@ public final class Arr {
      * @throws DiwanCollectionsException with {@code EMPTY_PATH} if {@code segments} is empty
      */
     public static Object dataGet(Object root, List<String> segments, Object fallback) {
-        return PathWalk.dataGet(root, PathWalk.checked(segments, "dataGet"), fallback);
+        return PathWalk.dataGet(
+                root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_GET), fallback);
     }
 
     /**
      * Writes a value at a dot path of a copy of a node, with the {@code *} wildcard.
      *
-     * <p>The path is split on every dot, with no shortcut for a key that holds a literal dot. A
-     * segment equal to {@code *} is the wildcard: it replaces every element of a {@link Map} or
-     * {@link List}, by the value when it is the last segment and otherwise by the write of the
-     * rest of the path, and the keys stay. A {@code *} over something that is not a map or a list
-     * replaces it by an empty map and writes nothing. A {@code null}, a scalar or a missing node
-     * on the path is replaced by a new map, and a {@code null} or scalar root becomes an empty
-     * map.
+     * <p>The path is split on the dot. A {@code null} root starts as an empty map, and a scalar
+     * root throws. A segment equal to {@code *} is the wildcard: it writes every element of a
+     * {@link Map} or {@link List}, the value when it is the last segment and otherwise the rest of
+     * the path, and the keys stay. A value that is not a map or a list in the way of a {@code *}
+     * throws, and a missing target becomes an empty map. A caller map stays a map and a caller
+     * list stays a list.
      *
-     * <p>The returned root follows the shape rule like every written node: a list when its keys
-     * are exactly 0..n-1 in order (so a map root with the keys {@code "0"} and {@code "1"} comes
-     * back as a list), otherwise a map. An empty root keeps the kind it had, and a created root
-     * is a map. The result is read-only. The input is left
-     * unchanged and every untouched branch is the same object as in the input.
+     * <p>The result is read-only. The input is left unchanged and every untouched branch is the
+     * same object as in the input, so the input must not be changed afterwards.
      *
      * @param root the node to copy, may be {@code null}, left unchanged
      * @param path the dot path
      * @param value the value to store, may be {@code null}
      * @return a new read-only map or list with the value written
      * @throws NullPointerException if {@code path} is {@code null}
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} if {@code path} is empty or
+     *     has an empty segment, and with {@code PATH_SET_CONFLICT} if the root is a scalar, a
+     *     scalar or a stored {@code null} is in the way, a list index is larger than the size or
+     *     a segment on a list is not an index
      */
     public static Object dataSet(Object root, String path, Object value) {
         Objects.requireNonNull(path, "path");
-        return PathWriting.dataSet(root, PathWalk.split(path), value);
+        return PathWriting.dataSet(
+                root, PathGrammar.split(path, PathGrammar.MEMBER_DATA_SET), value);
     }
 
     /**
      * Writes a value at a path of segments of a copy of a node, with the {@code *} wildcard.
      *
-     * <p>The segments are used as given, so a segment may hold a dot, and a segment equal to
-     * {@code *} is the wildcard. A {@code *} replaces every element of a {@link Map} or
-     * {@link List}, by the value when it is the last segment and otherwise by the write of the
-     * rest of the path, and the keys stay. A {@code *} over something that is not a map or a list
-     * replaces it by an empty map and writes nothing. A {@code null}, a scalar or a missing node
-     * on the path is replaced by a new map, and a {@code null} or scalar root becomes an empty
-     * map.
+     * <p>The segments are taken as given, so a segment may be empty or hold a dot. A {@code null}
+     * root starts as an empty map, and a scalar root throws. A segment equal to {@code *} writes
+     * every element of a {@link Map} or {@link List}, the value when it is the last segment and
+     * otherwise the rest of the path, and the keys stay. A value that is not a map or a list in
+     * the way of a {@code *} throws, and a missing target becomes an empty map. A caller map stays
+     * a map and a caller list stays a list.
      *
-     * <p>The returned root follows the shape rule like every written node: a list when its keys
-     * are exactly 0..n-1 in order (so a map root with the keys {@code "0"} and {@code "1"} comes
-     * back as a list), otherwise a map. An empty root keeps the kind it had, and a created root
-     * is a map. The result is read-only. The input is left
-     * unchanged and every untouched branch is the same object as in the input.
+     * <p>The result is read-only. The input is left unchanged and every untouched branch is the
+     * same object as in the input, so the input must not be changed afterwards.
      *
      * @param root the node to copy, may be {@code null}, left unchanged
      * @param segments the path segments, at least one
      * @param value the value to store, may be {@code null}
      * @return a new read-only map or list with the value written
      * @throws NullPointerException if {@code segments} or one of its elements is {@code null}
-     * @throws DiwanCollectionsException with {@code EMPTY_PATH} if {@code segments} is empty
+     * @throws DiwanCollectionsException with {@code EMPTY_PATH} if {@code segments} is empty, and
+     *     with {@code PATH_SET_CONFLICT} if the root is a scalar, a scalar or a stored
+     *     {@code null} is in the way, a list index is larger than the size or a segment on a list
+     *     is not an index
      */
     public static Object dataSet(Object root, List<String> segments, Object value) {
-        return PathWriting.dataSet(root, PathWalk.checked(segments, "dataSet"), value);
+        return PathWriting.dataSet(
+                root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_SET), value);
     }
 }

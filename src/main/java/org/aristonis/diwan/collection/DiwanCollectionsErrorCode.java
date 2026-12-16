@@ -108,10 +108,10 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     /**
      * A value at a path that is not an instance of the requested type.
      *
-     * <p>Kind {@link ErrorKind#DATA}; context keys {@code path} holds the dot path, {@code
+     * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation, {@code
      * expected} the name of the requested class and {@code actual} the name of the class found.
      */
-    PATH_VALUE_TYPE_MISMATCH(ErrorKind.DATA, "path", "expected", "actual"),
+    PATH_VALUE_TYPE_MISMATCH(ErrorKind.DATA, "member", "expected", "actual"),
 
     /**
      * An empty list of path segments where at least one is required.
@@ -119,7 +119,40 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code member} holds the name of the operation
      * that rejected the list.
      */
-    EMPTY_PATH(ErrorKind.USAGE, "member");
+    EMPTY_PATH(ErrorKind.USAGE, "member"),
+
+    /**
+     * A string path that is empty or has an empty segment.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code member} names the operation and {@code
+     * position} the index of the empty segment.
+     */
+    PATH_MALFORMED(ErrorKind.USAGE, "member", "position"),
+
+    /**
+     * A write that meets a value it cannot write into: a scalar, a stored null, a list index past
+     * the end or a non-index segment on a list.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation, {@code
+     * position} the index of the segment and {@code actual} the class name of the value met.
+     */
+    PATH_SET_CONFLICT(ErrorKind.DATA, "member", "position", "actual"),
+
+    /**
+     * A flattening that meets a map key that is empty or holds a dot.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation and {@code
+     * depth} the nesting depth of the key.
+     */
+    PATH_KEY_NOT_SEGMENT(ErrorKind.DATA, "member", "depth"),
+
+    /**
+     * A flattening that meets a map or list already on the branch it is flattening.
+     *
+     * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation and {@code
+     * depth} the nesting depth where the cycle closed.
+     */
+    PATH_CYCLE(ErrorKind.DATA, "member", "depth");
 
     private static final String NAMESPACE = "diwan.collections";
 

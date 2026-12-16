@@ -14,5 +14,9 @@ diwan.collections.STEP_TOO_SMALL USAGE step
 diwan.collections.SIZE_TOO_SMALL USAGE size
 diwan.collections.SUM_OVERFLOW DATA -
 diwan.collections.SCALE_TOO_SMALL USAGE scale
-diwan.collections.PATH_VALUE_TYPE_MISMATCH DATA path,expected,actual
+diwan.collections.PATH_VALUE_TYPE_MISMATCH DATA member,expected,actual
 diwan.collections.EMPTY_PATH USAGE member
+diwan.collections.PATH_MALFORMED USAGE member,position
+diwan.collections.PATH_SET_CONFLICT DATA member,position,actual
+diwan.collections.PATH_KEY_NOT_SEGMENT DATA member,depth
+diwan.collections.PATH_CYCLE DATA member,depth

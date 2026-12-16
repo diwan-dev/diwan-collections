@@ -27,7 +27,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `map`, `filter`,
   `flatMap` and `zip` calls now reach the library member and return an `EnumerableList`
   (read-only), and `reverse()` returns a new list instead of reversing in place.
-- `DiwanCollectionsErrorCode`, with the seven codes of the package.
+- `DiwanCollectionsErrorCode`, with the eighteen codes of the package.
 - `DiwanCollectionsException`, the root of the errors the package throws on purpose.
 - Protected hooks `newList` and `sameness` on `AbstractEnumerableList`.
 - Dependency on `diwan-contracts` 0.3.0.
@@ -46,10 +46,19 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `keyBy`, `groupBy` and `countBy` (two forms).
 - `Arr`, static helpers that read and write nested maps and lists by a dot path: `get`, `getAs`,
   `has` (two forms), `set`, `forget`, `dot`, `undot`, `dataGet` (two forms) and `dataSet` (two
-  forms). Writes return a new read-only map or list and leave the input unchanged.
+  forms). A string path always splits on every dot; a key that holds a dot is reached only with a
+  segment list in `dataGet` or `dataSet`. A caller map stays a map and a caller list stays a list.
+  `set`, `undot` and `dataSet` create a list only for keys `0` to `n-1` in order, otherwise a map.
+  Writes return a new read-only map or list and leave the input unchanged.
 - A static method `EnumerableList.wrap(T)` that returns a one-element list, or an empty list for
   null.
-- Two error codes: `PATH_VALUE_TYPE_MISMATCH` and `EMPTY_PATH`.
+- Two error codes: `PATH_VALUE_TYPE_MISMATCH` (context keys `member`, `expected` and `actual`) and
+  `EMPTY_PATH`.
+- Four error codes: `PATH_MALFORMED` (an empty path or an empty segment), `PATH_SET_CONFLICT` (a
+  write through a scalar or a stored `null`, or a list index that is not allowed),
+  `PATH_KEY_NOT_SEGMENT` (a key that is empty or holds a dot, found by `dot`) and `PATH_CYCLE` (a
+  cycle in the tree given to `dot`). Every `Arr` error carries only the member name, positions or
+  depths and class names, never keys, path text or values.
 - For Kotlin callers: `Arr.dataGet(root, null, null)` does not compile (the two forms are
   ambiguous); pass a typed path. A lambda passed as a fallback is returned as it is and is never
   called.

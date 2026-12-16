@@ -1,7 +1,8 @@
 // --- about start ---
-// desc: Reads a nested map or list by path: the split, the step rule and the wildcard read.
-// outline: split, index, step, indexKeyed, entriesOf, find, has, hasAll, readAs, boxed, walk,
-//     checked, copyNonNull, dataGet
+// desc: Reads a nested map or list by dot path: the step rule, the typed read and the wildcard
+//     read. PathGrammar splits the path; this class only walks it.
+// outline: step, indexKeyed, entriesOf, find, has, hasAll, readAs, boxed, walk, checked,
+//     copyNonNull, dataGet
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -13,62 +14,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Reads a nested map or list by a dot path, one step per segment. */
+/**
+ * Walks a nested map or list by the segments of a dot path, one step per segment.
+ *
+ * <p>The walk and the typed and wildcard reads live here; the split of a path into segments and
+ * the index rule are in {@link PathGrammar}. The segment-list forms take segments as given.
+ */
 final class PathWalk {
 
     /** Tells a missing path from a stored {@code null}; never handed to a caller. */
     static final Object MISSING = new Object();
 
-    static final char SEPARATOR = '.';
-    private static final int MAX_INDEX_DIGITS = 10;
-    private static final int RADIX = 10;
-    static final String WILDCARD = "*";
-
     private PathWalk() {
-    }
-
-    /**
-     * Splits a path on every dot and keeps the empty segments.
-     *
-     * @param path the dot path
-     * @return a new list of the segments, at least one
-     */
-    static List<String> split(String path) {
-        List<String> segments = new ArrayList<>();
-        int start = 0;
-        int dot = path.indexOf(SEPARATOR);
-        while (dot >= 0) {
-            segments.add(path.substring(start, dot));
-            start = dot + 1;
-            dot = path.indexOf(SEPARATOR, start);
-        }
-        segments.add(path.substring(start));
-        return segments;
-    }
-
-    /**
-     * Reads a segment as a canonical list index.
-     *
-     * @param segment the path segment
-     * @return the index, or {@code -1} when the segment is not a canonical non-negative int
-     */
-    static int index(String segment) {
-        int length = segment.length();
-        if (length == 0 || length > MAX_INDEX_DIGITS) {
-            return -1;
-        }
-        if (length > 1 && segment.charAt(0) == '0') {
-            return -1;
-        }
-        long value = 0;
-        for (int i = 0; i < length; i++) {
-            char c = segment.charAt(i);
-            if (c < '0' || c > '9') {
-                return -1;
-            }
-            value = value * RADIX + (c - '0');
-        }
-        return value <= Integer.MAX_VALUE ? (int) value : -1;
     }
 
     /**
@@ -87,7 +44,7 @@ final class PathWalk {
             return MISSING;
         }
         if (node instanceof List<?> list) {
-            int i = index(segment);
+            int i = PathGrammar.index(segment);
             if (i >= 0 && i < list.size()) {
                 return list.get(i);
             }
@@ -128,29 +85,30 @@ final class PathWalk {
     }
 
     /**
-     * Reads a path, taking the whole path as one literal key first.
+     * Reads a path by splitting it and walking the segments.
      *
      * @param root the map to read
-     * @param path the dot path, or a key that contains dots
+     * @param path the dot path
+     * @param member the name of the calling member, used in the error
      * @return the value, which may be {@code null}, or {@link #MISSING}
+     * @throws DiwanCollectionsException with code {@code PATH_MALFORMED} when the path is empty
+     *     or has an empty segment
      */
-    static Object find(Map<String, ?> root, String path) {
-        Object whole = step(root, path);
-        if (whole != MISSING || path.indexOf(SEPARATOR) < 0) {
-            return whole;
-        }
-        return walk(root, split(path));
+    static Object find(Map<String, ?> root, String path, String member) {
+        return walk(root, PathGrammar.split(path, member));
     }
 
     /**
      * Tells whether a path exists, a stored {@code null} counting as present.
      *
      * @param root the map to read
-     * @param path the dot path, or a key that contains dots
+     * @param path the dot path
      * @return {@code true} when the path exists, {@code false} when it is missing
+     * @throws DiwanCollectionsException with code {@code PATH_MALFORMED} when the path is empty
+     *     or has an empty segment
      */
     static boolean has(Map<String, ?> root, String path) {
-        return find(root, path) != MISSING;
+        return find(root, path, PathGrammar.MEMBER_HAS) != MISSING;
     }
 
     /**
@@ -160,6 +118,8 @@ final class PathWalk {
      * @param paths the paths to check, read once into a copy before any path is checked
      * @return {@code true} when every path exists, {@code false} when the Iterable is empty or a
      *     path is missing
+     * @throws DiwanCollectionsException with code {@code PATH_MALFORMED} when a checked path is
+     *     empty or has an empty segment
      */
     static boolean hasAll(Map<String, ?> root, Iterable<String> paths) {
         List<String> copy = copyNonNull(paths, "paths");
@@ -179,13 +139,14 @@ final class PathWalk {
      *
      * @param <T> the requested type
      * @param root the map to read
-     * @param path the dot path, or a key that contains dots
+     * @param path the dot path
      * @param type the requested class, which may be a primitive class
      * @return the value, or empty when the path is missing or holds {@code null}
-     * @throws DiwanCollectionsException when the value is not an instance of the requested type
+     * @throws DiwanCollectionsException when the value is not an instance of the requested type,
+     *     or with code {@code PATH_MALFORMED} when the path is empty or has an empty segment
      */
     static <T> Optional<T> readAs(Map<String, ?> root, String path, Class<T> type) {
-        Object found = find(root, path);
+        Object found = find(root, path, PathGrammar.MEMBER_GET_AS);
         if (found == MISSING || found == null) {
             return Optional.empty();
         }
@@ -193,7 +154,7 @@ final class PathWalk {
         if (wanted.isInstance(found)) {
             return Optional.of(wanted.cast(found));
         }
-        throw CollectionErrors.pathValueTypeMismatch(path, wanted, found.getClass());
+        throw CollectionErrors.pathValueTypeMismatch(wanted, found.getClass());
     }
 
     /**
@@ -297,7 +258,7 @@ final class PathWalk {
     }
 
     /**
-     * Reads a path from any root, never taking the whole path as one literal key.
+     * Reads a path from any root by its segments, which are taken as given.
      *
      * @param root the node to read: a map, a list, or anything else, which may be {@code null}
      * @param segments the checked path segments, at least one
@@ -319,7 +280,8 @@ final class PathWalk {
      */
     private static Object collect(Object node, List<String> segments, int from) {
         int position = from;
-        while (position < segments.size() && !WILDCARD.equals(segments.get(position))) {
+        while (position < segments.size()
+                && !PathGrammar.WILDCARD.equals(segments.get(position))) {
             position++;
         }
         Object reached = walk(node, segments, from, position);
@@ -334,9 +296,9 @@ final class PathWalk {
      *
      * <p>A node that is not a map or a list is {@link #MISSING}. Otherwise each element, in
      * order, gives the rest of the path read from it, or the element itself when the wildcard
-     * was the last segment; a missing read, or an element that is not a node, gives {@code
-     * null}. When the rest of the path holds another wildcard, the results that are lists are
-     * joined in order and every other result is dropped.
+     * was the last segment; a missing read, or an element that is not a node, gives {@code null}.
+     * When the rest of the path holds another wildcard, the results that are lists are joined in
+     * order and every other result is dropped.
      *
      * @param node the node the wildcard stands on
      * @param segments the path segments
@@ -357,7 +319,7 @@ final class PathWalk {
             Object read = from == segments.size() ? element : collect(element, segments, from);
             results.add(read == MISSING ? null : read);
         }
-        if (segments.subList(from, segments.size()).contains(WILDCARD)) {
+        if (segments.subList(from, segments.size()).contains(PathGrammar.WILDCARD)) {
             return CopiedEnumerableList.keeping(joinLists(results));
         }
         return CopiedEnumerableList.keeping(results);

@@ -1,12 +1,13 @@
 // --- about start ---
 // desc: Tests Arr.dataGet: path and segment forms, list roots, the star wildcard over lists
-//   and maps, the collapse of a second star, empty segments and values that are not nodes.
+//   and maps, the collapse of a second star, malformed paths, and values that are not nodes.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.aristonis.diwan.collection.PathFixtures.list;
 import static org.aristonis.diwan.collection.PathFixtures.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.aristonis.diwan.contracts.error.ErrorKind;
 import org.junit.jupiter.api.Test;
 
 class ArrDataGetTest {
@@ -283,24 +285,40 @@ class ArrDataGetTest {
     // empty segments
 
     @Test
-    void emptyPathReadsTheEmptyKey() {
-        Map<String, Object> root = map("", "bar", "x", map("", "baz"));
+    void stringPathRejectsEmptyPathAndEmptySegmentsAtTheFirstEmptyPosition() {
+        Map<String, Object> root = map("a", map("", 5));
+        String[] paths = {"", ".", "a.", ".a", "a..b"};
+        int[] positions = {0, 0, 1, 0, 1};
 
-        assertEquals("bar", Arr.dataGet(root, "", FALLBACK));
+        for (int i = 0; i < paths.length; i++) {
+            String path = paths[i];
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.dataGet(root, path, FALLBACK));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+            assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+            assertEquals("dataGet", error.context().get("member"));
+            assertEquals(positions[i], error.context().get("position"));
+            assertEquals(2, error.context().size());
+        }
     }
 
     @Test
-    void trailingDotReadsTheEmptyKeyInside() {
-        Map<String, Object> root = map("", "bar", "x", map("", "baz"));
+    void malformedStringPathErrorHoldsNoPathText() {
+        Map<String, Object> root = map("secret", map("x", 1));
 
-        assertEquals("baz", Arr.dataGet(root, "x.", FALLBACK));
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.dataGet(root, "secret..x", FALLBACK));
+
+        assertFalse(error.getMessage().contains("secret"));
+        assertFalse(error.context().toString().contains("secret"));
     }
 
     @Test
-    void doubleDotWalksTheEmptyKeyBetween() {
-        Map<String, Object> root = map("a", map("", map("b", 5)));
+    void segmentListEmptySegmentReadsTheEmptyKey() {
+        Map<String, Object> root = map("a", map("", 1));
 
-        assertEquals(5, Arr.dataGet(root, "a..b", FALLBACK));
+        assertEquals(1, Arr.dataGet(root, Arrays.asList("a", ""), null));
     }
 
     // values that are not nodes

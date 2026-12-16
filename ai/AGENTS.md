@@ -92,9 +92,12 @@ Always:
   `NULL_FLAT_MAP_RESULT` (`index`); `NULL_CALLBACK_RESULT` (`member`, `argument`, also from
   `mapWithKeys`); `GROUP_COUNT_TOO_SMALL` (`groups`);
   `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
-  `SCALE_TOO_SMALL` (`scale`); `PATH_VALUE_TYPE_MISMATCH` (`path`, `expected`, `actual`, from
-  `Arr.getAs`); `EMPTY_PATH` (`member`). That is all fourteen. Match on the code, not the message
-  text.
+  `SCALE_TOO_SMALL` (`scale`); `PATH_VALUE_TYPE_MISMATCH` (`member`, `expected`, `actual`, from
+  `Arr.getAs`); `EMPTY_PATH` (`member`); `PATH_MALFORMED` (`member`, `position`; an empty path or
+  an empty segment); `PATH_SET_CONFLICT` (`member`, `position`, `actual`; a write through a scalar
+  or stored `null`, or a bad list index); `PATH_KEY_NOT_SEGMENT` (`member`, `depth`; from `dot`);
+  `PATH_CYCLE` (`member`, `depth`; from `dot`). That is all eighteen. Every `Arr` error carries only
+  the member name, positions or depths and class names. Match on the code, not the message text.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -126,11 +129,24 @@ Always:
   `Comparator`.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
 - Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`: only a missing path
-  gets the fallback, and a stored `null` is returned as `null`.
+  gets the fallback, and a stored `null` is returned as `null`. A key that holds a dot cannot be
+  reached with `get` or `has`; use the segment list of `dataGet`.
 - Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged; untouched branches
   are the same objects as in the input, so do not change the input afterwards.
-- Expect `Arr.undot` and `Arr.set` to build a list only when the keys are `0` to `n-1` in order;
-  any other nested node is a map.
+- Expect a string path to split on every dot. A key that holds a dot is reached only with a
+  segment list in `Arr.dataGet` or `Arr.dataSet`, such as `List.of("a.b")`.
+- Expect an empty path or an empty segment (`a..b`, `.a`, `a.`) to throw `PATH_MALFORMED`.
+- Expect a write through a scalar or a stored `null` (also `0`, `""` and `false`) to throw
+  `PATH_SET_CONFLICT` and change nothing. A write at the last segment still replaces the value.
+- Expect a caller map to stay a map and a caller list to stay a list. On a list, an index equal to
+  the size appends; a larger index or a non-index segment throws `PATH_SET_CONFLICT`. `forget` on a
+  list removes the element and shifts the rest.
+- Expect `Arr.dataSet` with a null root to start a map, and a scalar root to throw
+  `PATH_SET_CONFLICT`.
+- Expect `Arr.undot`, `Arr.set` and `Arr.dataSet` to create a list only for a node Arr creates
+  itself, with keys `0` to `n-1` in order; any other new node is a map.
+- Expect `Arr.dot` to throw `PATH_KEY_NOT_SEGMENT` for a key that is empty or holds a dot, and
+  `PATH_CYCLE` for a cycle. It handles deep nesting.
 - Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element of a map or list;
   there is no way to name a literal key `*`.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the

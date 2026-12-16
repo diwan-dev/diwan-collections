@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -46,17 +47,17 @@ class ArrHazardPinTest {
     }
 
     @Test
-    void hazard2LiteralKeyFirstOnlyWhereLaravelDoesIt() {
-        // PHP data_get and data_set never test a dotted key whole; here only get and forget do.
+    void hazard2AStringPathAlwaysWalksAndAFlatDottedKeyNeedsASegmentList() {
+        // PHP Arr::get tests a dotted key whole first; here a String path always walks.
+        Object sentinel = new Object();
         Map<String, Object> root = map("a.b", 1, "a", map("b", 2));
 
-        assertEquals(1, Arr.get(root, "a.b", null));
+        assertEquals(2, Arr.get(root, "a.b", null));
+        assertSame(sentinel, Arr.get(map("a.b", 1), "a.b", sentinel));
         assertEquals(2, Arr.dataGet(root, "a.b", null));
         assertEquals(1, Arr.dataGet(root, asList("a.b"), null));
         assertEquals(map("a.b", 1, "a", map("b", 9)), Arr.set(root, "a.b", 9));
-        EnumerableMap<String, Object> forgotten = Arr.forget(root, "a.b");
-        assertEquals(map("a", map("b", 2)), forgotten);
-        assertEquals(2, Arr.get(forgotten, "a.b", null));
+        assertEquals(map("a.b", 1, "a", map()), Arr.forget(root, "a.b"));
     }
 
     @Test
@@ -75,14 +76,18 @@ class ArrHazardPinTest {
     }
 
     @Test
-    void hazard4AListStaysAListAndAGapMakesAMap() {
-        // PHP arrays are one type, so a gap changes nothing visible; Java switches to a map.
+    void hazard4ACallerListStaysAListAndACreatedNodeWithAGapIsAMap() {
+        // PHP arrays are one type, so a gap changes nothing visible; Java never retypes a list.
         Map<String, Object> root = map("a", list("x"));
 
         EnumerableMap<String, Object> appended = Arr.set(root, "a.1", "y");
         assertInstanceOf(EnumerableList.class, appended.get("a"));
         assertEquals(list("x", "y"), appended.get("a"));
-        assertEquals(map("a", map("0", "x", "5", "y")), Arr.set(root, "a.5", "y"));
+        DiwanCollectionsException past =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.set(root, "a.5", "y"));
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, past.errorCode());
+        assertEquals(map("a", list("x")), root);
+        assertEquals(map("l", map("1", "p")), Arr.set(map(), "l.1", "p"));
 
         EnumerableMap<String, Object> inOrder = Arr.undot(map("l.0", "p", "l.1", "q"));
         assertInstanceOf(EnumerableList.class, inOrder.get("l"));
@@ -109,15 +114,22 @@ class ArrHazardPinTest {
     }
 
     @Test
-    void hazard6DotCollisionsTheLaterEntryWinsAtTheFirstPosition() {
-        // PHP array_merge in Arr::dot has the same later-wins rule, pinned here for Java order.
+    void hazard6ADottedKeyCannotCollideBecauseDotRejectsIt() {
+        // PHP array_merge in Arr::dot lets a later entry win a collision; Java throws instead.
         Map<String, Object> inner = map("b.c", 1);
         Map<String, Object> flat = map("c", 2);
-        Map<String, Object> laterWins = map("a", inner, "a.b", flat);
-        Map<String, Object> otherOrder = map("a.b", flat, "a", inner);
+        Map<String, Object> dottedInside = map("a", inner, "a.b", flat);
+        Map<String, Object> dottedFirst = map("a.b", flat, "a", inner);
 
-        assertEquals(map("a.b.c", 2), Arr.dot(laterWins));
-        assertEquals(map("a.b.c", 1), Arr.dot(otherOrder));
+        DiwanCollectionsException inside =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(dottedInside));
+        DiwanCollectionsException first =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(dottedFirst));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, inside.errorCode());
+        assertEquals(1, inside.context().get("depth"));
+        assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, first.errorCode());
+        assertEquals(0, first.context().get("depth"));
     }
 
     @Test
@@ -135,27 +147,38 @@ class ArrHazardPinTest {
     }
 
     @Test
-    void hazard8AScalarOnThePathIsReplacedWithoutAnError() {
-        // PHP data_set also overwrites a scalar silently; Java documents it and pins it.
-        EnumerableMap<String, Object> written =
-                Arr.set(map("products", "table"), "products.desk.price", 300);
+    void hazard8AScalarOnThePathThrowsAConflictAndTheInputStaysUnchanged() {
+        // PHP data_set overwrites a scalar silently; Java refuses and keeps the input intact.
+        Map<String, Object> products = map("products", "table");
+        Map<String, Object> foo = map("foo", "bar");
 
-        assertEquals(map("products", map("desk", map("price", 300))), written);
-        assertEquals(map("foo", map()), Arr.dataSet(map("foo", "bar"), "foo.*.bar", "noop"));
+        DiwanCollectionsException set = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.set(products, "products.desk.price", 300));
+        DiwanCollectionsException dataSet = assertThrows(DiwanCollectionsException.class,
+                () -> Arr.dataSet(foo, "foo.*.bar", "noop"));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, set.errorCode());
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, dataSet.errorCode());
+        assertEquals(map("products", "table"), products);
+        assertEquals(map("foo", "bar"), foo);
     }
 
     @Test
-    void hazard9EmptyAndTrailingSegments() {
-        // PHP explode keeps empty segments the same way; Java also reads them as real keys.
-        Object sentinel = new Object();
+    void hazard9EmptyAndTrailingSegmentsAreMalformed() {
+        // PHP explode keeps empty segments as real keys; Java rejects them as a malformed path.
         Map<String, Object> root = map("", "bar", "x", map("", "baz"));
-        Map<String, Object> nested = map("a", map("", map("b", "deep")));
-        Map<String, Object> trailing = map("a", map("", "empty"));
+        String[] paths = {"", "x.", "a..b", ".a"};
+        int[] positions = {0, 1, 1, 0};
 
-        assertEquals("bar", Arr.get(root, "", sentinel));
-        assertEquals("baz", Arr.get(root, "x.", sentinel));
-        assertEquals("deep", Arr.get(nested, "a..b", sentinel));
-        assertEquals("empty", Arr.get(trailing, "a.", sentinel));
+        for (int i = 0; i < paths.length; i++) {
+            String path = paths[i];
+            DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                    () -> Arr.get(root, path, null));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+            assertEquals("get", error.context().get("member"));
+            assertEquals(positions[i], error.context().get("position"));
+        }
     }
 
     @Test
@@ -189,14 +212,19 @@ class ArrHazardPinTest {
     }
 
     @Test
-    void hazard12ADeepButAcyclicNestingWorks() {
-        // PHP arrays cannot contain themselves; Java documents cycles and pins only deep nesting.
+    void hazard12ADeepButAcyclicNestingWorksAndACycleThrows() {
+        // PHP arrays cannot contain themselves; Java accepts deep nesting and rejects a cycle.
         String path = deepPath();
         Map<String, Object> root = deepRoot();
+        Map<String, Object> cyclic = new LinkedHashMap<>();
+        cyclic.put("k", cyclic);
 
         assertEquals("leaf", Arr.get(root, path, null));
         assertEquals("new", Arr.get(Arr.set(root, path, "new"), path, null));
         assertEquals(map(path, "leaf"), Arr.dot(root));
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.dot(cyclic));
+        assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
     }
 
     @Test
@@ -225,6 +253,66 @@ class ArrHazardPinTest {
             }
         }
         return false;
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void falsyValuesAreStoredAndReadBack() {
+        // PHP treats 0, "", false and empty arrays as falsy; Java keeps each as a stored value.
+        Object sentinel = new Object();
+        List<Object> values = asList(0, "", false, map(), list());
+
+        for (Object v : values) {
+            List<Map<String, ?>> roots = asList(
+                    Arr.set(map(), "a.b", v),
+                    (Map<String, ?>) Arr.dataSet(map(), "a.b", v),
+                    Arr.undot(map("a.b", v)));
+            for (Map<String, ?> r : roots) {
+                Object read = Arr.get(r, "a.b", sentinel);
+                if (v instanceof Map || v instanceof List) {
+                    assertSame(v, read);
+                    assertSame(v, Arr.dataGet(r, "a.b", sentinel));
+                } else {
+                    assertEquals(v, read);
+                    assertEquals(v, Arr.dataGet(r, "a.b", sentinel));
+                }
+                assertTrue(Arr.has(r, "a.b"));
+                assertEquals(Optional.of(v), Arr.getAs(r, "a.b", (Class) v.getClass()));
+                assertSame(sentinel, Arr.get(r, "a.b.c", sentinel));
+            }
+        }
+        assertEquals(list(0, "", false), Arr.dataGet(map("a", list(0, "", false)), "a.*", null));
+    }
+
+    @Test
+    void keysWithRegexCharactersAreLiteral() {
+        // A port that splits with a regex or builds a pattern from a key breaks on these keys.
+        List<String> keys = asList("a+b", "x(1)", "$1", "a\\b", "[x]");
+        LinkedHashMap<String, Object> inner = new LinkedHashMap<>();
+        for (String k : keys) {
+            inner.put(k, "v:" + k);
+        }
+        Map<String, Object> root = map("m", inner);
+
+        for (String k : keys) {
+            String path = "m." + k;
+            LinkedHashMap<String, Object> withNew = new LinkedHashMap<>(inner);
+            withNew.put(k, "new");
+            LinkedHashMap<String, Object> without = new LinkedHashMap<>(inner);
+            without.remove(k);
+
+            assertEquals("v:" + k, Arr.get(root, path, null));
+            assertTrue(Arr.has(root, path));
+            assertEquals(map("m", withNew), Arr.set(root, path, "new"));
+            assertEquals(map("m", without), Arr.forget(root, path));
+            assertEquals("v:" + k, Arr.dataGet(root, path, null));
+        }
+        List<Object> expected = new java.util.ArrayList<>();
+        for (String k : keys) {
+            expected.add("v:" + k);
+        }
+        assertEquals(expected, Arr.dataGet(root, "m.*", null));
+        assertEquals(root, Arr.undot(Arr.dot(root)));
     }
 
     private static String deepPath() {

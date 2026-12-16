@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Tests Arr.forget: removing the entry at a dot path, a missing path, a literal key,
-//   list holes and the copy-on-path rule.
+// desc: Tests Arr.forget: removing the entry at a dot path (the whole path is never one key),
+//   a missing path, list removal with the later elements shifting down, a malformed path and the
+//   copy-on-path rule.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -11,7 +12,9 @@ import static org.aristonis.diwan.collection.PathFixtures.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -89,20 +92,19 @@ class ArrForgetTest {
     }
 
     @Test
-    void literalRootKeyWithADotIsRemoved() {
+    void theWholePathIsNeverOneKey() {
         Map<String, ?> input = frozenMap("a.b", 1, "c", 2);
 
-        assertEquals(map("c", 2), Arr.forget(input, "a.b"));
+        assertEquals(map("a.b", 1, "c", 2), Arr.forget(input, "a.b"));
     }
 
     @Test
-    void literalKeyWinsOverTheWalkAndLeavesTheNestedPathReachable() {
+    void dottedKeyStaysAndTheWalkedPathIsRemoved() {
         Map<String, ?> input = frozenMap("a.b", 1, "a", map("b", 2));
 
         EnumerableMap<String, Object> result = Arr.forget(input, "a.b");
 
-        assertEquals(map("a", map("b", 2)), result);
-        assertEquals(2, Arr.get(result, "a.b", null));
+        assertEquals(map("a.b", 1, "a", map()), result);
     }
 
     @Test
@@ -155,23 +157,43 @@ class ArrForgetTest {
     }
 
     @Test
-    void forgetOfAMiddleListElementLeavesAMapKeyedByTheRemainingIndexes() {
+    void forgetOfAMiddleListElementShiftsTheLaterOnes() {
         Map<String, ?> input = frozenMap("a", list("x", "y", "z"));
 
         EnumerableMap<String, Object> result = Arr.forget(input, "a.1");
 
-        assertTrue(child(result, "a") instanceof EnumerableMap);
-        assertEquals(map("0", "x", "2", "z"), child(result, "a"));
+        assertTrue(child(result, "a") instanceof EnumerableList);
+        assertEquals(list("x", "z"), child(result, "a"));
+        assertNull(Arr.get(result, "a.2", null));
     }
 
     @Test
-    void forgetOfTheFirstListElementLeavesAMapKeyedByTheRemainingIndexes() {
+    void forgetOfAnIndexPastTheEndChangesNothing() {
+        Map<String, ?> input = frozenMap("a", list("x", "y"));
+
+        assertEquals(map("a", list("x", "y")), Arr.forget(input, "a.5"));
+    }
+
+    @Test
+    void emptySegmentInAStringPathThrowsMalformed() {
+        Map<String, ?> input = frozenMap("a", 1);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.forget(input, "a..b"));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertEquals("forget", error.context().get("member"));
+        assertFalse(error.getMessage().contains("a..b"));
+    }
+
+    @Test
+    void forgetOfTheFirstListElementShiftsTheRest() {
         Map<String, ?> input = frozenMap("a", list("x", "y", "z"));
 
         EnumerableMap<String, Object> result = Arr.forget(input, "a.0");
 
-        assertTrue(child(result, "a") instanceof EnumerableMap);
-        assertEquals(map("1", "y", "2", "z"), child(result, "a"));
+        assertTrue(child(result, "a") instanceof EnumerableList);
+        assertEquals(list("y", "z"), child(result, "a"));
     }
 
     @Test

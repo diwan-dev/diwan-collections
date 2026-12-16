@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -63,12 +64,37 @@ class ArrUndotTest {
     }
 
     @Test
-    void undotLetsALaterNestedKeyReplaceAnEarlierScalar() {
+    void undotRejectsALaterNestedKeyThroughAnEarlierScalar() {
         Map<String, Object> flat = PathFixtures.map("a", 1, "a.b", 2);
+
+        DiwanCollectionsException error =
+                assertThrows(DiwanCollectionsException.class, () -> Arr.undot(flat));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertEquals("undot", error.context().get("member"));
+        assertEquals(1, error.context().get("position"));
+    }
+
+    @Test
+    void undotAppendsToAnEarlierListWithoutChangingTheCallersList() {
+        List<Object> given = PathFixtures.list("x");
+        Map<String, Object> flat = PathFixtures.map("a", given, "a.1", "y");
 
         Map<String, Object> result = Arr.undot(flat);
 
-        assertEquals(PathFixtures.map("a", PathFixtures.map("b", 2)), result);
+        assertEquals(PathFixtures.map("a", PathFixtures.list("x", "y")), result);
+        assertEquals(PathFixtures.list("x"), given);
+    }
+
+    @Test
+    void undotBuildsAMapForAGapInTheIndexesWithoutError() {
+        Map<String, Object> flat = PathFixtures.map("a.0", "x", "a.2", "y");
+
+        Map<String, Object> result = Arr.undot(flat);
+
+        Object node = result.get("a");
+        assertInstanceOf(EnumerableMap.class, node);
+        assertEquals(PathFixtures.map("0", "x", "2", "y"), node);
     }
 
     @Test
@@ -123,6 +149,30 @@ class ArrUndotTest {
     }
 
     @Test
+    void undotOrdersIndexesNumericallyNotAsText() {
+        Map<String, Object> ordered = new LinkedHashMap<>();
+        Object[] expectedItems = new Object[11];
+        for (int i = 0; i <= 10; i++) {
+            ordered.put("l." + i, "e" + i);
+            expectedItems[i] = "e" + i;
+        }
+
+        Map<String, Object> result = Arr.undot(ordered);
+
+        assertInstanceOf(EnumerableList.class, result.get("l"));
+        assertEquals(PathFixtures.map("l", PathFixtures.list(expectedItems)), result);
+
+        Map<String, Object> outOfOrder = PathFixtures.map(
+                "l.0", "a", "l.1", "b", "l.10", "c", "l.2", "d");
+
+        Map<String, Object> mixed = Arr.undot(outOfOrder);
+
+        Object node = mixed.get("l");
+        assertInstanceOf(EnumerableMap.class, node);
+        assertEquals(List.of("0", "1", "10", "2"), List.copyOf(((Map<?, ?>) node).keySet()));
+    }
+
+    @Test
     void undotMakesANestedNodeWithZeroAndOneAList() {
         Map<String, Object> flat = PathFixtures.map("n.0", "a", "n.1", "b");
 
@@ -144,22 +194,16 @@ class ArrUndotTest {
     }
 
     @Test
-    void undotKeepsAnEmptySegmentAsAnEmptyKey() {
-        Map<String, Object> flat = PathFixtures.map("a..b", 1);
+    void undotRejectsAKeyWithAnEmptySegmentOrAnEmptyKey() {
+        for (String key : new String[] {"a..b", "a.", ""}) {
+            Map<String, Object> flat = PathFixtures.map(key, 1);
 
-        Map<String, Object> result = Arr.undot(flat);
+            DiwanCollectionsException error =
+                    assertThrows(DiwanCollectionsException.class, () -> Arr.undot(flat));
 
-        Object expected = PathFixtures.map("a", PathFixtures.map("", PathFixtures.map("b", 1)));
-        assertEquals(expected, result);
-    }
-
-    @Test
-    void undotBuildsAnEmptyKeyForATrailingDot() {
-        Map<String, Object> flat = PathFixtures.map("a.", 1);
-
-        Map<String, Object> result = Arr.undot(flat);
-
-        assertEquals(PathFixtures.map("a", PathFixtures.map("", 1)), result);
+            assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+            assertEquals("undot", error.context().get("member"));
+        }
     }
 
     @Test

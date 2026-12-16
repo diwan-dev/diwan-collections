@@ -1,8 +1,7 @@
 // --- about start ---
-// desc: Tests the public surface of Arr, the non-public path helper classes, the wrap member of
-//   EnumerableList and the two new error codes.
-// outline: Arr shape, Arr members, helper classes, EnumerableList.wrap, package types,
-//   error codes
+// desc: Tests the public surface of Arr, the non-public path helper classes and the wrap member
+//   of EnumerableList.
+// outline: Arr shape, Arr members, helper classes, EnumerableList.wrap, package types
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -38,8 +37,6 @@ class ArrApiTest {
             "^public\\s+(final\\s+|abstract\\s+)?(class|interface|enum)\\s+(\\w+)");
 
     private static final int ARR_METHOD_COUNT = 12;
-
-    private static final int CODE_COUNT = 14;
 
     private static final Set<String> PREVIOUS_PUBLIC_TYPES = new TreeSet<>(Arrays.asList(
             "AbstractEnumerableList", "DiwanCollectionsErrorCode", "DiwanCollectionsException",
@@ -333,21 +330,5 @@ class ArrApiTest {
         expected.add("Arr");
 
         assertEquals(expected, publicTopLevelTypes());
-    }
-
-    // Error codes
-
-    @Test
-    void errorCodeEnumHasFourteenConstants() {
-        assertEquals(CODE_COUNT, DiwanCollectionsErrorCode.values().length);
-    }
-
-    @Test
-    void twoNewErrorCodesFollowTheShippedOnes() {
-        DiwanCollectionsErrorCode[] values = DiwanCollectionsErrorCode.values();
-
-        assertEquals(DiwanCollectionsErrorCode.SCALE_TOO_SMALL, values[CODE_COUNT - 3]);
-        assertEquals("PATH_VALUE_TYPE_MISMATCH", values[CODE_COUNT - 2].name());
-        assertEquals("EMPTY_PATH", values[CODE_COUNT - 1].name());
     }
 }

@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Builds the usage errors the list helpers throw, so each code, message text and
-//   context key set lives in one place.
+// desc: Builds the usage and data errors the list and path helpers throw, so each code,
+//   message text and context key set lives in one place.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -159,18 +159,17 @@ final class CollectionErrors {
     /**
      * Builds the error for a value at a path whose type does not match the requested type.
      *
-     * @param path the path of the value
      * @param expected the requested type
      * @param actual the type of the value found at the path
      * @return the error carrying {@code PATH_VALUE_TYPE_MISMATCH}
      */
-    static DiwanCollectionsException pathValueTypeMismatch(
-            String path, Class<?> expected, Class<?> actual) {
+    static DiwanCollectionsException pathValueTypeMismatch(Class<?> expected, Class<?> actual) {
         return new DiwanCollectionsException(
                 DiwanCollectionsErrorCode.PATH_VALUE_TYPE_MISMATCH,
-                "getAs value at path " + path + " is " + actual.getName()
+                PathGrammar.MEMBER_GET_AS + " value is " + actual.getName()
                         + ", expected " + expected.getName(),
-                context("path", path, "expected", expected.getName(), "actual", actual.getName()));
+                context("member", PathGrammar.MEMBER_GET_AS, "expected", expected.getName(),
+                        "actual", actual.getName()));
     }
 
     /**
@@ -184,6 +183,64 @@ final class CollectionErrors {
                 DiwanCollectionsErrorCode.EMPTY_PATH,
                 member + " segments must not be empty",
                 context("member", member));
+    }
+
+    /**
+     * Builds the error for a string path that is empty or has an empty segment.
+     *
+     * @param member the name of the operation that rejected the path
+     * @param position the index of the empty segment
+     * @return the error carrying {@code PATH_MALFORMED}
+     */
+    static DiwanCollectionsException pathMalformed(String member, int position) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.PATH_MALFORMED,
+                member + " path has an empty segment at position " + position,
+                context("member", member, "position", position));
+    }
+
+    /**
+     * Builds the error for a write that meets a value it cannot write into.
+     *
+     * @param member the name of the operation that wrote
+     * @param position the index of the segment being written
+     * @param value the value met, or null for a stored null; only its class name is kept
+     * @return the error carrying {@code PATH_SET_CONFLICT}
+     */
+    static DiwanCollectionsException pathSetConflict(String member, int position, Object value) {
+        String actual = value == null ? "null" : value.getClass().getName();
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.PATH_SET_CONFLICT,
+                member + " cannot write segment " + position + " into a value of type " + actual,
+                context("member", member, "position", position, "actual", actual));
+    }
+
+    /**
+     * Builds the error for a map key that is empty or holds a dot.
+     *
+     * @param member the name of the operation that flattened
+     * @param depth the nesting depth of the key
+     * @return the error carrying {@code PATH_KEY_NOT_SEGMENT}
+     */
+    static DiwanCollectionsException pathKeyNotSegment(String member, int depth) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT,
+                member + " met a key that is empty or holds a dot at depth " + depth,
+                context("member", member, "depth", depth));
+    }
+
+    /**
+     * Builds the error for a map or list that is already on the branch being flattened.
+     *
+     * @param member the name of the operation that flattened
+     * @param depth the nesting depth where the cycle closed
+     * @return the error carrying {@code PATH_CYCLE}
+     */
+    static DiwanCollectionsException pathCycle(String member, int depth) {
+        return new DiwanCollectionsException(
+                DiwanCollectionsErrorCode.PATH_CYCLE,
+                member + " met a cycle at depth " + depth,
+                context("member", member, "depth", depth));
     }
 
     /**

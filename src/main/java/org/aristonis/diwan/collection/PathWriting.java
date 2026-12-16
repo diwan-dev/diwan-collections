@@ -1,6 +1,7 @@
 // --- about start ---
-// desc: Writes a nested map or list by path into a copy and leaves the input unchanged.
-// outline: Draft, newDraft, draftOf, put, nodeOf, rootOf, set, dataSet, forget, remove
+// desc: Writes a nested map or list by path into a copy, keeps the type of every caller node,
+//     fails when a path meets a value it cannot write into, and leaves the input unchanged.
+// outline: Origin, Draft, newMapDraft, draftOf, put, nodeOf, rootOf, set, dataSet, forget
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -13,6 +14,13 @@ import java.util.function.Predicate;
 /**
  * Writes a value at a dot path of a nested map or list. Only the nodes on the path are copied;
  * every other branch stays the caller's own object.
+ *
+ * <p>A node the caller gave keeps its type: a map stays a map and a list stays a list. A node the
+ * write creates for a missing entry is finished by the list rule: it is a list when its keys are
+ * exactly {@code "0"} to {@code "n-1"} in order and {@code n} is at least 1, otherwise a map. A
+ * value that is neither a map nor a list in the way of a write is never replaced: the write
+ * fails with {@code PATH_SET_CONFLICT}, as does an index beyond the end of a list or a segment
+ * that is not an index on a list.
  */
 final class PathWriting {
 
@@ -20,60 +28,76 @@ final class PathWriting {
     static final Predicate<String> NO_WILDCARD = segment -> false;
 
     /** Matches the segment {@code "*"}, which stands for every entry of a node. */
-    static final Predicate<String> WILDCARD = PathWalk.WILDCARD::equals;
+    static final Predicate<String> WILDCARD = PathGrammar.WILDCARD::equals;
 
     private PathWriting() {
     }
 
+    /** Where a draft came from, which decides the type its finished node has. */
+    enum Origin {
+        /** A map of the caller, or a root that starts as a map. */
+        MAP,
+        /** A list of the caller. */
+        LIST,
+        /** A node the write created for a missing entry. */
+        CREATED
+    }
+
     /**
-     * A node being written: its entries keyed by string, and whether it began as a list.
+     * A node being written: its entries keyed by string and where it came from.
      */
     static final class Draft {
 
         /** The entries, in order; list indexes appear as the keys {@code "0"}, {@code "1"}. */
         final LinkedHashMap<Object, Object> entries;
 
-        /** True when the draft was built from a list, so an emptied one stays a list. */
-        final boolean listOrigin;
+        /** Where the draft came from. */
+        final Origin origin;
+
+        /** The caller's node the draft was copied from, or {@code null} for a created one. */
+        final Object source;
 
         /**
          * Creates a draft that takes ownership of the given entries.
          *
          * @param entries a fresh map the caller must not use again
-         * @param listOrigin whether the draft stands for a list
+         * @param origin where the draft came from
+         * @param source the caller's node it was copied from, or {@code null}
          */
-        Draft(LinkedHashMap<Object, Object> entries, boolean listOrigin) {
+        Draft(LinkedHashMap<Object, Object> entries, Origin origin, Object source) {
             this.entries = entries;
-            this.listOrigin = listOrigin;
+            this.origin = origin;
+            this.source = source;
         }
     }
 
     /**
      * Creates an empty draft that stands for a map.
      *
-     * @return a new empty draft
+     * @return a new empty map draft
      */
-    static Draft newDraft() {
-        return new Draft(new LinkedHashMap<>(), false);
+    static Draft newMapDraft() {
+        return new Draft(new LinkedHashMap<>(), Origin.MAP, null);
     }
 
     /**
-     * Opens a node as a draft, copying it once.
+     * Opens a container as a draft, copying it once.
      *
-     * @param node a draft, a map, a list, or anything else
-     * @return the draft itself, a copy of the map or list, or an empty draft for any other node
+     * @param node a draft, a map, or a list
+     * @return the draft itself, or a copy of the map or list
+     * @throws IllegalArgumentException if the node is none of these
      */
     static Draft draftOf(Object node) {
         if (node instanceof Draft draft) {
             return draft;
         }
         if (node instanceof Map<?, ?> map) {
-            return new Draft(new LinkedHashMap<Object, Object>(map), false);
+            return new Draft(new LinkedHashMap<Object, Object>(map), Origin.MAP, map);
         }
         if (node instanceof List<?> list) {
-            return new Draft(PathWalk.indexKeyed(list), true);
+            return new Draft(PathWalk.indexKeyed(list), Origin.LIST, list);
         }
-        return newDraft();
+        throw new IllegalArgumentException("Not a container");
     }
 
     /**
@@ -83,53 +107,90 @@ final class PathWriting {
      * @param segments the path segments, at least one
      * @param value the value to store
      * @param isWildcard tells which segments stand for every entry of a node
+     * @param member the name of the operation, reported when the write fails
+     * @throws DiwanCollectionsException with {@code PATH_SET_CONFLICT} when a segment meets a
+     *         value it cannot write into
      */
     static void put(Draft node, List<String> segments, Object value,
-            Predicate<String> isWildcard) {
-        put(node, segments, 0, value, isWildcard);
+            Predicate<String> isWildcard, String member) {
+        put(node, segments, 0, value, isWildcard, member);
     }
 
     private static void put(Draft node, List<String> segments, int position, Object value,
-            Predicate<String> isWildcard) {
+            Predicate<String> isWildcard, String member) {
         String segment = segments.get(position);
         boolean isLast = position == segments.size() - 1;
-        boolean isEvery = isWildcard.test(segment);
-        if (isLast && isEvery) {
-            for (Map.Entry<Object, Object> entry : node.entries.entrySet()) {
+        if (isWildcard.test(segment)) {
+            putEvery(node, segments, position, value, isWildcard, member);
+            return;
+        }
+        String key = keyOf(node, segment, position, member);
+        if (isLast) {
+            node.entries.put(key, value);
+            return;
+        }
+        Draft child = childDraft(node, key, position + 1, member);
+        put(child, segments, position + 1, value, isWildcard, member);
+    }
+
+    private static void putEvery(Draft node, List<String> segments, int position, Object value,
+            Predicate<String> isWildcard, String member) {
+        boolean isLast = position == segments.size() - 1;
+        for (Map.Entry<Object, Object> entry : node.entries.entrySet()) {
+            if (isLast) {
                 entry.setValue(value);
+                continue;
             }
-        } else if (isLast) {
-            node.entries.put(segment, value);
-        } else if (isEvery) {
-            for (Map.Entry<Object, Object> entry : node.entries.entrySet()) {
-                Draft child = draftOf(entry.getValue());
-                entry.setValue(child);
-                put(child, segments, position + 1, value, isWildcard);
-            }
-        } else {
-            Draft child = draftOf(node.entries.get(segment));
-            node.entries.put(segment, child);
-            put(child, segments, position + 1, value, isWildcard);
+            Draft child = containerDraft(entry.getValue(), position + 1, member);
+            entry.setValue(child);
+            put(child, segments, position + 1, value, isWildcard, member);
         }
     }
 
+    private static String keyOf(Draft node, String segment, int position, String member) {
+        if (node.origin != Origin.LIST) {
+            return segment;
+        }
+        int index = PathGrammar.index(segment);
+        if (index < 0 || index > node.entries.size()) {
+            throw CollectionErrors.pathSetConflict(member, position, node.source);
+        }
+        return segment;
+    }
+
+    private static Draft childDraft(Draft node, String key, int position, String member) {
+        Draft child = node.entries.containsKey(key)
+                ? containerDraft(node.entries.get(key), position, member)
+                : new Draft(new LinkedHashMap<>(), Origin.CREATED, null);
+        node.entries.put(key, child);
+        return child;
+    }
+
+    private static Draft containerDraft(Object element, int position, String member) {
+        if (element instanceof Draft || element instanceof Map || element instanceof List) {
+            return draftOf(element);
+        }
+        throw CollectionErrors.pathSetConflict(member, position, element);
+    }
+
     /**
-     * Turns a finished draft into a node. A non-empty draft whose keys are exactly
-     * {@code "0"} to {@code "n-1"} in order becomes a list, any other becomes a map, and an
-     * emptied list stays a list.
+     * Turns a finished draft into a node. A map draft becomes a map and a list draft becomes a
+     * list. A created draft becomes a list when its keys are exactly {@code "0"} to
+     * {@code "n-1"} in order and {@code n} is at least 1, otherwise a map.
      *
      * @param draft the draft to finish
      * @return an {@link EnumerableList} or an {@link EnumerableMap}
      */
     static Object nodeOf(Draft draft) {
         LinkedHashMap<Object, Object> finished = finishedEntries(draft);
-        if (finished.isEmpty()) {
-            return draft.listOrigin ? EnumerableList.empty() : EnumerableMap.empty();
+        boolean isList = draft.origin == Origin.LIST
+                || draft.origin == Origin.CREATED && !finished.isEmpty() && isListShaped(finished);
+        if (isList) {
+            return finished.isEmpty()
+                    ? EnumerableList.empty()
+                    : CopiedEnumerableList.keeping(new ArrayList<>(finished.values()));
         }
-        if (isListShaped(finished)) {
-            return CopiedEnumerableList.keeping(new ArrayList<>(finished.values()));
-        }
-        return MapKeying.result(finished);
+        return finished.isEmpty() ? EnumerableMap.empty() : MapKeying.result(finished);
     }
 
     /**
@@ -149,50 +210,53 @@ final class PathWriting {
      * @param path the dot path
      * @param value the value to store
      * @return a new map with the value written
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} for a malformed path, or
+     *         {@code PATH_SET_CONFLICT} when the path meets a value it cannot write into
      */
     static EnumerableMap<String, Object> set(Map<String, ?> root, String path, Object value) {
+        List<String> segments = PathGrammar.split(path, PathGrammar.MEMBER_SET);
         Draft draft = draftOf(root);
-        put(draft, PathWalk.split(path), value, NO_WILDCARD);
+        put(draft, segments, value, NO_WILDCARD, PathGrammar.MEMBER_SET);
         return rootOf(draft);
     }
 
     /**
      * Writes a value at a path of a copy of a root node, where the segment {@code "*"} stands for
-     * every entry of the node it is applied to. The returned root follows the shape rule like
-     * every written node: a list when its keys are exactly 0..n-1 in order, otherwise a map. An
-     * empty root keeps the kind it had, and a {@code null} or scalar root becomes an empty map
-     * before the write.
+     * every entry of the node it is applied to. A {@code null} root starts as an empty map, a map
+     * root stays a map and a list root stays a list.
      *
-     * @param root the map, list, or other node to copy, left unchanged
+     * @param root the map or list to copy, left unchanged, or {@code null}
      * @param segments the path segments, at least one
      * @param value the value to store
      * @return an {@link EnumerableMap} or an {@link EnumerableList} with the value written
+     * @throws DiwanCollectionsException with {@code PATH_SET_CONFLICT} when the root is a scalar
+     *         or the path meets a value it cannot write into
      */
     static Object dataSet(Object root, List<String> segments, Object value) {
-        Draft draft = draftOf(root);
-        put(draft, segments, value, WILDCARD);
+        Draft draft;
+        if (root == null) {
+            draft = newMapDraft();
+        } else if (root instanceof Map || root instanceof List) {
+            draft = draftOf(root);
+        } else {
+            throw CollectionErrors.pathSetConflict(PathGrammar.MEMBER_DATA_SET, 0, root);
+        }
+        put(draft, segments, value, WILDCARD, PathGrammar.MEMBER_DATA_SET);
         return nodeOf(draft);
     }
 
     /**
-     * Removes the entry at a path of a copy of a map. The whole path is tried first as one key of
-     * the map, then as a dot path. A path that leads nowhere, or through a {@code null} or a
-     * scalar, removes nothing and gives back the input's content. Removing the only element of a
-     * list leaves an empty list, removing the last of several leaves a shorter list, and removing
-     * a middle element leaves a map keyed by the remaining indexes, which are not renumbered.
+     * Removes the entry at a path of a copy of a map. A path that leads nowhere, or through a
+     * {@code null} or a scalar, removes nothing and gives back the input's content. Removing an
+     * element of a list shifts the later elements down, so the list stays a list.
      *
      * @param root the map to copy, left unchanged
-     * @param path the dot path, or a key that contains dots
-     * @return a new map without the entry, or the input itself when it is already an
-     *         {@link EnumerableMap} and the path leads nowhere
+     * @param path the dot path
+     * @return a new map without the entry, or the input's content when the path leads nowhere
+     * @throws DiwanCollectionsException with {@code PATH_MALFORMED} for a malformed path
      */
     static EnumerableMap<String, Object> forget(Map<String, ?> root, String path) {
-        if (PathWalk.step(root, path) != PathWalk.MISSING) {
-            Draft whole = draftOf(root);
-            whole.entries.remove(path);
-            return rootOf(whole);
-        }
-        List<String> segments = PathWalk.split(path);
+        List<String> segments = PathGrammar.split(path, PathGrammar.MEMBER_FORGET);
         if (PathWalk.walk(root, segments) == PathWalk.MISSING) {
             return EnumerableMap.of(root);
         }
@@ -204,12 +268,24 @@ final class PathWriting {
     private static void remove(Draft node, List<String> segments, int position) {
         String segment = segments.get(position);
         if (position == segments.size() - 1) {
-            node.entries.remove(segment);
+            removeEntry(node, segment);
             return;
         }
         Draft child = draftOf(node.entries.get(segment));
         node.entries.put(segment, child);
         remove(child, segments, position + 1);
+    }
+
+    private static void removeEntry(Draft node, String segment) {
+        node.entries.remove(segment);
+        if (node.origin != Origin.LIST) {
+            return;
+        }
+        List<Object> values = new ArrayList<>(node.entries.values());
+        node.entries.clear();
+        for (int i = 0; i < values.size(); i++) {
+            node.entries.put(Integer.toString(i), values.get(i));
+        }
     }
 
     private static LinkedHashMap<Object, Object> finishedEntries(Draft draft) {
@@ -224,7 +300,7 @@ final class PathWriting {
     private static boolean isListShaped(Map<Object, Object> entries) {
         int i = 0;
         for (Object key : entries.keySet()) {
-            if (!(key instanceof String text) || PathWalk.index(text) != i) {
+            if (!(key instanceof String text) || PathGrammar.index(text) != i) {
                 return false;
             }
             i++;
