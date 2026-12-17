@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.aristonis.diwan.collection.list.Partition;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListShapeTest {

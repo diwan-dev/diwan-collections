@@ -5,7 +5,7 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
-import static org.aristonis.diwan.collection.HookedListFixtures.ints;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.ints;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import org.aristonis.diwan.contracts.error.ErrorKind;
-import org.aristonis.diwan.collection.HookedListFixtures.Unreadable;
+import org.aristonis.diwan.collection.list.HookedListFixtures.Unreadable;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListPercentageDecimalTest {

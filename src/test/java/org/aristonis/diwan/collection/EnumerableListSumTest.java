@@ -5,8 +5,8 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
-import static org.aristonis.diwan.collection.HookedListFixtures.ints;
-import static org.aristonis.diwan.collection.HookedListFixtures.longs;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.ints;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.longs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;

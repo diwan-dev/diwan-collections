@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListFlipTest {

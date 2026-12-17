@@ -22,6 +22,8 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
+import org.aristonis.diwan.collection.list.Partition;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListNullArgumentTest {

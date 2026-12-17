@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Arrays;
 import java.util.List;
+import org.aristonis.diwan.collection.path.PathFixtures;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListWrapTest {

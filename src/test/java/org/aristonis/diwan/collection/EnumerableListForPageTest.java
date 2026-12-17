@@ -5,7 +5,7 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
-import static org.aristonis.diwan.collection.HookedListFixtures.strings;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.strings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.collection.HookedListFixtures.Unreadable;
+import org.aristonis.diwan.collection.list.HookedListFixtures.Unreadable;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListForPageTest {

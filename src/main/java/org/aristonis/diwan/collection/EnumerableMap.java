@@ -11,6 +11,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullSortKeyException;
+import org.aristonis.diwan.collection.internal.AdoptedEnumerableMap;
+import org.aristonis.diwan.collection.internal.CollectionJson;
+import org.aristonis.diwan.collection.internal.CopiedEnumerableMap;
+import org.aristonis.diwan.collection.internal.MapKeying;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
@@ -144,7 +150,7 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * this is not checked at compile time, and a map of one key never compares.
      *
      * @return a new read-only map of the same entries ordered by key
-     * @throws DiwanCollectionsException with {@code NULL_SORT_KEY} if a key is {@code null}
+     * @throws DiwanCollectionsNullSortKeyException if a key is {@code null}
      */
     default EnumerableMap<K, V> sortKeys() {
         return sortKeys(SortDirection.ASC);
@@ -161,7 +167,7 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * @param direction the sort direction
      * @return a new read-only map of the same entries ordered by key
      * @throws NullPointerException if {@code direction} is {@code null}
-     * @throws DiwanCollectionsException with {@code NULL_SORT_KEY} if a key is {@code null}
+     * @throws DiwanCollectionsNullSortKeyException if a key is {@code null}
      */
     default EnumerableMap<K, V> sortKeys(SortDirection direction) {
         return MapKeying.sortKeys(this, direction);
@@ -215,7 +221,7 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * @param <V2> the value type of the result
      * @return a new read-only map of the collected pairs
      * @throws NullPointerException if {@code mapper} is {@code null}
-     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the mapper
+     * @throws DiwanCollectionsNullCallbackResultException if the mapper
      *     returns {@code null}
      */
     default <K2, V2> EnumerableMap<K2, V2> mapWithKeys(

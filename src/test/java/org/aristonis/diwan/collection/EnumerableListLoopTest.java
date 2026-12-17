@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListLoopTest {

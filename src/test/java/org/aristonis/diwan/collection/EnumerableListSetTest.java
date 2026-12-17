@@ -16,6 +16,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListSetTest {

@@ -14,20 +14,33 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.aristonis.diwan.contracts.error.DiwanException;
 import org.aristonis.diwan.contracts.error.ErrorCode;
 import org.junit.jupiter.api.Test;
 
 class DiwanCollectionsExceptionTest {
 
-    /** Builds a root exception through the package-private constructor. */
+    /** Test-local subclass that reaches the protected constructor. */
+    private static final class TestError extends DiwanCollectionsException {
+        private static final long serialVersionUID = 1L;
+
+        TestError(DiwanCollectionsErrorCode code, String message, Map<String, Object> context) {
+            super(code, message, context);
+        }
+    }
+
+    /** Builds an exception through the protected constructor. */
     private static DiwanCollectionsException padError() {
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("size", 7);
-        return new DiwanCollectionsException(
+        return new TestError(
                 DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, "pad size 7 is too large", context);
     }
 
@@ -55,12 +68,15 @@ class DiwanCollectionsExceptionTest {
 
     @Test
     void itemNotFoundIsInstanceOfRoot() {
-        assertTrue(new ItemNotFoundException() instanceof DiwanCollectionsException);
+        assertTrue(
+                new DiwanCollectionsItemNotFoundException() instanceof DiwanCollectionsException);
     }
 
     @Test
     void multipleItemsFoundIsInstanceOfRoot() {
-        assertTrue(new MultipleItemsFoundException(2) instanceof DiwanCollectionsException);
+        assertTrue(
+                new DiwanCollectionsMultipleItemsFoundException(2)
+                        instanceof DiwanCollectionsException);
     }
 
     @Test
@@ -83,8 +99,76 @@ class DiwanCollectionsExceptionTest {
     }
 
     @Test
-    void rootHasNoPublicConstructor() {
+    void constructorIsNotPublic() {
         assertEquals(0, DiwanCollectionsException.class.getConstructors().length);
+        Constructor<?>[] declared = DiwanCollectionsException.class.getDeclaredConstructors();
+        for (Constructor<?> constructor : declared) {
+            assertTrue(Modifier.isProtected(constructor.getModifiers()));
+        }
+    }
+
+    @Test
+    void constructorKeepsCodeMessageAndContext() {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("size", 7);
+
+        DiwanCollectionsException error =
+                new TestError(
+                        DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, "pad size 7", context);
+
+        assertEquals(DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, error.errorCode());
+        assertEquals(Map.of("size", 7), error.context());
+        assertTrue(error.getMessage().endsWith("pad size 7"), error.getMessage());
+    }
+
+    @Test
+    void constructorRejectsNullArguments() {
+        Map<String, Object> context = Map.of("size", 7);
+
+        assertThrows(
+                NullPointerException.class,
+                () -> new TestError(null, "text", context));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        new TestError(
+                                DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, null, context));
+        assertThrows(
+                NullPointerException.class,
+                () ->
+                        new TestError(
+                                DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, "text", null));
+    }
+
+    @Test
+    void constructorRejectsWrongContextKeySet() {
+        Map<String, Object> context = Map.of("wrong", 7);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        new TestError(
+                                DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, "text", context));
+    }
+
+    @Test
+    void baseIsAbstract() {
+        assertTrue(Modifier.isAbstract(DiwanCollectionsException.class.getModifiers()));
+    }
+
+    @Test
+    void noPublicStaticFactory() {
+        long count =
+                Arrays.stream(DiwanCollectionsException.class.getDeclaredMethods())
+                        .filter(method -> Modifier.isPublic(method.getModifiers()))
+                        .filter(method -> Modifier.isStatic(method.getModifiers()))
+                        .filter(
+                                method ->
+                                        DiwanCollectionsException.class.isAssignableFrom(
+                                                method.getReturnType()))
+                        .count();
+
+        assertEquals(0, count);
     }
 
     @Test
@@ -104,18 +188,6 @@ class DiwanCollectionsExceptionTest {
     }
 
     @Test
-    void wrongContextKeySetIsRejected() {
-        Map<String, Object> context = new LinkedHashMap<>();
-        context.put("wrong", 7);
-
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new DiwanCollectionsException(
-                                DiwanCollectionsErrorCode.PAD_SIZE_TOO_LARGE, "text", context));
-    }
-
-    @Test
     void rootSurvivesSerializationRoundTrip() throws Exception {
         DiwanCollectionsException original = padError();
 
@@ -128,9 +200,10 @@ class DiwanCollectionsExceptionTest {
 
     @Test
     void itemNotFoundSurvivesSerializationRoundTrip() throws Exception {
-        ItemNotFoundException original = new ItemNotFoundException();
+        DiwanCollectionsItemNotFoundException original =
+                new DiwanCollectionsItemNotFoundException();
 
-        ItemNotFoundException copy = roundTrip(original);
+        DiwanCollectionsItemNotFoundException copy = roundTrip(original);
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, copy.errorCode());
         assertEquals(original.context(), copy.context());
@@ -139,9 +212,10 @@ class DiwanCollectionsExceptionTest {
 
     @Test
     void multipleItemsFoundSurvivesSerializationRoundTrip() throws Exception {
-        MultipleItemsFoundException original = new MultipleItemsFoundException(3);
+        DiwanCollectionsMultipleItemsFoundException original =
+                new DiwanCollectionsMultipleItemsFoundException(3);
 
-        MultipleItemsFoundException copy = roundTrip(original);
+        DiwanCollectionsMultipleItemsFoundException copy = roundTrip(original);
 
         assertEquals(DiwanCollectionsErrorCode.MULTIPLE_ITEMS_FOUND, copy.errorCode());
         assertEquals(original.context(), copy.context());
@@ -153,7 +227,7 @@ class DiwanCollectionsExceptionTest {
     void contractTypesResolveForConsumer() {
         ErrorCode code = DiwanCollectionsErrorCode.ITEM_NOT_FOUND;
 
-        DiwanException error = new ItemNotFoundException();
+        DiwanException error = new DiwanCollectionsItemNotFoundException();
 
         assertInstanceOf(DiwanCollectionsErrorCode.class, code);
         assertEquals(code, error.errorCode());

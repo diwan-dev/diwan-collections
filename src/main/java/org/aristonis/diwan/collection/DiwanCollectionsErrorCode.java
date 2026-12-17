@@ -139,7 +139,8 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     PATH_SET_CONFLICT(ErrorKind.DATA, "member", "position", "actual"),
 
     /**
-     * A flattening that meets a map key that is empty or holds a dot.
+     * A flattening or expansion that meets a map key that is null, not a String, empty or holds
+     * a dot.
      *
      * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation and {@code
      * depth} the nesting depth of the key.

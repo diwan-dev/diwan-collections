@@ -15,7 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.collection.HookedListFixtures.Counting;
+import org.aristonis.diwan.collection.list.HookedListFixtures.Counting;
 import org.aristonis.diwan.collection.MapFixtures.Counter;
 import org.junit.jupiter.api.Test;
 

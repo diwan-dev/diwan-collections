@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -10,8 +10,18 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
 1. Add the dependency `org.aristonis:diwan-collections`. Its only runtime dependency is `org.aristonis:diwan-contracts`, which Gradle and Maven bring in. If it is
    not on Maven Central yet, run `./gradlew publishToMavenLocal` in the library repository, add
    `mavenLocal()` to your repositories and use `0.1.0-SNAPSHOT`.
-2. Import from `org.aristonis.diwan.collection` only, plus `org.aristonis.diwan.collection.json`
-   for `StrictJsonEncoder` when you write JSON with it (see the JSON section).
+2. Import each type from the package it lives in:
+
+| Package | Public types |
+|---|---|
+| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `SortDirection`, `DiwanCollectionsException`, `DiwanCollectionsErrorCode` |
+| `org.aristonis.diwan.collection.exception` | one exception class per error code, such as `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsRangeTooLargeException` |
+| `org.aristonis.diwan.collection.list` | `AbstractEnumerableList`, `Partition` |
+| `org.aristonis.diwan.collection.path` | `Arr` |
+| `org.aristonis.diwan.collection.json` | `StrictJsonEncoder` |
+
+   Never import from `org.aristonis.diwan.collection.internal`, and never use `ListBridge` (in the
+   `list` package): both are library internals.
 3. Make a list: `EnumerableList.of(list)` (read-only copy), `EnumerableList.adopt(list)` (a
    read-only view of a list you hand over, with no copy; do not change the list afterwards, and
    use `of` when you keep the list), `make(a, b, c)`, `empty()`, `times(count, i -> ...)` (the
@@ -101,9 +111,9 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    for ((k, v) in n) println("$k=$v") // destructuring over the map works
    ```
 
-6. Handle errors: catch `DiwanCollectionsException`, or `DiwanException` for every Diwan package,
-   and read `errorCode()` and `context()`. `ItemNotFoundException` and
-   `MultipleItemsFoundException` are subtypes.
+6. Handle errors: catch the exception class you handle, such as `DiwanCollectionsRangeTooLargeException`, or
+   `DiwanCollectionsException` (abstract, the base of every library error), or `DiwanException`
+   for every Diwan package. Read `errorCode()` and `context()` only for logs.
 7. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
    `AbstractEnumerableList<T>` and supply `get(int)` and `size()`. To change what its operations
    return or how they compare elements, override `newList` and `sameness` (see the hook example).
@@ -130,7 +140,7 @@ empty segment (`a..b`, `.a`, `a.`) throws `PATH_MALFORMED`.
   the rest; `forget` on a missing path changes nothing. A node that Arr creates is a list only when
   its keys are `0` to `n-1` in order, otherwise a map.
 - Flatten and expand: `Arr.dot(root)` gives one level of dot keys, `Arr.undot(map)` the reverse.
-  `dot` throws `PATH_KEY_NOT_SEGMENT` for a key that is empty or holds a dot, and `PATH_CYCLE` for
+  `dot` throws `PATH_KEY_NOT_SEGMENT` for a key that is null, not a String, empty or holds a dot, and `PATH_CYCLE` for
   a cycle in the tree; it handles deep nesting.
 - Wildcard and segment forms: `Arr.dataGet(root, path, fallback)` and
   `Arr.dataSet(root, path, value)` take any node as the root, accept `*` as a segment (every
@@ -151,6 +161,11 @@ Null versus missing: a stored `null` is a present value. `get` returns it (not t
 of another type; a missing path or a stored `null` gives an empty `Optional`.
 
 ```java
+import java.util.List;
+import java.util.Map;
+import org.aristonis.diwan.collection.EnumerableMap;
+import org.aristonis.diwan.collection.path.Arr;
+
 Map<String, Object> config = Map.of(
         "app", Map.of("name", "Diwan", "port", 8080),
         "tags", List.of("a", "b"));
@@ -167,6 +182,9 @@ Kotlin (`get` returns `Any?`; pass the boxed class to `getAs`; do not pass a bar
 path of `dataGet`, which is ambiguous, pass a typed path):
 
 ```kotlin
+import org.aristonis.diwan.collection.EnumerableList
+import org.aristonis.diwan.collection.path.Arr
+
 val name = Arr.get(config, "app.name", null)                          // Diwan
 val port = Arr.getAs(config, "app.port", Int::class.javaObjectType)   // Optional[8080]
 val ok = Arr.has(config, listOf("app.name", "tags.0"))                // true
@@ -178,6 +196,10 @@ val one = EnumerableList.wrap(listOf("x"))                            // [[x]]
 ## Error codes
 
 The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.<CODE>`.
+
+Each code has its own exception class in `org.aristonis.diwan.collection.exception`, named after
+the code (`RANGE_TOO_LARGE` is `DiwanCollectionsRangeTooLargeException`). Catch the class and read the code only
+for logs. The Error codes page of the docs names the class and context keys for each code.
 
 | Code | Thrown when | Context keys |
 |---|---|---|
@@ -197,7 +219,7 @@ The enum is `DiwanCollectionsErrorCode`; the full name reads `diwan.collections.
 | `EMPTY_PATH` | `Arr.dataGet` or `Arr.dataSet` gets an empty segment list | `member` |
 | `PATH_MALFORMED` | an `Arr` path is empty or has an empty segment | `member`, `position` |
 | `PATH_SET_CONFLICT` | a write meets a scalar or a stored `null` before its last segment, or a list index above the size or not an index | `member`, `position`, `actual` |
-| `PATH_KEY_NOT_SEGMENT` | `Arr.dot` meets a map key that is empty or holds a dot | `member`, `depth` |
+| `PATH_KEY_NOT_SEGMENT` | `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot | `member`, `depth` |
 | `PATH_CYCLE` | `Arr.dot` finds a cycle in the tree | `member`, `depth` |
 
 All eighteen codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
@@ -212,13 +234,13 @@ Match on the code, not the message text.
 ```java
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.collection.DiwanCollectionsException;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.EnumerableMap;
-import org.aristonis.diwan.collection.ItemNotFoundException;
-import org.aristonis.diwan.collection.MultipleItemsFoundException;
-import org.aristonis.diwan.collection.Partition;
 import org.aristonis.diwan.collection.SortDirection;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsRangeTooLargeException;
+import org.aristonis.diwan.collection.list.Partition;
 
 EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 
@@ -237,15 +259,15 @@ EnumerableList<String> padded = names.pad(5, "-");              // Ada, Grace, A
 
 try {
     names.sole(n -> n.startsWith("A"));                          // Ada and Alan
-} catch (MultipleItemsFoundException e) {
+} catch (DiwanCollectionsMultipleItemsFoundException e) {
     int found = e.getCount();                                    // 2
-} catch (ItemNotFoundException e) {
+} catch (DiwanCollectionsItemNotFoundException e) {
     // nothing matched
 }
 
 try {
     EnumerableList.range(Integer.MIN_VALUE, Integer.MAX_VALUE);
-} catch (DiwanCollectionsException e) {
+} catch (DiwanCollectionsRangeTooLargeException e) {
     e.errorCode().code();                                        // "diwan.collections.RANGE_TOO_LARGE"
     e.context();                                                 // {from=-2147483648, to=2147483647}
 }
@@ -254,11 +276,11 @@ try {
 Kotlin:
 
 ```kotlin
-import org.aristonis.diwan.collection.DiwanCollectionsException
 import org.aristonis.diwan.collection.EnumerableList
-import org.aristonis.diwan.collection.ItemNotFoundException
-import org.aristonis.diwan.collection.MultipleItemsFoundException
 import org.aristonis.diwan.collection.SortDirection
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException
+import org.aristonis.diwan.collection.exception.DiwanCollectionsRangeTooLargeException
 
 val names = EnumerableList.make("Ada", "Grace", "Alan")
 
@@ -286,15 +308,15 @@ val windows = numbers.sliding(2, 3)                        // [[1, 2], [4, 5]]
 
 try {
     names.sole { it.startsWith("A") }                      // Ada and Alan
-} catch (e: MultipleItemsFoundException) {
+} catch (e: DiwanCollectionsMultipleItemsFoundException) {
     val found = e.count                                    // 2
-} catch (e: ItemNotFoundException) {
+} catch (e: DiwanCollectionsItemNotFoundException) {
     // nothing matched
 }
 
 try {
     EnumerableList.range(Int.MIN_VALUE, Int.MAX_VALUE)
-} catch (e: DiwanCollectionsException) {
+} catch (e: DiwanCollectionsRangeTooLargeException) {
     val code = e.errorCode().code()                        // "diwan.collections.RANGE_TOO_LARGE"
 }
 ```
@@ -422,8 +444,8 @@ the scalar members (`sum`, `sumDouble`, `sumDecimal`, `avg`, `median`, `min`, `m
 
 ```java
 import java.util.List;
-import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
 final class Names extends AbstractEnumerableList<String> {
     private final List<String> items;
@@ -452,8 +474,8 @@ names.filter(n -> n.length() > 3);   // [Grace], a Names
 Kotlin:
 
 ```kotlin
-import org.aristonis.diwan.collection.AbstractEnumerableList
 import org.aristonis.diwan.collection.EnumerableList
+import org.aristonis.diwan.collection.list.AbstractEnumerableList
 
 class Names(items: List<String>) : AbstractEnumerableList<String>() {
     private val items = items.toList()
@@ -539,11 +561,12 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   take an `Iterable`, not varargs. `sortKeys` on keys of mixed types throws `ClassCastException`,
   and a null key throws `NULL_SORT_KEY`. The result order of `mapWithKeys` follows the `Map` the
   mapper returns.
-- `firstOrFail()` throws `ItemNotFoundException` for an empty list. `sole()` throws it for an empty
-  list and `MultipleItemsFoundException` for more than one item. `sole(predicate)` throws them for
+- `firstOrFail()` throws `DiwanCollectionsItemNotFoundException` for an empty list. `sole()` throws it for an empty
+  list and `DiwanCollectionsMultipleItemsFoundException` for more than one item. `sole(predicate)` throws them for
   no match and for more than one match. `getCount()` is the number of items or matches found.
-- Library errors are `DiwanCollectionsException`: catch it and switch on `errorCode()`, not on the
-  message text. The context holds numbers and names, never an element of the list.
+- Library errors are `DiwanCollectionsException` subclasses: catch the class (`DiwanCollectionsRangeTooLargeException`,
+  `DiwanCollectionsItemNotFoundException`) and read `errorCode()` only for logs. The context holds numbers and names,
+  never an element of the list.
 - `Optional` results are empty for a null element. `firstOrFail` and `sole` return a null element
   as `null`.
 - A null predicate, function or list argument throws `NullPointerException`, and so does a null
@@ -577,7 +600,7 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
 - `of` on a list the library made returns the same list, with no new copy.
 - Kotlin: the stdlib extensions `first()`, `last()`, `single()`, `firstOrNull` and `find` do not
   call the library. `first()` on an empty list throws `NoSuchElementException`, not
-  `ItemNotFoundException`. Use `firstOrFail()`, `sole`, `findFirst` and `lastWhere` to get the
+  `DiwanCollectionsItemNotFoundException`. Use `firstOrFail()`, `sole`, `findFirst` and `lastWhere` to get the
   library behavior. The lambda forms `count { ... }` and `findLast { ... }` also resolve to the
   stdlib. The library's `findFirst`, `findLast()` and `lastWhere` return `Optional`, not a nullable.
 - Kotlin: `sortBy { }` and `partition { }` resolve to the library members, and a `Partition`

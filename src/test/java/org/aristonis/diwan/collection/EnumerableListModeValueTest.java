@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListModeValueTest {

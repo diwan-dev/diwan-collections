@@ -29,6 +29,13 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   (read-only), and `reverse()` returns a new list instead of reversing in place.
 - `DiwanCollectionsErrorCode`, with the eighteen codes of the package.
 - `DiwanCollectionsException`, the root of the errors the package throws on purpose.
+- One exception class for each error code, in package `org.aristonis.diwan.collection.exception`:
+  `DiwanCollectionsRangeTooLargeException`, `DiwanCollectionsPadSizeTooLargeException`, `DiwanCollectionsNullSortKeyException`,
+  `DiwanCollectionsNullFlatMapResultException`, `DiwanCollectionsNullCallbackResultException`, `DiwanCollectionsGroupCountTooSmallException`,
+  `DiwanCollectionsStepTooSmallException`, `DiwanCollectionsSizeTooSmallException`, `DiwanCollectionsSumOverflowException`, `DiwanCollectionsScaleTooSmallException`,
+  `DiwanCollectionsPathValueTypeMismatchException`, `DiwanCollectionsEmptyPathException`, `DiwanCollectionsPathMalformedException`,
+  `DiwanCollectionsPathSetConflictException`, `DiwanCollectionsPathKeyNotSegmentException` and `DiwanCollectionsPathCycleException`. The two
+  existing classes, `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsMultipleItemsFoundException`, are kept.
 - Protected hooks `newList` and `sameness` on `AbstractEnumerableList`.
 - Dependency on `diwan-contracts` 0.3.0.
 - Eleven default methods on `EnumerableList` that return a flat subset: `take`, `skip`, `slice` (two
@@ -56,7 +63,7 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `EMPTY_PATH`.
 - Four error codes: `PATH_MALFORMED` (an empty path or an empty segment), `PATH_SET_CONFLICT` (a
   write through a scalar or a stored `null`, or a list index that is not allowed),
-  `PATH_KEY_NOT_SEGMENT` (a key that is empty or holds a dot, found by `dot`) and `PATH_CYCLE` (a
+  `PATH_KEY_NOT_SEGMENT` (a key that is null, not a String, empty or holds a dot, found by `dot` or `undot`) and `PATH_CYCLE` (a
   cycle in the tree given to `dot`). Every `Arr` error carries only the member name, positions or
   depths and class names, never keys, path text or values.
 - For Kotlin callers: `Arr.dataGet(root, null, null)` does not compile (the two forms are
@@ -73,6 +80,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - The module exports the package `org.aristonis.diwan.collection.json`.
 
 ### Changed
+- `DiwanCollectionsException` is abstract, with protected constructors. The library never throws it
+  directly; it throws the exception class of the code.
 - `NULL_SORT_KEY` is now also thrown by `sortKeys`, and `NULL_CALLBACK_RESULT` by `mapWithKeys`
   (a null map from its function) and by the `newList` hook when `groupBy` builds its groups.
 - The default `newList` of `AbstractEnumerableList` keeps the list it receives instead of copying
@@ -81,6 +90,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   contracts testing kit checks; the kit is a test dependency only.
 - Build: `diwan-contracts` and `diwan-contracts-testing` are built from the contracts source until
   `diwan-contracts` 0.4.0 is released; then the Maven dependencies replace it.
+- The package is split into the root package `org.aristonis.diwan.collection`, `exception`, `list`,
+  `path`, `json`, and an `internal` package that the module does not export.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of
@@ -89,7 +100,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `applyUnless` callback throw `DiwanCollectionsException` instead of `NullPointerException`.
 - Every message of the errors above starts with the code and a colon, for example
   `diwan.collections.ITEM_NOT_FOUND: No item was found.`
-- `ItemNotFoundException` and `MultipleItemsFoundException` now extend
+- `ItemNotFoundException` and `MultipleItemsFoundException` (now
+  `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsMultipleItemsFoundException`) extend
   `DiwanCollectionsException` (a `DiwanException`) instead of `RuntimeException` directly. They are
   still `RuntimeException`s.
 - New runtime dependency `diwan-contracts` 0.3.0, and the module now requires it.
@@ -104,3 +116,20 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   and `subList` read by index as before.
 - A subclass of `AbstractEnumerableList` that already declares a `toJson` or `toPrettyJson` method
   with another return type no longer compiles.
+- `AbstractEnumerableList` moved from `org.aristonis.diwan.collection` to
+  `org.aristonis.diwan.collection.list`.
+- `ItemNotFoundException` moved from `org.aristonis.diwan.collection` to
+  `org.aristonis.diwan.collection.exception` and is renamed `DiwanCollectionsItemNotFoundException`.
+- `MultipleItemsFoundException` moved from `org.aristonis.diwan.collection` to
+  `org.aristonis.diwan.collection.exception` and is renamed
+  `DiwanCollectionsMultipleItemsFoundException`.
+
+Upgrade note (the same steps are in the docs page `collections/project/upgrade.md`). Replace the old
+import with the new one, and the class name where code names the exception; Java and Kotlin share
+the import:
+- `import org.aristonis.diwan.collection.AbstractEnumerableList;` becomes
+  `import org.aristonis.diwan.collection.list.AbstractEnumerableList;`
+- `import org.aristonis.diwan.collection.ItemNotFoundException;` becomes
+  `import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;`
+- `import org.aristonis.diwan.collection.MultipleItemsFoundException;` becomes
+  `import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;`

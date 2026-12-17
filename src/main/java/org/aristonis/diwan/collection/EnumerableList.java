@@ -28,6 +28,32 @@ import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsGroupCountTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullFlatMapResultException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullSortKeyException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsPadSizeTooLargeException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsRangeTooLargeException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsScaleTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowException;
+import org.aristonis.diwan.collection.internal.CollectionJson;
+import org.aristonis.diwan.collection.internal.ListAggregates;
+import org.aristonis.diwan.collection.internal.ListChunking;
+import org.aristonis.diwan.collection.internal.ListCombining;
+import org.aristonis.diwan.collection.internal.ListFlow;
+import org.aristonis.diwan.collection.internal.ListJoining;
+import org.aristonis.diwan.collection.internal.ListKeying;
+import org.aristonis.diwan.collection.internal.ListReshaping;
+import org.aristonis.diwan.collection.internal.ListSetOperations;
+import org.aristonis.diwan.collection.internal.ListSlicing;
+import org.aristonis.diwan.collection.internal.ListSorting;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
+import org.aristonis.diwan.collection.list.ListBridge;
+import org.aristonis.diwan.collection.list.Partition;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
@@ -94,12 +120,12 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @throws NullPointerException if {@code elements} is {@code null}
      */
     static <T> EnumerableList<T> of(List<? extends T> elements) {
-        if (elements instanceof CopiedEnumerableList) {
+        if (ListBridge.isCopied(elements)) {
             @SuppressWarnings("unchecked")
             EnumerableList<T> same = (EnumerableList<T>) elements;
             return same;
         }
-        return new CopiedEnumerableList<>(elements);
+        return ListBridge.copying(elements);
     }
 
     /**
@@ -130,11 +156,10 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @throws NullPointerException if {@code elements} is {@code null}
      */
     static <T> EnumerableList<T> adopt(List<T> elements) {
-        if (elements instanceof CopiedEnumerableList
-                || elements instanceof AdoptedEnumerableList) {
+        if (ListBridge.isOwn(elements)) {
             return (EnumerableList<T>) elements;
         }
-        return new AdoptedEnumerableList<>(elements);
+        return ListBridge.adopting(elements);
     }
 
     /**
@@ -221,13 +246,13 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param from the first value
      * @param to the last value
      * @return a new read-only list of the values from {@code from} to {@code to}
-     * @throws DiwanCollectionsException with code {@code RANGE_TOO_LARGE} if the range has more
+     * @throws DiwanCollectionsRangeTooLargeException if the range has more
      *     than {@link Integer#MAX_VALUE} values
      */
     static EnumerableList<Integer> range(int from, int to) {
         long size = Math.abs((long) to - from) + 1;
         if (size > Integer.MAX_VALUE) {
-            throw CollectionErrors.rangeTooLarge(from, to);
+            throw new DiwanCollectionsRangeTooLargeException(from, to);
         }
         int step = from <= to ? 1 : -1;
         List<Integer> values = new ArrayList<>((int) size);
@@ -300,11 +325,12 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * Returns the first element, failing when the list is empty.
      *
      * @return the first element, which may be {@code null}
-     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list is empty
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list
+     *     is empty
      */
     default T firstOrFail() {
         if (isEmpty()) {
-            throw new ItemNotFoundException();
+            throw new DiwanCollectionsItemNotFoundException();
         }
         return get(0);
     }
@@ -317,7 +343,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test applied to each element
      * @return the first matching element, which may be {@code null}
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element matches
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element
+     *     matches
      */
     default T firstOrFail(Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
@@ -326,24 +353,26 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
                 return element;
             }
         }
-        throw new ItemNotFoundException();
+        throw new DiwanCollectionsItemNotFoundException();
     }
 
     /**
      * Returns the only element, failing unless the list has exactly one.
      *
      * @return the only element, which may be {@code null}
-     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list is empty
-     * @throws MultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND} if the list has
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list
+     *     is empty
+     * @throws DiwanCollectionsMultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND}
+     *     if the list has
      *     more than one element
      */
     default T sole() {
         int size = size();
         if (size == 0) {
-            throw new ItemNotFoundException();
+            throw new DiwanCollectionsItemNotFoundException();
         }
         if (size > 1) {
-            throw new MultipleItemsFoundException(size);
+            throw new DiwanCollectionsMultipleItemsFoundException(size);
         }
         return get(0);
     }
@@ -357,8 +386,10 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test applied to each element
      * @return the only matching element, which may be {@code null}
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws ItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element matches
-     * @throws MultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND} if more than
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element
+     *     matches
+     * @throws DiwanCollectionsMultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND}
+     *     if more than
      *     one element matches
      */
     default T sole(Predicate<? super T> test) {
@@ -374,10 +405,10 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
             }
         }
         if (matches == 0) {
-            throw new ItemNotFoundException();
+            throw new DiwanCollectionsItemNotFoundException();
         }
         if (matches > 1) {
-            throw new MultipleItemsFoundException(matches);
+            throw new DiwanCollectionsMultipleItemsFoundException(matches);
         }
         return first;
     }
@@ -455,9 +486,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param key the function that gives the key of an element
      * @return a new read-only list with the elements in ascending key order
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_SORT_KEY} if {@code key} returns
+     * @throws DiwanCollectionsNullSortKeyException if {@code key} returns
      *     {@code null} for an element; the context names the index of that element
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
@@ -481,9 +512,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param direction the direction of the sort
      * @return a new read-only list with the elements in key order
      * @throws NullPointerException if {@code key} or {@code direction} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_SORT_KEY} if {@code key} returns
+     * @throws DiwanCollectionsNullSortKeyException if {@code key} returns
      *     {@code null} for an element; the context names the index of that element
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
@@ -506,7 +537,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param order the comparator that gives the order
      * @return a new read-only list with the elements in the comparator's order
      * @throws NullPointerException if {@code order} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> sortUsing(Comparator<? super T> order) {
@@ -526,7 +557,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
      *
      * @return a new read-only list in which every element occurs once, in the original order
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> unique() {
@@ -548,7 +579,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @return a new read-only list with one original element per distinct key, in the original
      *     order
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> unique(Function<? super T, ?> key) {
@@ -568,7 +599,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * <p>Elements are compared by {@link AbstractEnumerableList#sameness(Object)}.
      *
      * @return a new read-only list of the repeated occurrences, in the original order
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> duplicates() {
@@ -607,7 +638,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param others the elements to leave out
      * @return a new read-only list of the elements missing from {@code others}
      * @throws NullPointerException if {@code others} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> diff(Iterable<?> others) {
@@ -629,7 +660,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param others the elements to keep
      * @return a new read-only list of the elements present in {@code others}
      * @throws NullPointerException if {@code others} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> intersection(Iterable<?> others) {
@@ -648,7 +679,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the condition that decides which part an element goes to
      * @return the passed and the failed elements as a {@link Partition}
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default Partition<T> partition(Predicate<? super T> test) {
@@ -798,7 +829,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test an element must pass to stay
      * @return a new read-only list of the accepted elements, in the original order
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> filter(Predicate<? super T> test) {
@@ -817,7 +848,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test an element must fail to stay
      * @return a new read-only list of the rejected elements, in the original order
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> reject(Predicate<? super T> test) {
@@ -854,7 +885,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param mapper the function that gives the iterable of an element
      * @return a new read-only list of all the returned elements, in order
      * @throws NullPointerException if {@code mapper} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_FLAT_MAP_RESULT} if {@code mapper}
+     * @throws DiwanCollectionsNullFlatMapResultException if {@code mapper}
      *     returns {@code null} for an element
      */
     default <R> EnumerableList<R> flatMap(
@@ -935,7 +966,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param callback the transformation run when the condition is {@code true}
      * @return the callback result, or this list itself
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if {@code callback}
+     * @throws DiwanCollectionsNullCallbackResultException if {@code callback}
      *     returns {@code null}
      */
     default EnumerableList<T> applyWhen(
@@ -957,7 +988,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param otherwise the transformation run when the condition is {@code false}
      * @return the result of the chosen transformation
      * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if the chosen
+     * @throws DiwanCollectionsNullCallbackResultException if the chosen
      *     transformation returns {@code null}
      */
     default EnumerableList<T> applyWhen(
@@ -979,7 +1010,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param callback the transformation run when the condition is {@code false}
      * @return the callback result, or this list itself
      * @throws NullPointerException if {@code callback} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if {@code callback}
+     * @throws DiwanCollectionsNullCallbackResultException if {@code callback}
      *     returns {@code null}
      */
     default EnumerableList<T> applyUnless(
@@ -1001,7 +1032,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param otherwise the transformation run when the condition is {@code true}
      * @return the result of the chosen transformation
      * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if the chosen
+     * @throws DiwanCollectionsNullCallbackResultException if the chosen
      *     transformation returns {@code null}
      */
     default EnumerableList<T> applyUnless(
@@ -1023,7 +1054,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param items the elements to append, read once
      * @return a new list with the elements of this list and then the items
      * @throws NullPointerException if {@code items} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> concat(Iterable<? extends T> items) {
@@ -1040,7 +1071,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * {@link AbstractEnumerableList#newList(List)}.
      *
      * @return a new list with the elements, last to first
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> reverse() {
@@ -1081,7 +1112,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param size the target element count; its sign picks the side that is padded
      * @param value the value added, which may be {@code null}
      * @return a new list padded to the target size, or a copy of this list
-     * @throws DiwanCollectionsException with code {@code PAD_SIZE_TOO_LARGE} if the size is too
+     * @throws DiwanCollectionsPadSizeTooLargeException if the size is too
      *     large for a list, including {@link Integer#MIN_VALUE} and {@link Integer#MAX_VALUE}
      */
     default EnumerableList<T> pad(int size, T value) {
@@ -1103,7 +1134,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param offset the start position; below zero it counts from the end
      * @return a new read-only list of the elements from the offset on
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> slice(int offset) {
@@ -1128,7 +1159,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param offset the start position; below zero it counts from the end
      * @param length the most elements to take; below zero it stops that many before the end
      * @return a new read-only list of the selected elements
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> slice(int offset, int length) {
@@ -1150,7 +1181,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param count the most elements to take; below zero it takes that many from the end
      * @return a new read-only list of the selected elements
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> take(int count) {
@@ -1173,7 +1204,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param count the number of leading elements to leave out; below zero it keeps that many
      *     from the end
      * @return a new read-only list of the elements after the skipped ones
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> skip(int count) {
@@ -1192,8 +1223,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param step the distance between kept positions, at least one
      * @return a new read-only list of every step-th element
-     * @throws DiwanCollectionsException with code {@code STEP_TOO_SMALL} if the step is below
-     *     one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     * @throws DiwanCollectionsStepTooSmallException if the step is below
+     *     one, or with {@link DiwanCollectionsNullCallbackResultException} if a {@code newList}
+     *     override returns
      *     {@code null}
      */
     default EnumerableList<T> nth(int step) {
@@ -1215,8 +1247,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param step the distance between kept positions, at least one
      * @param offset the position of the first kept element; below zero it counts from the end
      * @return a new read-only list of every step-th element from the offset
-     * @throws DiwanCollectionsException with code {@code STEP_TOO_SMALL} if the step is below
-     *     one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     * @throws DiwanCollectionsStepTooSmallException if the step is below
+     *     one, or with {@link DiwanCollectionsNullCallbackResultException} if a {@code newList}
+     *     override returns
      *     {@code null}
      */
     default EnumerableList<T> nth(int step, int offset) {
@@ -1238,8 +1271,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param page the page number, starting at 1; a page of 0 or less is the first page
      * @param perPage the number of elements on a full page, at least one
      * @return a new read-only list of the elements of the page
-     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code perPage} is
-     *     below one, or {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     * @throws DiwanCollectionsSizeTooSmallException if {@code perPage} is
+     *     below one, or with {@link DiwanCollectionsNullCallbackResultException} if a
+     *     {@code newList} override returns
      *     {@code null}
      */
     default EnumerableList<T> forPage(int page, int perPage) {
@@ -1260,7 +1294,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test that ends the run, called once per element until it accepts one
      * @return a new read-only list of the elements before the first accepted one
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> takeUntil(Predicate<? super T> test) {
@@ -1281,7 +1315,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test each leading element must pass to stay
      * @return a new read-only list of the leading elements that pass
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> takeWhile(Predicate<? super T> test) {
@@ -1303,7 +1337,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test that finds the first element to keep
      * @return a new read-only list of the first accepted element and the rest
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> skipUntil(Predicate<? super T> test) {
@@ -1325,7 +1359,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test each leading element must pass to be dropped
      * @return a new read-only list of the first rejected element and the rest
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<T> skipWhile(Predicate<? super T> test) {
@@ -1345,8 +1379,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param size the elements in each inner list; at least 1
      * @return a new read-only list of read-only lists of at most {@code size} elements
-     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
-     *     below 1, or with code {@code NULL_CALLBACK_RESULT} if a {@code newList} override
+     * @throws DiwanCollectionsSizeTooSmallException if {@code size} is
+     *     below 1, or with {@link DiwanCollectionsNullCallbackResultException} if a {@code
+     *     newList} override
      *     returns {@code null}
      */
     default EnumerableList<EnumerableList<T>> chunk(int size) {
@@ -1370,7 +1405,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param test the test given the next element and the chunk so far
      * @return a new read-only list of read-only lists, one per run
      * @throws NullPointerException if {@code test} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<EnumerableList<T>> chunkWhile(
@@ -1393,8 +1428,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param groups the most lists to build; at least 1
      * @return a new read-only list of read-only lists, in source order
-     * @throws DiwanCollectionsException with code {@code GROUP_COUNT_TOO_SMALL} if
-     *     {@code groups} is below 1, or with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsGroupCountTooSmallException if
+     *     {@code groups} is below 1, or with {@link DiwanCollectionsNullCallbackResultException}
+     *     if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<EnumerableList<T>> split(int groups) {
@@ -1415,8 +1451,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param groups the most lists to build; at least 1
      * @return a new read-only list of read-only lists, in source order
-     * @throws DiwanCollectionsException with code {@code GROUP_COUNT_TOO_SMALL} if
-     *     {@code groups} is below 1, or with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsGroupCountTooSmallException if
+     *     {@code groups} is below 1, or with {@link DiwanCollectionsNullCallbackResultException}
+     *     if a
      *     {@code newList} override returns {@code null}
      */
     default EnumerableList<EnumerableList<T>> splitIn(int groups) {
@@ -1438,8 +1475,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * @param size the elements in each window; at least 1
      * @return a new read-only list of read-only lists, in source order
-     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
-     *     below 1, or with code {@code NULL_CALLBACK_RESULT} if a {@code newList} override
+     * @throws DiwanCollectionsSizeTooSmallException if {@code size} is
+     *     below 1, or with {@link DiwanCollectionsNullCallbackResultException} if a {@code
+     *     newList} override
      *     returns {@code null}
      */
     default EnumerableList<EnumerableList<T>> sliding(int size) {
@@ -1464,9 +1502,11 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param size the elements in each window; at least 1
      * @param step the distance between the starts of two windows; at least 1
      * @return a new read-only list of read-only lists, in source order
-     * @throws DiwanCollectionsException with code {@code SIZE_TOO_SMALL} if {@code size} is
-     *     below 1, with code {@code STEP_TOO_SMALL} if {@code step} is below 1, or with
-     *     code {@code NULL_CALLBACK_RESULT} if a {@code newList} override returns
+     * @throws DiwanCollectionsSizeTooSmallException if {@code size} is
+     *     below 1, or with {@link DiwanCollectionsStepTooSmallException} if {@code step} is below
+     *     1, or with
+     *     {@link DiwanCollectionsNullCallbackResultException} if a {@code newList} override
+     *     returns
      *     {@code null}
      */
     default EnumerableList<EnumerableList<T>> sliding(int size, int step) {
@@ -1485,7 +1525,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param value the function that gives the long value of one element
      * @return the exact total, or 0 for an empty list
      * @throws NullPointerException if {@code value} is null
-     * @throws DiwanCollectionsException with code {@code SUM_OVERFLOW} if the exact total is
+     * @throws DiwanCollectionsSumOverflowException if the exact total is
      *     outside the long range, after every element was read
      */
     default long sum(ToLongFunction<? super T> value) {
@@ -1526,8 +1566,10 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param scale the number of fraction digits of the result
      * @return the total at the scale, or zero at the scale for an empty list
      * @throws NullPointerException if {@code value} is null
-     * @throws DiwanCollectionsException with {@code SCALE_TOO_SMALL} if {@code scale} is below
-     *     0, or {@code NULL_CALLBACK_RESULT} if {@code value} returns null
+     * @throws DiwanCollectionsScaleTooSmallException if {@code scale} is
+     *     below
+     *     0, or with {@link DiwanCollectionsNullCallbackResultException} if {@code value} returns
+     *     null
      * @throws ArithmeticException if the JDK cannot build a result of the requested scale
      */
     default BigDecimal sumDecimal(Function<? super T, ? extends BigDecimal> value, int scale) {
@@ -1552,8 +1594,10 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param mode the rounding mode of the final step
      * @return the total at the scale, or zero at the scale for an empty list
      * @throws NullPointerException if {@code value} or {@code mode} is null
-     * @throws DiwanCollectionsException with {@code SCALE_TOO_SMALL} if {@code scale} is below
-     *     0, or {@code NULL_CALLBACK_RESULT} if {@code value} returns null
+     * @throws DiwanCollectionsScaleTooSmallException if {@code scale} is
+     *     below
+     *     0, or with {@link DiwanCollectionsNullCallbackResultException} if {@code value} returns
+     *     null
      * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed,
      *     or if the JDK cannot build a result of the requested scale
      */
@@ -1663,7 +1707,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * list, never the receiver.
      *
      * @return a list of the most common elements
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if
+     * @throws DiwanCollectionsNullCallbackResultException if
      *     {@code newList} returns {@code null}
      */
     default EnumerableList<T> mode() {
@@ -1706,7 +1750,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param scale the number of decimal digits to round to
      * @return the percentage, or an empty optional for an empty list
      * @throws NullPointerException if {@code test} is null
-     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     * @throws DiwanCollectionsScaleTooSmallException if {@code scale} is
      *     below zero
      */
     default OptionalDouble percentage(Predicate<? super T> test, int scale) {
@@ -1730,7 +1774,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param scale the number of decimal digits to keep
      * @return the percentage, or an empty optional for an empty list
      * @throws NullPointerException if {@code test} is null
-     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     * @throws DiwanCollectionsScaleTooSmallException if {@code scale} is
      *     below zero
      * @throws ArithmeticException if the scale is one the JDK cannot build
      */
@@ -1758,7 +1802,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param mode the rounding mode
      * @return the percentage, or an empty optional for an empty list
      * @throws NullPointerException if {@code test} or {@code mode} is null
-     * @throws DiwanCollectionsException with code {@code SCALE_TOO_SMALL} if {@code scale} is
+     * @throws DiwanCollectionsScaleTooSmallException if {@code scale} is
      *     below zero
      * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed,
      *     or the scale is one the JDK cannot build
@@ -1830,7 +1874,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param mapper the function from an element to the pairs to add
      * @return a new read-only map of the collected pairs
      * @throws NullPointerException if {@code mapper} is {@code null}
-     * @throws DiwanCollectionsException with {@code NULL_CALLBACK_RESULT} if the mapper
+     * @throws DiwanCollectionsNullCallbackResultException if the mapper
      *     returns {@code null}
      */
     default <K, V> EnumerableMap<K, V> mapWithKeys(
@@ -1897,7 +1941,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @param key the function that gives the group key of an element
      * @return a new read-only map from each key to its group
      * @throws NullPointerException if {@code key} is {@code null}
-     * @throws DiwanCollectionsException with code {@code NULL_CALLBACK_RESULT} if a
+     * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
     @Override

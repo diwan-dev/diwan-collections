@@ -3,13 +3,24 @@
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
 turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
 `AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
-`Partition<T>`, the error type `DiwanCollectionsException` with its code enum
-`DiwanCollectionsErrorCode`, and two subtypes, `ItemNotFoundException` and
-`MultipleItemsFoundException`, and a built-in JSON writer, `StrictJsonEncoder`, in the package
-`org.aristonis.diwan.collection.json`. It runs on Java 17 or later and on Android 9 (API 28) or
+`Partition<T>`, the abstract error base `DiwanCollectionsException` with its code enum
+`DiwanCollectionsErrorCode`, one exception class per error code such as `DiwanCollectionsItemNotFoundException`,
+the dot-path helper `Arr`, and a built-in JSON writer,
+`StrictJsonEncoder`. It runs on Java 17 or later and on Android 9 (API 28) or
 later, works from Kotlin, and has no runtime dependencies except `org.aristonis:diwan-contracts`
-(the shared `DiwanException` base type, the JSON contract and error code interfaces). All public
-types are in the package `org.aristonis.diwan.collection`, except `StrictJsonEncoder`.
+(the shared `DiwanException` base type, the JSON contract and error code interfaces). The public
+types live in these packages:
+
+| Package | Public types |
+|---|---|
+| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `SortDirection`, `DiwanCollectionsException`, `DiwanCollectionsErrorCode` |
+| `org.aristonis.diwan.collection.exception` | one exception class per error code, such as `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsRangeTooLargeException` |
+| `org.aristonis.diwan.collection.list` | `AbstractEnumerableList`, `Partition` |
+| `org.aristonis.diwan.collection.path` | `Arr` |
+| `org.aristonis.diwan.collection.json` | `StrictJsonEncoder` |
+
+Import each type from its package in this table. Never import from `org.aristonis.diwan.collection.internal`,
+and never use `ListBridge` (in the `list` package): both are library internals.
 
 ## Entry points
 
@@ -83,23 +94,15 @@ Always:
   returns an `EnumerableMap` of `EnumerableList` values, not an unmodifiable JDK copy.
 - Use `findFirst`, `findLast` and `lastWhere` when "no match" is a normal result (they return an
   `Optional`). Use `firstOrFail` or `sole` when "no match" is an error.
-- Catch `DiwanCollectionsException` for every error the library throws on purpose, or
-  `DiwanException` (from diwan-contracts) for the errors of every Diwan package. Read
-  `errorCode()` (a `DiwanCollectionsErrorCode`, full name such as `diwan.collections.RANGE_TOO_LARGE`)
-  and `context()`. All are unchecked. The subtypes `ItemNotFoundException` (nothing found) and
-  `MultipleItemsFoundException` (`sole` found more than one; `getCount()` gives how many) stay.
-  The codes, with the context keys:
-  `ITEM_NOT_FOUND`; `MULTIPLE_ITEMS_FOUND` (`count`); `RANGE_TOO_LARGE` (`from`, `to`);
-  `PAD_SIZE_TOO_LARGE` (`size`); `NULL_SORT_KEY` (`index`, from `sortBy` and `sortKeys`);
-  `NULL_FLAT_MAP_RESULT` (`index`); `NULL_CALLBACK_RESULT` (`member`, `argument`, also from
-  `mapWithKeys`); `GROUP_COUNT_TOO_SMALL` (`groups`);
-  `STEP_TOO_SMALL` (`step`); `SIZE_TOO_SMALL` (`size`); `SUM_OVERFLOW` (no keys);
-  `SCALE_TOO_SMALL` (`scale`); `PATH_VALUE_TYPE_MISMATCH` (`member`, `expected`, `actual`, from
-  `Arr.getAs`); `EMPTY_PATH` (`member`); `PATH_MALFORMED` (`member`, `position`; an empty path or
-  an empty segment); `PATH_SET_CONFLICT` (`member`, `position`, `actual`; a write through a scalar
-  or stored `null`, or a bad list index); `PATH_KEY_NOT_SEGMENT` (`member`, `depth`; from `dot`);
-  `PATH_CYCLE` (`member`, `depth`; from `dot`). That is all eighteen. Every `Arr` error carries only
-  the member name, positions or depths and class names. Match on the code, not the message text.
+- Catch the exception class of each error you handle, such as `DiwanCollectionsRangeTooLargeException` or
+  `DiwanCollectionsItemNotFoundException`, or catch `DiwanCollectionsException`, the abstract base of every error the
+  library throws on purpose. Catch `DiwanException` (from diwan-contracts) for the errors of every
+  Diwan package. All are unchecked. `DiwanCollectionsMultipleItemsFoundException` (`sole` found more than one)
+  has `getCount()`, which gives how many.
+- Read `errorCode()` (a `DiwanCollectionsErrorCode`, full name such as `diwan.collections.RANGE_TOO_LARGE`)
+  and `context()` only for logs. The Error codes page of the Diwan Collections docs names the class
+  and the context keys for each code. Every `Arr` error carries only the member name, positions or
+  depths and class names.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
@@ -147,7 +150,7 @@ Always:
   `PATH_SET_CONFLICT`.
 - Expect `Arr.undot`, `Arr.set` and `Arr.dataSet` to create a list only for a node Arr creates
   itself, with keys `0` to `n-1` in order; any other new node is a map.
-- Expect `Arr.dot` to throw `PATH_KEY_NOT_SEGMENT` for a key that is empty or holds a dot, and
+- Expect `Arr.dot` to throw `PATH_KEY_NOT_SEGMENT` for a key that is null, not a String, empty or holds a dot, and
   `PATH_CYCLE` for a cycle. It handles deep nesting.
 - Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element of a map or list;
   there is no way to name a literal key `*`.
@@ -187,7 +190,7 @@ Always:
   returns the exact `BigDecimal` form, is not capped, and throws `SCALE_TOO_SMALL` too.
 - Pass an initial value to `reduce`.
 - Expect `every` to be true for an empty list.
-- Import only from `org.aristonis.diwan.collection`.
+- Import each type from its package in the table at the top; never from `internal`.
 
 Never:
 

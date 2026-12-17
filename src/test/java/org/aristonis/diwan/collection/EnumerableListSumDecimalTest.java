@@ -5,7 +5,7 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
-import static org.aristonis.diwan.collection.HookedListFixtures.decimals;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.decimals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

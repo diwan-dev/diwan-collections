@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
+import org.aristonis.diwan.collection.list.Partition;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListResultTest {

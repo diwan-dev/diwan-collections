@@ -1,5 +1,6 @@
 // --- about start ---
 // desc: Root exception for every error the collections package throws on purpose.
+// outline: abstract class; protected constructor
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -11,8 +12,12 @@ import org.aristonis.diwan.contracts.error.DiwanException;
  *
  * <p>The error code and the context map come from {@link DiwanException}. The list of codes lives
  * in {@link DiwanCollectionsErrorCode}.
+ *
+ * <p>The class is abstract and is never thrown directly. Each code has its own subclass in
+ * {@code org.aristonis.diwan.collection.exception}. Application code catches this class or a
+ * subclass; it never builds one.
  */
-public class DiwanCollectionsException extends DiwanException {
+public abstract class DiwanCollectionsException extends DiwanException {
 
     private static final long serialVersionUID = 1L;
 
@@ -22,8 +27,12 @@ public class DiwanCollectionsException extends DiwanException {
      * @param code the code that names the error
      * @param message the human-readable description, without row values or user data
      * @param context the values the code declares, keyed by name
+     * @throws NullPointerException if an argument, a context key or a context value is
+     *     {@code null}
+     * @throws IllegalArgumentException if the context keys differ from the keys of
+     *     {@code code}
      */
-    DiwanCollectionsException(
+    protected DiwanCollectionsException(
             DiwanCollectionsErrorCode code, String message, Map<String, Object> context) {
         super(code, message, context);
     }

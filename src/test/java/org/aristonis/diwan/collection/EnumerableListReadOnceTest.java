@@ -13,6 +13,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListReadOnceTest {

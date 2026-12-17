@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListApiGrowthTest {
@@ -75,10 +76,10 @@ class EnumerableListApiGrowthTest {
             "of", "empty", "make", "times", "range", "adopt", "wrap"));
 
     private static final String ADOPTED_CLASS_NAME =
-            "org.aristonis.diwan.collection.AdoptedEnumerableList";
+            "org.aristonis.diwan.collection.list.AdoptedEnumerableList";
 
     private static final String COPIED_CLASS_NAME =
-            "org.aristonis.diwan.collection.CopiedEnumerableList";
+            "org.aristonis.diwan.collection.list.CopiedEnumerableList";
 
     private static List<Method> declaredNamed(Class<?> type, String name) {
         return Arrays.stream(type.getDeclaredMethods())

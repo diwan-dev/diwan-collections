@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListAvgTest {

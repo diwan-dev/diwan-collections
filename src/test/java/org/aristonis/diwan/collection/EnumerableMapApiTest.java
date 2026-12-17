@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the public surface of EnumerableMap and the non-public map classes.
+// desc: Tests the public surface of EnumerableMap and the internal map classes.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -23,7 +23,9 @@ import org.junit.jupiter.api.Test;
 
 class EnumerableMapApiTest {
 
-    private static final String PACKAGE_PREFIX = "org.aristonis.diwan.collection.";
+    private static final String INTERNAL_PACKAGE = "org.aristonis.diwan.collection.internal";
+
+    private static final String PACKAGE_PREFIX = INTERNAL_PACKAGE + ".";
 
     private static final List<String> CHANGE_NAMES = Arrays.asList(
             "put", "remove", "putAll", "clear", "putIfAbsent", "replace", "replaceAll",
@@ -213,31 +215,31 @@ class EnumerableMapApiTest {
         assertSignature(onlyDeclared("countBy"), EnumerableMap.class, BiFunction.class);
     }
 
-    // Non-public classes
+    // Internal classes
 
     @Test
-    void readOnlyEnumerableMapIsNotPublic() throws ClassNotFoundException {
-        assertFalse(Modifier.isPublic(load("ReadOnlyEnumerableMap").getModifiers()));
+    void readOnlyEnumerableMapLivesInTheInternalPackage() throws ClassNotFoundException {
+        assertEquals(INTERNAL_PACKAGE, load("ReadOnlyEnumerableMap").getPackageName());
     }
 
     @Test
-    void copiedEnumerableMapIsNotPublic() throws ClassNotFoundException {
-        assertFalse(Modifier.isPublic(load("CopiedEnumerableMap").getModifiers()));
+    void copiedEnumerableMapLivesInTheInternalPackage() throws ClassNotFoundException {
+        assertEquals(INTERNAL_PACKAGE, load("CopiedEnumerableMap").getPackageName());
     }
 
     @Test
-    void adoptedEnumerableMapIsNotPublic() throws ClassNotFoundException {
-        assertFalse(Modifier.isPublic(load("AdoptedEnumerableMap").getModifiers()));
+    void adoptedEnumerableMapLivesInTheInternalPackage() throws ClassNotFoundException {
+        assertEquals(INTERNAL_PACKAGE, load("AdoptedEnumerableMap").getPackageName());
     }
 
     @Test
-    void mapKeyingIsNotPublic() throws ClassNotFoundException {
-        assertFalse(Modifier.isPublic(load("MapKeying").getModifiers()));
+    void mapKeyingLivesInTheInternalPackage() throws ClassNotFoundException {
+        assertEquals(INTERNAL_PACKAGE, load("MapKeying").getPackageName());
     }
 
     @Test
-    void listKeyingIsNotPublic() throws ClassNotFoundException {
-        assertFalse(Modifier.isPublic(load("ListKeying").getModifiers()));
+    void listKeyingLivesInTheInternalPackage() throws ClassNotFoundException {
+        assertEquals(INTERNAL_PACKAGE, load("ListKeying").getPackageName());
     }
 
     @Test

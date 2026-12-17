@@ -10,13 +10,12 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-final class MapFixtures {
+public final class MapFixtures {
 
     private MapFixtures() {
     }
@@ -132,10 +131,10 @@ final class MapFixtures {
     }
 
     /** Counts calls and records the arguments of each call, in call order. */
-    static final class Counter {
+    public static final class Counter {
 
         /** Number of calls so far. */
-        int count;
+        public int count;
         /** The arguments of each call, in call order; a two-argument call adds both. */
         final List<Object> arguments = new ArrayList<>();
     }
@@ -149,7 +148,7 @@ final class MapFixtures {
      * @param <R>     the result type
      * @return a function that counts, then delegates to {@code f}
      */
-    static <A, R> Function<A, R> counted(Counter counter, Function<A, R> f) {
+    public static <A, R> Function<A, R> counted(Counter counter, Function<A, R> f) {
         return a -> {
             counter.count++;
             counter.arguments.add(a);
@@ -168,7 +167,7 @@ final class MapFixtures {
      * @param <R>     the result type
      * @return a function that counts, then delegates to {@code f}
      */
-    static <A, B, R> BiFunction<A, B, R> counted(Counter counter, BiFunction<A, B, R> f) {
+    public static <A, B, R> BiFunction<A, B, R> counted(Counter counter, BiFunction<A, B, R> f) {
         return (a, b) -> {
             counter.count++;
             counter.arguments.add(a);

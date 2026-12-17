@@ -9,8 +9,8 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
-import static org.aristonis.diwan.collection.HookedListFixtures.ints;
-import static org.aristonis.diwan.collection.HookedListFixtures.strings;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.ints;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.strings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;

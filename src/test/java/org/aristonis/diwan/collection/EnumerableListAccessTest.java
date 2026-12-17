@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListAccessTest {
@@ -163,7 +165,8 @@ class EnumerableListAccessTest {
     void firstOrFailThrowsItemNotFoundOnEmptyList() {
         EnumerableList<String> list = strings();
 
-        ItemNotFoundException thrown = assertThrows(ItemNotFoundException.class, list::firstOrFail);
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(DiwanCollectionsItemNotFoundException.class, list::firstOrFail);
 
         assertEquals("diwan.collections.ITEM_NOT_FOUND: No item was found.", thrown.getMessage());
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
@@ -204,8 +207,8 @@ class EnumerableListAccessTest {
     void firstOrFailWithPredicateThrowsItemNotFoundWhenNothingMatches() {
         EnumerableList<String> list = strings("a", "b");
 
-        ItemNotFoundException thrown =
-                assertThrows(ItemNotFoundException.class,
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(DiwanCollectionsItemNotFoundException.class,
                         () -> list.firstOrFail(e -> e.equals("z")));
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
@@ -216,8 +219,10 @@ class EnumerableListAccessTest {
     void firstOrFailWithPredicateThrowsItemNotFoundOnEmptyList() {
         EnumerableList<String> list = strings();
 
-        ItemNotFoundException thrown =
-                assertThrows(ItemNotFoundException.class, () -> list.firstOrFail(e -> true));
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(
+                        DiwanCollectionsItemNotFoundException.class,
+                        () -> list.firstOrFail(e -> true));
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
         assertTrue(thrown.context().isEmpty());
@@ -243,7 +248,8 @@ class EnumerableListAccessTest {
     void soleThrowsItemNotFoundOnEmptyList() {
         EnumerableList<String> list = strings();
 
-        ItemNotFoundException thrown = assertThrows(ItemNotFoundException.class, list::sole);
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(DiwanCollectionsItemNotFoundException.class, list::sole);
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
         assertTrue(thrown.context().isEmpty());
@@ -253,7 +259,8 @@ class EnumerableListAccessTest {
     void soleThrowsMultipleItemsFoundWithCountWhenTwoElements() {
         EnumerableList<String> list = strings("a", "b");
 
-        MultipleItemsFoundException thrown = assertThrows(MultipleItemsFoundException.class, list::sole);
+        DiwanCollectionsMultipleItemsFoundException thrown =
+                assertThrows(DiwanCollectionsMultipleItemsFoundException.class, list::sole);
 
         assertEquals(2, thrown.getCount());
         assertEquals(DiwanCollectionsErrorCode.MULTIPLE_ITEMS_FOUND, thrown.errorCode());
@@ -264,7 +271,8 @@ class EnumerableListAccessTest {
     void soleThrowsMultipleItemsFoundWhenElementsAreNull() {
         EnumerableList<String> list = strings(null, null);
 
-        MultipleItemsFoundException thrown = assertThrows(MultipleItemsFoundException.class, list::sole);
+        DiwanCollectionsMultipleItemsFoundException thrown =
+                assertThrows(DiwanCollectionsMultipleItemsFoundException.class, list::sole);
 
         assertEquals(2, thrown.getCount());
     }
@@ -289,8 +297,10 @@ class EnumerableListAccessTest {
     void soleWithPredicateCountsNullMatchAmongMatches() {
         EnumerableList<String> list = strings(null, "a");
 
-        MultipleItemsFoundException thrown =
-                assertThrows(MultipleItemsFoundException.class, () -> list.sole(e -> true));
+        DiwanCollectionsMultipleItemsFoundException thrown =
+                assertThrows(
+                        DiwanCollectionsMultipleItemsFoundException.class,
+                        () -> list.sole(e -> true));
 
         assertEquals(2, thrown.getCount());
         assertEquals(DiwanCollectionsErrorCode.MULTIPLE_ITEMS_FOUND, thrown.errorCode());
@@ -301,8 +311,10 @@ class EnumerableListAccessTest {
     void soleWithPredicateThrowsMultipleItemsFoundWithCountWhenThreeMatch() {
         EnumerableList<String> list = strings("a", "b", "c", "d");
 
-        MultipleItemsFoundException thrown =
-                assertThrows(MultipleItemsFoundException.class, () -> list.sole(e -> !e.equals("d")));
+        DiwanCollectionsMultipleItemsFoundException thrown =
+                assertThrows(
+                        DiwanCollectionsMultipleItemsFoundException.class,
+                        () -> list.sole(e -> !e.equals("d")));
 
         assertEquals(3, thrown.getCount());
         assertEquals("diwan.collections.MULTIPLE_ITEMS_FOUND: 3 items were found.",
@@ -315,8 +327,10 @@ class EnumerableListAccessTest {
     void soleWithPredicateThrowsItemNotFoundWhenNothingMatches() {
         EnumerableList<String> list = strings("a", "b");
 
-        ItemNotFoundException thrown =
-                assertThrows(ItemNotFoundException.class, () -> list.sole(e -> e.equals("z")));
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(
+                        DiwanCollectionsItemNotFoundException.class,
+                        () -> list.sole(e -> e.equals("z")));
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
         assertTrue(thrown.context().isEmpty());
@@ -326,8 +340,9 @@ class EnumerableListAccessTest {
     void soleWithPredicateThrowsItemNotFoundOnEmptyList() {
         EnumerableList<String> list = strings();
 
-        ItemNotFoundException thrown =
-                assertThrows(ItemNotFoundException.class, () -> list.sole(e -> true));
+        DiwanCollectionsItemNotFoundException thrown =
+                assertThrows(
+                        DiwanCollectionsItemNotFoundException.class, () -> list.sole(e -> true));
 
         assertEquals(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown.errorCode());
         assertTrue(thrown.context().isEmpty());

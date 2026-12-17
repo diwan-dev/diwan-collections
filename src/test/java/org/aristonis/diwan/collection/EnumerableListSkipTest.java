@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListSkipTest {

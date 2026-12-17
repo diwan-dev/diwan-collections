@@ -1,5 +1,8 @@
 // --- about start ---
-// desc: Tests the module descriptor: exported packages and required modules.
+// desc: Tests the module descriptor: exports, hidden internal package, required modules.
+// outline: descriptorNamesTheCollectionModule, collectionPackageIsExportedUnqualified,
+// collectionExportsExactlyFivePackagesToEveryone, internalPackageIsNotExported,
+// moduleRequiresExactlyJavaBaseAndContracts, contractsRequirementIsTransitive
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -25,7 +28,10 @@ class ModuleDescriptorTest {
 
     private static final String MODULE_NAME = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
+    private static final String EXCEPTION_PACKAGE = "org.aristonis.diwan.collection.exception";
     private static final String JSON_PACKAGE = "org.aristonis.diwan.collection.json";
+    private static final String LIST_PACKAGE = "org.aristonis.diwan.collection.list";
+    private static final String PATH_PACKAGE = "org.aristonis.diwan.collection.path";
     private static final String DESCRIPTOR_FILE = "module-info.class";
     private static final String JAVA_BASE_MODULE = "java.base";
     private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
@@ -58,7 +64,7 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void collectionExportsExactlyTwoPackagesToEveryone() throws Exception {
+    void collectionExportsExactlyFivePackagesToEveryone() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
@@ -69,9 +75,23 @@ class ModuleDescriptorTest {
                 .collect(Collectors.toSet());
 
         // Assert
-        assertEquals(2, exports.size());
-        assertEquals(Set.of(COLLECTION_PACKAGE, JSON_PACKAGE), sources);
+        assertEquals(5, exports.size());
+        assertEquals(Set.of(COLLECTION_PACKAGE, EXCEPTION_PACKAGE, JSON_PACKAGE, LIST_PACKAGE,
+                PATH_PACKAGE), sources);
         assertTrue(exports.stream().noneMatch(ModuleDescriptor.Exports::isQualified));
+    }
+
+    @Test
+    void internalPackageIsNotExported() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        boolean exportsInternal = descriptor.exports().stream()
+                .anyMatch(exports -> exports.source().endsWith(".internal"));
+
+        // Assert
+        assertFalse(exportsInternal);
     }
 
     @Test

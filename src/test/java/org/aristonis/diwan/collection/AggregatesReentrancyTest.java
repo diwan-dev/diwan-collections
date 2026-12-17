@@ -10,8 +10,8 @@ import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import static org.aristonis.diwan.collection.HookedListFixtures.doubles;
-import static org.aristonis.diwan.collection.HookedListFixtures.ints;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.doubles;
+import static org.aristonis.diwan.collection.list.HookedListFixtures.ints;
 
 import java.util.ArrayList;
 import java.util.List;

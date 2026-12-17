@@ -4,20 +4,18 @@ Diwan Collections is a port of Laravel's `illuminate/collections` to Java. It pr
 sequences that turn into plain JDK collections when you need them. It depends on the JDK and
 diwan-contracts.
 
-Version 0.1.0 has five types, all in package `org.aristonis.diwan.collection`. The unreleased
-`SortDirection` and `Partition` types are added after 0.1.0. The five types of 0.1.0 are:
+The public types sit in five packages:
 
-- `Enumerable<T>`: a read-only sequence with `stream`, `toList`, `toSet`, `toMap`, `groupBy`
-  (which returns an `EnumerableMap`), `count`, `isEmpty` and `findFirst`.
-- `EnumerableList<T>`: a read-only `List` that is also an `Enumerable`.
-- `AbstractEnumerableList<T>`: a base class for `EnumerableList`. A subclass supplies `get(int)`
-  and `size()`, and every change method is final and throws `UnsupportedOperationException`.
-- `ItemNotFoundException`: thrown when a lookup finds no item.
-- `MultipleItemsFoundException`: thrown when `sole` finds more than one item. `getCount()` returns
-  the number of items found.
-
-The sort and partition methods also use two types: `SortDirection` (the direction of `sortBy`)
-and `Partition<T>` (the result of `partition`).
+- `org.aristonis.diwan.collection`: `Enumerable<T>`, a read-only sequence; `EnumerableList<T>`, a
+  read-only `List` that is also an `Enumerable`; `EnumerableMap<K, V>`; `SortDirection`; and
+  `DiwanCollectionsException`, the abstract base of the library's errors, with its code enum
+  `DiwanCollectionsErrorCode`.
+- `org.aristonis.diwan.collection.exception`: one exception class for each error code, such as
+  `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsRangeTooLargeException`.
+- `org.aristonis.diwan.collection.list`: `AbstractEnumerableList<T>`, a base class for
+  `EnumerableList`, and `Partition<T>`, the result of `partition`.
+- `org.aristonis.diwan.collection.path`: `Arr`, which reads and writes nested maps and lists by dot path.
+- `org.aristonis.diwan.collection.json`: `StrictJsonEncoder`, a strict JSON writer.
 
 `diwan-database` depends on this artifact, so applications that use it already have these types.
 
@@ -91,8 +89,8 @@ EnumerableList<Integer> down = EnumerableList.range(3, 1);    // [3, 2, 1]
 
 - Optional results are empty for a null element.
 - `firstOrFail` and `sole` return a null element as null.
-- `firstOrFail` throws `ItemNotFoundException` when nothing matches.
-- `sole` throws `ItemNotFoundException` for no match, and `MultipleItemsFoundException` (with
+- `firstOrFail` throws `DiwanCollectionsItemNotFoundException` when nothing matches.
+- `sole` throws `DiwanCollectionsItemNotFoundException` for no match, and `DiwanCollectionsMultipleItemsFoundException` (with
   `getCount()`) for more than one match.
 - A null predicate throws `NullPointerException`.
 - Every list is read-only.
@@ -105,8 +103,8 @@ Sorting: `sortBy` (with or without a `SortDirection`) and `sortUsing`. Sets: `un
 
 ```java
 import org.aristonis.diwan.collection.EnumerableList;
-import org.aristonis.diwan.collection.Partition;
 import org.aristonis.diwan.collection.SortDirection;
+import org.aristonis.diwan.collection.list.Partition;
 
 EnumerableList<String> names = EnumerableList.make("Grace", "Ada", "Alan", "Ada");
 EnumerableList<String> byLength = names.sortBy(String::length, SortDirection.DESC); // [Grace, Alan, Ada, Ada]
@@ -205,7 +203,7 @@ the value of the path from every item of a list.
 ```java
 import java.util.List;
 import java.util.Map;
-import org.aristonis.diwan.collection.Arr;
+import org.aristonis.diwan.collection.path.Arr;
 
 Map<String, Object> config = Map.of("app", Map.of("name", "Diwan", "port", 8080));
 Object name = Arr.get(config, "app.name", null);           // "Diwan"
@@ -259,7 +257,7 @@ The eighteen codes are in `DiwanCollectionsErrorCode`:
 - `PATH_SET_CONFLICT`: a write meets a scalar or a stored `null` before its last segment, or a list
   index is above the size or not an index (context keys `member`, `position` and `actual`, the
   class name of the value found).
-- `PATH_KEY_NOT_SEGMENT`: `Arr.dot` meets a map key that is empty or holds a dot (context keys
+- `PATH_KEY_NOT_SEGMENT`: `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot (context keys
   `member` and `depth`, the nesting level).
 - `PATH_CYCLE`: `Arr.dot` finds a cycle in the tree (context keys `member` and `depth`).
 
@@ -288,8 +286,8 @@ neither behaves as a plain list.
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.aristonis.diwan.collection.AbstractEnumerableList;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 
 public final class Words extends AbstractEnumerableList<String> {
 
