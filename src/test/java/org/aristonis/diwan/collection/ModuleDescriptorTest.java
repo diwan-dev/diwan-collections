@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the module descriptor: exported package and required modules.
+// desc: Tests the module descriptor: exported packages and required modules.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -25,6 +25,7 @@ class ModuleDescriptorTest {
 
     private static final String MODULE_NAME = "org.aristonis.diwan.collection";
     private static final String COLLECTION_PACKAGE = "org.aristonis.diwan.collection";
+    private static final String JSON_PACKAGE = "org.aristonis.diwan.collection.json";
     private static final String DESCRIPTOR_FILE = "module-info.class";
     private static final String JAVA_BASE_MODULE = "java.base";
     private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
@@ -57,19 +58,20 @@ class ModuleDescriptorTest {
     }
 
     @Test
-    void collectionExportsExactlyOnePackageToEveryone() throws Exception {
+    void collectionExportsExactlyTwoPackagesToEveryone() throws Exception {
         // Arrange
         ModuleDescriptor descriptor = readOwnDescriptor();
 
         // Act
         Set<ModuleDescriptor.Exports> exports = descriptor.exports();
+        Set<String> sources = exports.stream()
+                .map(ModuleDescriptor.Exports::source)
+                .collect(Collectors.toSet());
 
         // Assert
-        assertEquals(1, exports.size());
-        ModuleDescriptor.Exports only = exports.iterator().next();
-        assertEquals(COLLECTION_PACKAGE, only.source());
-        assertFalse(only.isQualified());
-        assertTrue(only.targets().isEmpty());
+        assertEquals(2, exports.size());
+        assertEquals(Set.of(COLLECTION_PACKAGE, JSON_PACKAGE), sources);
+        assertTrue(exports.stream().noneMatch(ModuleDescriptor.Exports::isQualified));
     }
 
     @Test

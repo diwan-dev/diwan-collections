@@ -59,6 +59,8 @@ class EnumerableListApiGrowthTest {
     private static final List<String> KEYED_NAMES_NEW_TO_ENUMERABLE = Arrays.asList(
             "flip", "mapWithKeys", "keyBy", "countBy");
 
+    private static final List<String> JSON_NAMES = Arrays.asList("toJson", "toPrettyJson");
+
     private static final int KEYED_DECLARATION_COUNT = 6;
 
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
@@ -346,6 +348,7 @@ class EnumerableListApiGrowthTest {
                 .collect(Collectors.toCollection(TreeSet::new));
         Set<String> expectedAdded = new TreeSet<>(NEW_NAMES);
         expectedAdded.addAll(KEYED_NAMES);
+        expectedAdded.addAll(JSON_NAMES);
         assertEquals(expectedAdded, added);
     }
 

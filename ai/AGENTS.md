@@ -5,9 +5,11 @@ turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
 `AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
 `Partition<T>`, the error type `DiwanCollectionsException` with its code enum
 `DiwanCollectionsErrorCode`, and two subtypes, `ItemNotFoundException` and
-`MultipleItemsFoundException`. It runs on Java 17 or later and on Android 9 (API 28) or later,
-works from Kotlin, and has no runtime dependencies except `org.aristonis:diwan-contracts` (the
-shared `DiwanException` base type and error code interfaces). All public types are in the package `org.aristonis.diwan.collection`.
+`MultipleItemsFoundException`, and a built-in JSON writer, `StrictJsonEncoder`, in the package
+`org.aristonis.diwan.collection.json`. It runs on Java 17 or later and on Android 9 (API 28) or
+later, works from Kotlin, and has no runtime dependencies except `org.aristonis:diwan-contracts`
+(the shared `DiwanException` base type, the JSON contract and error code interfaces). All public
+types are in the package `org.aristonis.diwan.collection`, except `StrictJsonEncoder`.
 
 ## Entry points
 

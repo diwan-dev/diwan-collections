@@ -39,7 +39,7 @@ import java.util.function.UnaryOperator;
 public abstract class AbstractEnumerableList<T> extends AbstractList<T>
         implements EnumerableList<T> {
 
-    private static final String READ_ONLY = "read-only";
+    static final String READ_ONLY = "read-only";
 
     /**
      * Creates the base state for a subclass.

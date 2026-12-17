@@ -1,14 +1,19 @@
 // --- about start ---
 // desc: The read-only map type of the library, with its factories and the snapshot values list.
 // outline: type contract; of, adopt and empty factories; values; flip; sortKeys; only; except;
-//   mapWithKeys; keyBy; countBy; groupBy.
+//   mapWithKeys; keyBy; countBy; groupBy; JSON.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
+import java.util.Collections;
+import java.util.ConcurrentModificationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.Jsonable;
 
 /**
  * A read-only {@link Map} with the library's ordered operations.
@@ -33,7 +38,7 @@ import java.util.function.BiFunction;
  * @param <K> the key type
  * @param <V> the value type
  */
-public interface EnumerableMap<K, V> extends Map<K, V> {
+public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
 
     /**
      * Returns a read-only map holding a copy of the given entries; it copies unless the map is
@@ -269,5 +274,80 @@ public interface EnumerableMap<K, V> extends Map<K, V> {
     default <K2> EnumerableMap<K2, EnumerableList<V>> groupBy(
             BiFunction<? super V, ? super K, ? extends K2> key) {
         return MapKeying.groupBy(this, key);
+    }
+
+    /**
+     * Writes the entries, in order, as a compact JSON object with the built-in strict writer.
+     *
+     * <p>Every key must be a {@code String}; the caller converts other keys first. The writer
+     * accepts the value model of {@code StrictJsonEncoder}; text is data and is not made safe to
+     * place in HTML. A nested collection is written by its own {@code toJson(JsonEncoder)}. The
+     * map is as thread-safe as its source: an adopted source that changes while the text is
+     * written may throw {@link ConcurrentModificationException}, which reaches the caller
+     * unchanged, because only the iterator and for-each are fail-fast.
+     *
+     * @return the JSON object text
+     * @throws JsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
+     *     {@code null} or not a {@code String}, or if a value is outside the value model of the
+     *     writer
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    @Override
+    default String toJson() {
+        return CollectionJson.compact(Collections.unmodifiableMap(this), CollectionJson.BUILT_IN);
+    }
+
+    /**
+     * Writes the entries, in order, as a compact JSON object with the given encoder.
+     *
+     * <p>The encoder receives a read-only view of the entries, never this map. Override this
+     * method to change how this map is written when nested in another value.
+     *
+     * @param encoder the encoder that writes the text
+     * @return the text the encoder returns
+     * @throws NullPointerException if {@code encoder} is {@code null}; the message is
+     *     {@code "encoder"} and no entry is read first
+     * @throws JsonEncodingException if the encoder rejects a key or a value, for example with
+     *     code {@code JSON_KEY_NOT_STRING}
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    @Override
+    default String toJson(JsonEncoder encoder) {
+        return CollectionJson.compact(Collections.unmodifiableMap(this), encoder);
+    }
+
+    /**
+     * Writes the entries, in order, as an indented JSON object with the built-in strict writer.
+     *
+     * <p>Only this map's own levels are indented; a nested {@code Jsonable}, such as an
+     * {@code EnumerableList} or {@code EnumerableMap}, stays compact because it is placed as its
+     * own text, while a plain {@code List} or {@code Map} is indented. Every key must be a
+     * {@code String}. Text is data and is not made safe to place in HTML.
+     *
+     * @return the pretty JSON object text
+     * @throws JsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
+     *     {@code null} or not a {@code String}, or if a value is outside the value model of the
+     *     writer
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    default String toPrettyJson() {
+        return CollectionJson.pretty(Collections.unmodifiableMap(this), CollectionJson.BUILT_IN);
+    }
+
+    /**
+     * Writes the entries, in order, as an indented JSON object with the given encoder.
+     *
+     * <p>The encoder receives a read-only view of the entries, never this map.
+     *
+     * @param encoder the encoder that writes the text
+     * @return the text the encoder returns
+     * @throws NullPointerException if {@code encoder} is {@code null}; the message is
+     *     {@code "encoder"} and no entry is read first
+     * @throws JsonEncodingException if the encoder rejects a key or a value, for example with
+     *     code {@code JSON_KEY_NOT_STRING}
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    default String toPrettyJson(JsonEncoder encoder) {
+        return CollectionJson.pretty(Collections.unmodifiableMap(this), encoder);
     }
 }

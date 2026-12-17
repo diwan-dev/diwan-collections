@@ -1,5 +1,6 @@
 // --- about start ---
 // desc: Tests that the collection sources import no Diwan package other than contracts.
+// outline: sources(), isForeignImport(line)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -10,8 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class CollectionPackageBoundaryTest {
@@ -20,20 +19,17 @@ class CollectionPackageBoundaryTest {
     private static final String OWN_PACKAGE = "org.aristonis.diwan.collection";
     private static final String CONTRACTS_PACKAGE = "org.aristonis.diwan.contracts";
     private static final String DIWAN_PREFIX = "org.aristonis.diwan.";
-    private static final String IMPORT_PREFIX = "import ";
 
     private static List<Path> sources() throws IOException {
-        try (Stream<Path> walk = Files.walk(COLLECTION_SOURCES)) {
-            return walk.filter(path -> path.toString().endsWith(".java")).collect(Collectors.toList());
-        }
+        return SourceImports.javaFiles(COLLECTION_SOURCES);
     }
 
     private static boolean isForeignImport(String line) {
-        String trimmed = line.trim();
-        if (!trimmed.startsWith(IMPORT_PREFIX)) {
+        List<String> targets = SourceImports.imports(List.of(line));
+        if (targets.isEmpty()) {
             return false;
         }
-        String target = trimmed.replaceFirst("^import\\s+(static\\s+)?", "");
+        String target = targets.get(0);
         boolean isDiwan = target.startsWith(DIWAN_PREFIX);
         boolean isOwn = target.equals(OWN_PACKAGE) || target.startsWith(OWN_PACKAGE + ".");
         boolean isContracts = target.equals(CONTRACTS_PACKAGE)

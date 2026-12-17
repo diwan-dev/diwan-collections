@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (ItemNotFoundException, MultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -10,7 +10,8 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
 1. Add the dependency `org.aristonis:diwan-collections`. Its only runtime dependency is `org.aristonis:diwan-contracts`, which Gradle and Maven bring in. If it is
    not on Maven Central yet, run `./gradlew publishToMavenLocal` in the library repository, add
    `mavenLocal()` to your repositories and use `0.1.0-SNAPSHOT`.
-2. Import from `org.aristonis.diwan.collection` only.
+2. Import from `org.aristonis.diwan.collection` only, plus `org.aristonis.diwan.collection.json`
+   for `StrictJsonEncoder` when you write JSON with it (see the JSON section).
 3. Make a list: `EnumerableList.of(list)` (read-only copy), `EnumerableList.adopt(list)` (a
    read-only view of a list you hand over, with no copy; do not change the list afterwards, and
    use `of` when you keep the list), `make(a, b, c)`, `empty()`, `times(count, i -> ...)` (the
@@ -466,6 +467,59 @@ class Names(items: List<String>) : AbstractEnumerableList<String>() {
         if (element is String) element.lowercase() else element
 }
 ```
+
+## JSON
+
+`EnumerableList` and `EnumerableMap` implement `Jsonable` from diwan-contracts. Each has four
+methods that write the collection as JSON text:
+
+```java
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace");
+String compact = names.toJson();                     // ["Ada","Grace"]
+String indented = names.toPrettyJson();              // one item per line, 2 spaces per level
+
+EnumerableMap<String, Integer> scores = EnumerableMap.of(source);
+String text = scores.toJson(new StrictJsonEncoder());   // the encoder you pass, for this call only
+String pretty = scores.toPrettyJson(new StrictJsonEncoder());
+```
+
+- `toJson()` and `toPrettyJson()` use the built-in writer, `StrictJsonEncoder`.
+- `toJson(JsonEncoder)` calls `encode` on the encoder you pass; `toPrettyJson(JsonEncoder)` calls
+  `encodePretty`. A `null` encoder throws `NullPointerException`.
+- `StrictJsonEncoder` is in `org.aristonis.diwan.collection.json`. It is public, final and
+  thread-safe, so one shared instance can serve a whole application, and any Diwan package can
+  use it, not only collections. `maxDepth()` returns 512.
+- Compact text has no whitespace. Pretty text indents by 2 spaces per level, writes `"key": value`,
+  puts each item on its own line and writes `[]` and `{}` for empty values. Only the maps, lists
+  and `Arrayable` values the writer walks itself are indented. A nested `Jsonable`, such as a
+  nested `EnumerableList` or `EnumerableMap`, is inserted as its compact `toJson()` text.
+- The value model is closed. Each value is tested in this order, and the first match wins:
+  `null`, `Jsonable` (its text is inserted as it is, never parsed again), `Arrayable` (written
+  from `toMap()`), `Map` with `String` keys, `List`, then `String`, `Boolean`, `Byte`, `Short`,
+  `Integer`, `Long`, `BigInteger`, `BigDecimal`, `Float` and `Double`. Any other type fails with
+  `JSON_UNSUPPORTED_TYPE`, so convert it first:
+
+  ```java
+  Map<String, Object> row = new LinkedHashMap<>();
+  row.put("status", status.name());        // enum to its name
+  row.put("due", due.toString());          // date to its text
+  String text = EnumerableMap.of(row).toJson();
+  ```
+
+- A `Float` stays a `Float`. `NaN` and infinity fail with `JSON_NOT_FINITE`. A map key that is not a
+  `String` fails with `JSON_KEY_NOT_STRING`.
+- Errors are `JsonEncodingException` from diwan-contracts, not `DiwanCollectionsException`. Switch
+  on `errorCode()`: `JSON_UNSUPPORTED_TYPE`, `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`,
+  `JSON_TOO_DEEP` and `JSON_INVALID_TEXT` (a lone or reversed surrogate). The message names a
+  class or a depth, never a value.
+- The depth limit is 512 levels. It counts maps, lists and `Arrayable` values, not `Jsonable` text.
+  A collection that holds itself fails with `JSON_TOO_DEEP`.
+- The text is data, not HTML-safe. It escapes the quote, the backslash and every control character
+  below U+0020. It writes `/`, non-ASCII characters, U+2028 and U+2029 as they are, so escape the
+  text yourself before you put it in HTML or a script block.
+- Only the iterator and for-each are fail-fast. A list made with `adopt` is written through its
+  iterator, so a change to its source during the write may throw `ConcurrentModificationException`,
+  which passes through unchanged. Use `of` when the source can change while you write.
 
 ## Pitfalls
 

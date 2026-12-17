@@ -63,6 +63,15 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   ambiguous); pass a typed path. A lambda passed as a fallback is returned as it is and is never
   called.
 
+- `StrictJsonEncoder`, in package `org.aristonis.diwan.collection.json`, a strict `JsonEncoder` from
+  `diwan-contracts`. It has a closed value model, reports failures with the `JSON_*` error codes of
+  `diwan-contracts`, writes a pretty layout with two-space indentation, limits nesting depth to 512,
+  and is thread-safe.
+- `EnumerableList` and `EnumerableMap` implement `Jsonable`, with `toJson()`, `toJson(JsonEncoder)`,
+  `toPrettyJson()` and `toPrettyJson(JsonEncoder)`. `AbstractEnumerableList` subclasses get the same
+  methods.
+- The module exports the package `org.aristonis.diwan.collection.json`.
+
 ### Changed
 - `NULL_SORT_KEY` is now also thrown by `sortKeys`, and `NULL_CALLBACK_RESULT` by `mapWithKeys`
   (a null map from its function) and by the `newList` hook when `groupBy` builds its groups.
@@ -70,6 +79,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   it. Only an override that hands `super.newList` a list it still shares sees a difference.
 - Builds on `diwan-contracts` 0.3.0. The error codes are pinned in a shipped-codes file, which the
   contracts testing kit checks; the kit is a test dependency only.
+- Build: `diwan-contracts` and `diwan-contracts-testing` are built from the contracts source until
+  `diwan-contracts` 0.4.0 is released; then the Maven dependencies replace it.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of
@@ -87,3 +98,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   compiles: use `EnumerableMap<K, EnumerableList<T>>` or `Map<K, ? extends List<T>>`. Kotlin code
   that assigns it to a `Map<K, List<T>>` still compiles. Code compiled against 0.1.0 must be
   recompiled.
+- A list from `EnumerableList.adopt` iterates through its source's own iterator, so changing the
+  source during iteration now throws `ConcurrentModificationException` instead of silently visiting
+  the change. Only `iterator()` and for-each are fail-fast; `stream`, `spliterator`, `listIterator`
+  and `subList` read by index as before.
+- A subclass of `AbstractEnumerableList` that already declares a `toJson` or `toPrettyJson` method
+  with another return type no longer compiles.

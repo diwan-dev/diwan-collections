@@ -13,6 +13,7 @@
  * {@link org.aristonis.diwan.collection.Arr} over nested maps and lists. It depends on the JDK and
  * {@code org.aristonis.diwan.contracts}, and has no dependency on the database packages, so any
  * module can use its types without pulling in the connection or the query builder. It does not
- * hold row types, query types or anything that talks to a database.
+ * hold row types, query types or anything that talks to a database. The built-in JSON writer used
+ * by toJson and toPrettyJson lives in {@code org.aristonis.diwan.collection.json}.
  */
 package org.aristonis.diwan.collection;

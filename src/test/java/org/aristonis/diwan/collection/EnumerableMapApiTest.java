@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import org.aristonis.diwan.contracts.support.Jsonable;
 import org.junit.jupiter.api.Test;
 
 class EnumerableMapApiTest {
@@ -74,9 +75,10 @@ class EnumerableMapApiTest {
     }
 
     @Test
-    void enumerableMapHasOnlyMapAsDirectSuperInterface() {
-        assertEquals(1, EnumerableMap.class.getInterfaces().length);
-        assertEquals(Map.class, EnumerableMap.class.getInterfaces()[0]);
+    void enumerableMapHasMapAndJsonableAsDirectSuperInterfaces() {
+        assertEquals(
+                Arrays.asList(Map.class, Jsonable.class),
+                Arrays.asList(EnumerableMap.class.getInterfaces()));
     }
 
     @Test
@@ -95,19 +97,19 @@ class EnumerableMapApiTest {
     void declaredPublicMethodsAreExactlyTheDesignedSet() {
         Set<String> expected = new TreeSet<>(Arrays.asList(
                 "of", "adopt", "empty", "values", "flip", "sortKeys", "only", "except",
-                "mapWithKeys", "keyBy", "groupBy", "countBy"));
+                "mapWithKeys", "keyBy", "groupBy", "countBy", "toJson", "toPrettyJson"));
 
         assertEquals(expected, publicDeclaredNames(EnumerableMap.class));
     }
 
     @Test
-    void declaredPublicMethodCountIsThirteenWithTwoSortKeys() {
+    void declaredPublicMethodCountIsSeventeenWithTwoOfSortKeysToJsonAndToPrettyJson() {
         long count = Arrays.stream(EnumerableMap.class.getDeclaredMethods())
                 .filter(method -> !method.isSynthetic())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
                 .count();
 
-        assertEquals(13, count);
+        assertEquals(17, count);
     }
 
     @Test

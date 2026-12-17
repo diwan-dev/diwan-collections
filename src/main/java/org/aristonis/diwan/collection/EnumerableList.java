@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: The public list API: factories, lookups and every list operation as default members;
 //   the loops live in the List* helpers.
-// outline: factories, lookups, sort and set, transform, text
+// outline: factories, lookups, sort and set, transform, text, JSON
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -10,6 +10,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.ConcurrentModificationException;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
@@ -27,6 +28,9 @@ import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
+import org.aristonis.diwan.contracts.support.JsonEncoder;
+import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.Jsonable;
 
 /**
  * A read-only {@link List} that is also an {@link Enumerable}.
@@ -43,7 +47,7 @@ import java.util.stream.Stream;
  *
  * @param <T> the element type
  */
-public interface EnumerableList<T> extends List<T>, Enumerable<T> {
+public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
 
     /**
      * Tells whether the list has no elements.
@@ -712,6 +716,74 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T> {
      */
     default String join(CharSequence glue, CharSequence finalGlue) {
         return ListJoining.join(this, glue, finalGlue);
+    }
+
+    /**
+     * Writes the elements, in order, as compact JSON text with the built-in strict writer.
+     *
+     * <p>The writer accepts the value model of {@code StrictJsonEncoder}; text is data and is not
+     * made safe to place in HTML. A nested collection is written by its own
+     * {@code toJson(JsonEncoder)}. The list is as thread-safe as its source: an adopted source
+     * that changes while the text is written may throw {@link ConcurrentModificationException},
+     * which reaches the caller unchanged, because only the iterator and for-each are fail-fast.
+     *
+     * @return the JSON array text
+     * @throws JsonEncodingException if an element is outside the value model of the writer
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    @Override
+    default String toJson() {
+        return CollectionJson.compact(Collections.unmodifiableList(this), CollectionJson.BUILT_IN);
+    }
+
+    /**
+     * Writes the elements, in order, as compact JSON text with the given encoder.
+     *
+     * <p>The encoder receives a read-only view of the elements, never this list. Override this
+     * method to change how this list is written when nested in another value.
+     *
+     * @param encoder the encoder that writes the text
+     * @return the text the encoder returns
+     * @throws NullPointerException if {@code encoder} is {@code null}; the message is
+     *     {@code "encoder"} and no element is read first
+     * @throws JsonEncodingException if the encoder rejects a value outside its model
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    @Override
+    default String toJson(JsonEncoder encoder) {
+        return CollectionJson.compact(Collections.unmodifiableList(this), encoder);
+    }
+
+    /**
+     * Writes the elements, in order, as indented JSON text with the built-in strict writer.
+     *
+     * <p>Only this list's own levels are indented; a nested {@code Jsonable}, such as an
+     * {@code EnumerableList} or {@code EnumerableMap}, stays compact because it is placed as its
+     * own text, while a plain {@code List} or {@code Map} is indented. Text is data and is not made
+     * safe to place in HTML.
+     *
+     * @return the pretty JSON array text
+     * @throws JsonEncodingException if an element is outside the value model of the writer
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    default String toPrettyJson() {
+        return CollectionJson.pretty(Collections.unmodifiableList(this), CollectionJson.BUILT_IN);
+    }
+
+    /**
+     * Writes the elements, in order, as indented JSON text with the given encoder.
+     *
+     * <p>The encoder receives a read-only view of the elements, never this list.
+     *
+     * @param encoder the encoder that writes the text
+     * @return the text the encoder returns
+     * @throws NullPointerException if {@code encoder} is {@code null}; the message is
+     *     {@code "encoder"} and no element is read first
+     * @throws JsonEncodingException if the encoder rejects a value outside its model
+     * @throws ConcurrentModificationException if an adopted source changes while it is read
+     */
+    default String toPrettyJson(JsonEncoder encoder) {
+        return CollectionJson.pretty(Collections.unmodifiableList(this), encoder);
     }
 
     /**
