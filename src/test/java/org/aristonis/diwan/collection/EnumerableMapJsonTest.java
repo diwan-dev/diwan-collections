@@ -28,8 +28,9 @@ import org.aristonis.diwan.collection.json.StrictJsonEncoder;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 import org.aristonis.diwan.contracts.testing.JsonableContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -178,7 +179,8 @@ class EnumerableMapJsonTest {
         entries.put(1, "a");
         EnumerableMap<Object, Object> map = EnumerableMap.of(entries);
 
-        JsonEncodingException error = assertThrows(JsonEncodingException.class, map::toJson);
+        DiwanContractsJsonKeyNotStringException error =
+                assertThrows(DiwanContractsJsonKeyNotStringException.class, map::toJson);
 
         assertEquals(DiwanContractsErrorCode.JSON_KEY_NOT_STRING, error.errorCode());
     }
@@ -189,7 +191,8 @@ class EnumerableMapJsonTest {
         entries.put(null, "a");
         EnumerableMap<String, Object> map = EnumerableMap.of(entries);
 
-        JsonEncodingException error = assertThrows(JsonEncodingException.class, map::toJson);
+        DiwanContractsJsonKeyNotStringException error =
+                assertThrows(DiwanContractsJsonKeyNotStringException.class, map::toJson);
 
         assertEquals(DiwanContractsErrorCode.JSON_KEY_NOT_STRING, error.errorCode());
     }
@@ -243,7 +246,8 @@ class EnumerableMapJsonTest {
         EnumerableMap<String, Object> map = EnumerableMap.adopt(source);
         source.put("self", map);
 
-        JsonEncodingException error = assertThrows(JsonEncodingException.class, map::toJson);
+        DiwanContractsJsonTooDeepException error =
+                assertThrows(DiwanContractsJsonTooDeepException.class, map::toJson);
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, error.errorCode());
     }
@@ -254,10 +258,11 @@ class EnumerableMapJsonTest {
         EnumerableMap<String, Object> map = EnumerableMap.adopt(source);
         source.put("self", map);
 
-        JsonEncodingException pretty =
-                assertThrows(JsonEncodingException.class, map::toPrettyJson);
-        JsonEncodingException strict = assertThrows(JsonEncodingException.class,
-                () -> map.toJson(new StrictJsonEncoder()));
+        DiwanContractsJsonTooDeepException pretty =
+                assertThrows(DiwanContractsJsonTooDeepException.class, map::toPrettyJson);
+        DiwanContractsJsonTooDeepException strict =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> map.toJson(new StrictJsonEncoder()));
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, pretty.errorCode());
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, strict.errorCode());

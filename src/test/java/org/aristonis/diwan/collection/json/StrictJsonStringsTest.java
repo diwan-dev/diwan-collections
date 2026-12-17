@@ -14,7 +14,7 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
@@ -46,8 +46,9 @@ class StrictJsonStringsTest {
     }
 
     private void assertInvalidText(Object input) {
-        JsonEncodingException error =
-                assertThrows(JsonEncodingException.class, () -> encoder.encode(input));
+        DiwanContractsJsonInvalidTextException error =
+                assertThrows(DiwanContractsJsonInvalidTextException.class,
+                        () -> encoder.encode(input));
         assertEquals(DiwanContractsErrorCode.JSON_INVALID_TEXT, error.errorCode());
         String trace = printedTrace(error);
         assertFalse(trace.contains(MARKER));

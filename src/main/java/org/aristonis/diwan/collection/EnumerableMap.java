@@ -17,8 +17,8 @@ import org.aristonis.diwan.collection.internal.AdoptedEnumerableMap;
 import org.aristonis.diwan.collection.internal.CollectionJson;
 import org.aristonis.diwan.collection.internal.CopiedEnumerableMap;
 import org.aristonis.diwan.collection.internal.MapKeying;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
 
 /**
@@ -293,7 +293,7 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * unchanged, because only the iterator and for-each are fail-fast.
      *
      * @return the JSON object text
-     * @throws JsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
+     * @throws DiwanContractsJsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
      *     {@code null} or not a {@code String}, or if a value is outside the value model of the
      *     writer
      * @throws ConcurrentModificationException if an adopted source changes while it is read
@@ -313,8 +313,8 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * @return the text the encoder returns
      * @throws NullPointerException if {@code encoder} is {@code null}; the message is
      *     {@code "encoder"} and no entry is read first
-     * @throws JsonEncodingException if the encoder rejects a key or a value, for example with
-     *     code {@code JSON_KEY_NOT_STRING}
+     * @throws DiwanContractsJsonEncodingException if the encoder rejects a key or a value, for
+     *     example with code {@code JSON_KEY_NOT_STRING}
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     @Override
@@ -331,7 +331,7 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * {@code String}. Text is data and is not made safe to place in HTML.
      *
      * @return the pretty JSON object text
-     * @throws JsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
+     * @throws DiwanContractsJsonEncodingException with code {@code JSON_KEY_NOT_STRING} if a key is
      *     {@code null} or not a {@code String}, or if a value is outside the value model of the
      *     writer
      * @throws ConcurrentModificationException if an adopted source changes while it is read
@@ -349,8 +349,8 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * @return the text the encoder returns
      * @throws NullPointerException if {@code encoder} is {@code null}; the message is
      *     {@code "encoder"} and no entry is read first
-     * @throws JsonEncodingException if the encoder rejects a key or a value, for example with
-     *     code {@code JSON_KEY_NOT_STRING}
+     * @throws DiwanContractsJsonEncodingException if the encoder rejects a key or a value, for
+     *     example with code {@code JSON_KEY_NOT_STRING}
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     default String toPrettyJson(JsonEncoder encoder) {

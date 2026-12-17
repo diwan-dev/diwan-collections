@@ -16,7 +16,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -65,8 +65,9 @@ class JsonDepthTest {
             JsonDepth.enter(LIMIT);
         }
 
-        JsonEncodingException error =
-                assertThrows(JsonEncodingException.class, () -> JsonDepth.enter(LIMIT));
+        DiwanContractsJsonTooDeepException error =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> JsonDepth.enter(LIMIT));
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, error.errorCode());
         assertEquals(Map.of("depth", LIMIT + 1, "limit", LIMIT), error.context());
@@ -77,8 +78,8 @@ class JsonDepthTest {
         for (int level = 1; level <= LIMIT; level++) {
             JsonDepth.enter(LIMIT);
         }
-        assertThrows(JsonEncodingException.class, () -> JsonDepth.enter(LIMIT));
-        assertThrows(JsonEncodingException.class, () -> JsonDepth.enter(LIMIT));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> JsonDepth.enter(LIMIT));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> JsonDepth.enter(LIMIT));
 
         for (int level = 1; level <= LIMIT; level++) {
             JsonDepth.leave();
@@ -89,7 +90,7 @@ class JsonDepthTest {
 
     @Test
     void failedEnterOnAnIdleThreadLeavesItIdle() {
-        assertThrows(JsonEncodingException.class, () -> JsonDepth.enter(0));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> JsonDepth.enter(0));
 
         assertTrue(JsonDepth.isIdle());
     }
@@ -99,7 +100,7 @@ class JsonDepthTest {
         for (int level = 1; level <= LIMIT; level++) {
             JsonDepth.enter(LIMIT);
         }
-        assertThrows(JsonEncodingException.class, () -> JsonDepth.enter(LIMIT));
+        assertThrows(DiwanContractsJsonTooDeepException.class, () -> JsonDepth.enter(LIMIT));
         for (int level = 1; level <= LIMIT; level++) {
             JsonDepth.leave();
         }

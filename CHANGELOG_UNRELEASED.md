@@ -71,8 +71,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   called.
 
 - `StrictJsonEncoder`, in package `org.aristonis.diwan.collection.json`, a strict `JsonEncoder` from
-  `diwan-contracts`. It has a closed value model, reports failures with the `JSON_*` error codes of
-  `diwan-contracts`, writes a pretty layout with two-space indentation, limits nesting depth to 512,
+  `diwan-contracts`. It has a closed value model, reports each failure with its own exception class
+  of `diwan-contracts` (one per `JSON_*` code, all extending `DiwanContractsJsonEncodingException`),
+  writes a pretty layout with two-space indentation, limits nesting depth to 512,
   and is thread-safe.
 - `EnumerableList` and `EnumerableMap` implement `Jsonable`, with `toJson()`, `toJson(JsonEncoder)`,
   `toPrettyJson()` and `toPrettyJson(JsonEncoder)`. `AbstractEnumerableList` subclasses get the same

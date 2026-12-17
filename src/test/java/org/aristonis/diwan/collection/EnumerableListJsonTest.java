@@ -24,8 +24,8 @@ import org.aristonis.diwan.collection.json.StrictJsonEncoder;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 import org.aristonis.diwan.contracts.testing.JsonableContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -175,7 +175,8 @@ class EnumerableListJsonTest {
         EnumerableList<Object> list = EnumerableList.adopt(source);
         source.add(list);
 
-        JsonEncodingException error = assertThrows(JsonEncodingException.class, list::toJson);
+        DiwanContractsJsonTooDeepException error =
+                assertThrows(DiwanContractsJsonTooDeepException.class, list::toJson);
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, error.errorCode());
     }
@@ -186,10 +187,11 @@ class EnumerableListJsonTest {
         EnumerableList<Object> list = EnumerableList.adopt(source);
         source.add(list);
 
-        JsonEncodingException pretty =
-                assertThrows(JsonEncodingException.class, list::toPrettyJson);
-        JsonEncodingException strict = assertThrows(JsonEncodingException.class,
-                () -> list.toJson(new StrictJsonEncoder()));
+        DiwanContractsJsonTooDeepException pretty =
+                assertThrows(DiwanContractsJsonTooDeepException.class, list::toPrettyJson);
+        DiwanContractsJsonTooDeepException strict =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> list.toJson(new StrictJsonEncoder()));
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, pretty.errorCode());
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, strict.errorCode());

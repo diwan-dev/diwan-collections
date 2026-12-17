@@ -530,10 +530,13 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
 
 - A `Float` stays a `Float`. `NaN` and infinity fail with `JSON_NOT_FINITE`. A map key that is not a
   `String` fails with `JSON_KEY_NOT_STRING`.
-- Errors are `JsonEncodingException` from diwan-contracts, not `DiwanCollectionsException`. Switch
-  on `errorCode()`: `JSON_UNSUPPORTED_TYPE`, `JSON_NOT_FINITE`, `JSON_KEY_NOT_STRING`,
-  `JSON_TOO_DEEP` and `JSON_INVALID_TEXT` (a lone or reversed surrogate). The message names a
-  class or a depth, never a value.
+- Errors come from diwan-contracts, not `DiwanCollectionsException`: one class per code, all
+  extending `DiwanContractsJsonEncodingException` (catch it for every JSON error). The classes are
+  `DiwanContractsJsonUnsupportedTypeException`, `DiwanContractsJsonNotFiniteException`,
+  `DiwanContractsJsonKeyNotStringException`, `DiwanContractsJsonTooDeepException` and
+  `DiwanContractsJsonInvalidTextException` (a lone or reversed surrogate), in package
+  `org.aristonis.diwan.contracts.support.exception`. The message names a class or a depth, never a
+  value.
 - The depth limit is 512 levels. It counts maps, lists and `Arrayable` values, not `Jsonable` text.
   A collection that holds itself fails with `JSON_TOO_DEEP`.
 - The text is data, not HTML-safe. It escapes the quote, the backslash and every control character

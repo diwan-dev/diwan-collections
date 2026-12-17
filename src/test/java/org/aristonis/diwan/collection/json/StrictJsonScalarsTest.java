@@ -14,7 +14,8 @@ import java.math.BigInteger;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 
 class StrictJsonScalarsTest {
@@ -102,8 +103,9 @@ class StrictJsonScalarsTest {
     @Test
     void unsupportedNumberClassFailsWithItsName() {
         Object value = new AtomicInteger(1);
-        JsonEncodingException e =
-                assertThrows(JsonEncodingException.class, () -> encoder.encode(value));
+        DiwanContractsJsonUnsupportedTypeException e =
+                assertThrows(DiwanContractsJsonUnsupportedTypeException.class,
+                        () -> encoder.encode(value));
 
         assertEquals(DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, e.errorCode());
         assertTrue(e.getMessage().contains(AtomicInteger.class.getName()));
@@ -115,8 +117,9 @@ class StrictJsonScalarsTest {
     }
 
     private void assertNotFinite(Object value) {
-        JsonEncodingException e =
-                assertThrows(JsonEncodingException.class, () -> encoder.encode(value));
+        DiwanContractsJsonNotFiniteException e =
+                assertThrows(DiwanContractsJsonNotFiniteException.class,
+                        () -> encoder.encode(value));
 
         assertEquals(DiwanContractsErrorCode.JSON_NOT_FINITE, e.errorCode());
         assertFalse(e.getMessage().contains("Infinity"));

@@ -22,8 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -57,8 +57,9 @@ class StrictJsonDepthTest {
 
     @Test
     void listOneLevelPastTheLimitFails() {
-        JsonEncodingException e = assertThrows(JsonEncodingException.class,
-                () -> encoder.encode(JsonFixtures.deepList(LIMIT + 1)));
+        DiwanContractsJsonTooDeepException e =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> encoder.encode(JsonFixtures.deepList(LIMIT + 1)));
 
         assertTooDeep(e);
         assertTrue(JsonDepth.isIdle());
@@ -66,8 +67,9 @@ class StrictJsonDepthTest {
 
     @Test
     void mapOneLevelPastTheLimitFails() {
-        JsonEncodingException e = assertThrows(JsonEncodingException.class,
-                () -> encoder.encode(JsonFixtures.deepMap(LIMIT + 1)));
+        DiwanContractsJsonTooDeepException e =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> encoder.encode(JsonFixtures.deepMap(LIMIT + 1)));
 
         assertTooDeep(e);
         assertTrue(JsonDepth.isIdle());
@@ -83,9 +85,9 @@ class StrictJsonDepthTest {
         assertDoesNotThrow(() -> encoder.encodePretty(JsonFixtures.deepList(LIMIT)));
         assertDoesNotThrow(() -> encoder.encodePretty(JsonFixtures.deepMap(LIMIT)));
 
-        assertTooDeep(assertThrows(JsonEncodingException.class,
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encodePretty(JsonFixtures.deepList(LIMIT + 1))));
-        assertTooDeep(assertThrows(JsonEncodingException.class,
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encodePretty(JsonFixtures.deepMap(LIMIT + 1))));
         assertTrue(JsonDepth.isIdle());
     }
@@ -95,8 +97,9 @@ class StrictJsonDepthTest {
         Map<String, Object> self = new LinkedHashMap<>();
         self.put("self", self);
 
-        assertTooDeep(assertThrows(JsonEncodingException.class, () -> encoder.encode(self)));
-        assertTooDeep(assertThrows(JsonEncodingException.class,
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
+                () -> encoder.encode(self)));
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encodePretty(self)));
         assertTrue(JsonDepth.isIdle());
     }
@@ -106,8 +109,9 @@ class StrictJsonDepthTest {
         List<Object> self = new ArrayList<>();
         self.add(self);
 
-        assertTooDeep(assertThrows(JsonEncodingException.class, () -> encoder.encode(self)));
-        assertTooDeep(assertThrows(JsonEncodingException.class,
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
+                () -> encoder.encode(self)));
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encodePretty(self)));
         assertTrue(JsonDepth.isIdle());
     }
@@ -116,8 +120,9 @@ class StrictJsonDepthTest {
     void arrayableReturningAMapHoldingItselfEndsInTooDeep() {
         SelfHoldingArrayable self = new SelfHoldingArrayable();
 
-        assertTooDeep(assertThrows(JsonEncodingException.class, () -> encoder.encode(self)));
-        assertTooDeep(assertThrows(JsonEncodingException.class,
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
+                () -> encoder.encode(self)));
+        assertTooDeep(assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encodePretty(self)));
         assertTrue(JsonDepth.isIdle());
     }
@@ -126,8 +131,9 @@ class StrictJsonDepthTest {
     void jsonableReEncodingThroughANewInstanceEndsInTooDeep() {
         Jsonable self = new SelfReferencing();
 
-        JsonEncodingException e = assertThrows(JsonEncodingException.class,
-                () -> encoder.encode(Collections.singletonList(self)));
+        DiwanContractsJsonTooDeepException e =
+                assertThrows(DiwanContractsJsonTooDeepException.class,
+                        () -> encoder.encode(Collections.singletonList(self)));
 
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, e.errorCode());
         assertTrue(JsonDepth.isIdle());
@@ -135,7 +141,7 @@ class StrictJsonDepthTest {
 
     @Test
     void goodCallSucceedsAfterAFailedCallOnTheSameThread() {
-        assertThrows(JsonEncodingException.class,
+        assertThrows(DiwanContractsJsonTooDeepException.class,
                 () -> encoder.encode(JsonFixtures.deepList(LIMIT + 1)));
         assertTrue(JsonDepth.isIdle());
 
@@ -182,7 +188,7 @@ class StrictJsonDepthTest {
         assertEquals(0, bothInside.getCount());
     }
 
-    private static void assertTooDeep(JsonEncodingException e) {
+    private static void assertTooDeep(DiwanContractsJsonTooDeepException e) {
         assertEquals(DiwanContractsErrorCode.JSON_TOO_DEEP, e.errorCode());
         assertEquals(LIMIT, e.context().get("limit"));
         Object depth = e.context().get("depth");

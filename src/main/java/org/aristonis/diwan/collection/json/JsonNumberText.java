@@ -7,7 +7,9 @@ package org.aristonis.diwan.collection.json;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonNotFiniteException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
 /** Writes the text of a {@link Number} for {@link StrictJsonEncoder}. */
 final class JsonNumberText {
@@ -23,8 +25,8 @@ final class JsonNumberText {
      *
      * @param out the buffer to append to
      * @param n the number to write
-     * @throws JsonEncodingException if the number is NaN or infinite, or its class is not one of
-     *     the supported number types
+     * @throws DiwanContractsJsonEncodingException if the number is NaN or infinite, or its class is
+     *     not one of the supported number types
      */
     static void write(StringBuilder out, Number n) {
         if (n instanceof Byte || n instanceof Short || n instanceof Integer
@@ -33,17 +35,17 @@ final class JsonNumberText {
         } else if (n instanceof Float) {
             float f = n.floatValue();
             if (Float.isNaN(f) || Float.isInfinite(f)) {
-                throw JsonEncodingException.notFinite();
+                throw new DiwanContractsJsonNotFiniteException();
             }
             out.append(Float.toString(f));
         } else if (n instanceof Double) {
             double d = n.doubleValue();
             if (Double.isNaN(d) || Double.isInfinite(d)) {
-                throw JsonEncodingException.notFinite();
+                throw new DiwanContractsJsonNotFiniteException();
             }
             out.append(Double.toString(d));
         } else {
-            throw JsonEncodingException.unsupportedType(n.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(n.getClass());
         }
     }
 }

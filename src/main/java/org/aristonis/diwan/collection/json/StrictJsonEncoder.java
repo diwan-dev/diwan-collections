@@ -5,8 +5,8 @@
 // --- about end ---
 package org.aristonis.diwan.collection.json;
 
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 
 /**
  * Writes a value as JSON text and refuses anything outside a closed set of types.
@@ -44,7 +44,8 @@ public final class StrictJsonEncoder implements JsonEncoder {
      *
      * @param value the value to write; may be {@code null}, which gives {@code null}
      * @return the JSON text, never {@code null}
-     * @throws JsonEncodingException if the value, or a value inside it, cannot be written
+     * @throws DiwanContractsJsonEncodingException if the value, or a value inside it, cannot be
+     *     written
      */
     @Override
     public String encode(Object value) {
@@ -56,7 +57,8 @@ public final class StrictJsonEncoder implements JsonEncoder {
      *
      * @param value the value to write; may be {@code null}, which gives {@code null}
      * @return the JSON text, never {@code null}
-     * @throws JsonEncodingException if the value, or a value inside it, cannot be written
+     * @throws DiwanContractsJsonEncodingException if the value, or a value inside it, cannot be
+     *     written
      */
     @Override
     public String encodePretty(Object value) {

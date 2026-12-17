@@ -9,8 +9,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.contracts.support.Arrayable;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 
 /**
  * Writes one value as JSON text into one buffer, for one call of {@link StrictJsonEncoder}.
@@ -45,7 +47,8 @@ final class JsonWriter {
      * Appends the JSON text of a value.
      *
      * @param value the value to write; may be {@code null}
-     * @throws JsonEncodingException if the value, or a value inside it, cannot be written
+     * @throws DiwanContractsJsonEncodingException if the value, or a value inside it, cannot be
+     *     written
      */
     void writeValue(Object value) {
         if (value == null) {
@@ -65,7 +68,7 @@ final class JsonWriter {
         } else if (value instanceof Number) {
             JsonNumberText.write(out, (Number) value);
         } else {
-            throw JsonEncodingException.unsupportedType(value.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
         }
     }
 
@@ -73,12 +76,12 @@ final class JsonWriter {
      * Appends the text a {@code Jsonable} returns, unchanged and not counted as a level.
      *
      * @param value the value to write
-     * @throws JsonEncodingException if the text is {@code null}
+     * @throws DiwanContractsJsonUnsupportedTypeException if the text is {@code null}
      */
     void writeJsonable(Jsonable value) {
         String text = value.toJson(encoder);
         if (text == null) {
-            throw JsonEncodingException.unsupportedType(value.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
         }
         out.append(text);
     }
@@ -87,12 +90,12 @@ final class JsonWriter {
      * Appends the map of an {@code Arrayable} as an object, counted as one level.
      *
      * @param value the value to write
-     * @throws JsonEncodingException if {@code toMap()} returns {@code null}
+     * @throws DiwanContractsJsonUnsupportedTypeException if {@code toMap()} returns {@code null}
      */
     void writeArrayable(Arrayable<?, ?> value) {
         Map<?, ?> map = value.toMap();
         if (map == null) {
-            throw JsonEncodingException.unsupportedType(value.getClass());
+            throw new DiwanContractsJsonUnsupportedTypeException(value.getClass());
         }
         writeMap(map);
     }
@@ -101,8 +104,8 @@ final class JsonWriter {
      * Appends a map as an object, in the order of its entry iterator, counted as one level.
      *
      * @param map the map to write
-     * @throws JsonEncodingException if a key is {@code null} or not a string, or the depth limit
-     *     is passed
+     * @throws DiwanContractsJsonEncodingException if a key is {@code null} or not a string, or the
+     *     depth limit is passed
      */
     void writeMap(Map<?, ?> map) {
         JsonDepth.enter(encoder.maxDepth());
@@ -128,7 +131,8 @@ final class JsonWriter {
      * Appends a list as an array, in the order of its iterator, counted as one level.
      *
      * @param list the list to write
-     * @throws JsonEncodingException if the depth limit is passed or an element cannot be written
+     * @throws DiwanContractsJsonEncodingException if the depth limit is passed or an element cannot
+     *     be written
      */
     void writeList(List<?> list) {
         JsonDepth.enter(encoder.maxDepth());
@@ -151,14 +155,15 @@ final class JsonWriter {
      * Appends an object key as a string.
      *
      * @param key the map key
-     * @throws JsonEncodingException if the key is {@code null} or not a {@code String}
+     * @throws DiwanContractsJsonKeyNotStringException if the key is {@code null} or not
+     *     a {@code String}
      */
     void writeKey(Object key) {
         if (key == null) {
-            throw JsonEncodingException.keyNotString();
+            throw new DiwanContractsJsonKeyNotStringException();
         }
         if (!(key instanceof String)) {
-            throw JsonEncodingException.keyNotString(key.getClass());
+            throw new DiwanContractsJsonKeyNotStringException(key.getClass());
         }
         JsonStrings.write(out, (String) key);
     }

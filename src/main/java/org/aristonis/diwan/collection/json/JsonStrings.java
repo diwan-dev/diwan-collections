@@ -5,7 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.collection.json;
 
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonInvalidTextException;
 
 /**
  * Writes one JSON string.
@@ -35,8 +35,8 @@ final class JsonStrings {
      *
      * @param out the builder the quoted string is appended to
      * @param s the text to write, a value or a map key
-     * @throws JsonEncodingException with code {@code JSON_INVALID_TEXT} when {@code s} holds a
-     *     lone or reversed surrogate
+     * @throws DiwanContractsJsonInvalidTextException when {@code s} holds a lone or reversed
+     *     surrogate
      */
     static void write(StringBuilder out, String s) {
         out.append(QUOTE);
@@ -46,11 +46,11 @@ final class JsonStrings {
             char c = s.charAt(i);
             if (Character.isHighSurrogate(c)) {
                 if (i + 1 >= length || !Character.isLowSurrogate(s.charAt(i + 1))) {
-                    throw JsonEncodingException.invalidText();
+                    throw new DiwanContractsJsonInvalidTextException();
                 }
                 i++;
             } else if (Character.isLowSurrogate(c)) {
-                throw JsonEncodingException.invalidText();
+                throw new DiwanContractsJsonInvalidTextException();
             } else if (c < FIRST_PRINTABLE || c == QUOTE || c == BACKSLASH) {
                 out.append(s, runStart, i);
                 appendEscape(out, c);

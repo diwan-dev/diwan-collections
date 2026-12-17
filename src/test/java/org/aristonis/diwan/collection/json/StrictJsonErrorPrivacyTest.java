@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.function.Function;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.error.ErrorCode;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.junit.jupiter.api.Test;
 
 class StrictJsonErrorPrivacyTest {
@@ -84,7 +84,8 @@ class StrictJsonErrorPrivacyTest {
         return map;
     }
 
-    private static void assertNoLeak(JsonEncodingException error, ErrorCode expected) {
+    private static void assertNoLeak(
+            DiwanContractsJsonEncodingException error, ErrorCode expected) {
         assertEquals(expected, error.errorCode());
         List<String> texts = new ArrayList<>();
         texts.add(String.valueOf(error.getMessage()));
@@ -105,8 +106,9 @@ class StrictJsonErrorPrivacyTest {
         List<Function<Object, String>> modes =
                 Arrays.<Function<Object, String>>asList(encoder::encode, encoder::encodePretty);
         for (Function<Object, String> mode : modes) {
-            JsonEncodingException error =
-                    assertThrows(JsonEncodingException.class, () -> mode.apply(input));
+            DiwanContractsJsonEncodingException error =
+                    assertThrows(DiwanContractsJsonEncodingException.class,
+                            () -> mode.apply(input));
             assertNoLeak(error, expected);
         }
     }

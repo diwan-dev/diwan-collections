@@ -5,7 +5,7 @@
 // --- about end ---
 package org.aristonis.diwan.collection.json;
 
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
 
 /**
  * Counts the nested map, list and {@code Arrayable} levels one thread has open while encoding.
@@ -35,8 +35,7 @@ final class JsonDepth {
      * thrown, so the caller does not call {@link #leave()} for that level.
      *
      * @param limit the deepest level allowed; {@code limit} levels pass, one more fails
-     * @throws JsonEncodingException with code {@code JSON_TOO_DEEP} if the new depth exceeds
-     *     {@code limit}
+     * @throws DiwanContractsJsonTooDeepException if the new depth exceeds {@code limit}
      */
     static void enter(int limit) {
         int[] levels = LEVELS.get();
@@ -45,7 +44,7 @@ final class JsonDepth {
             if (levels == null) {
                 LEVELS.remove();
             }
-            throw JsonEncodingException.tooDeep(limit, depth);
+            throw new DiwanContractsJsonTooDeepException(limit, depth);
         }
         if (levels == null) {
             levels = new int[CELLS];

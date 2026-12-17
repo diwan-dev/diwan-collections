@@ -54,8 +54,8 @@ import org.aristonis.diwan.collection.internal.ListSorting;
 import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.collection.list.ListBridge;
 import org.aristonis.diwan.collection.list.Partition;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
 
 /**
@@ -759,7 +759,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * which reaches the caller unchanged, because only the iterator and for-each are fail-fast.
      *
      * @return the JSON array text
-     * @throws JsonEncodingException if an element is outside the value model of the writer
+     * @throws DiwanContractsJsonEncodingException if an element is outside the value model of the
+     *     writer
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     @Override
@@ -777,7 +778,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @return the text the encoder returns
      * @throws NullPointerException if {@code encoder} is {@code null}; the message is
      *     {@code "encoder"} and no element is read first
-     * @throws JsonEncodingException if the encoder rejects a value outside its model
+     * @throws DiwanContractsJsonEncodingException if the encoder rejects a value outside its model
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     @Override
@@ -794,7 +795,8 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * safe to place in HTML.
      *
      * @return the pretty JSON array text
-     * @throws JsonEncodingException if an element is outside the value model of the writer
+     * @throws DiwanContractsJsonEncodingException if an element is outside the value model of the
+     *     writer
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     default String toPrettyJson() {
@@ -810,7 +812,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @return the text the encoder returns
      * @throws NullPointerException if {@code encoder} is {@code null}; the message is
      *     {@code "encoder"} and no element is read first
-     * @throws JsonEncodingException if the encoder rejects a value outside its model
+     * @throws DiwanContractsJsonEncodingException if the encoder rejects a value outside its model
      * @throws ConcurrentModificationException if an adopted source changes while it is read
      */
     default String toPrettyJson(JsonEncoder encoder) {

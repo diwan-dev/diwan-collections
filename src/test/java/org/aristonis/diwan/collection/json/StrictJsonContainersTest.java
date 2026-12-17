@@ -22,8 +22,10 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aristonis.diwan.contracts.error.DiwanContractsErrorCode;
 import org.aristonis.diwan.contracts.support.Arrayable;
-import org.aristonis.diwan.contracts.support.JsonEncodingException;
+import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.Jsonable;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonKeyNotStringException;
+import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonUnsupportedTypeException;
 import org.junit.jupiter.api.Test;
 
 class StrictJsonContainersTest {
@@ -56,8 +58,8 @@ class StrictJsonContainersTest {
         }
     }
 
-    private JsonEncodingException failure(Object value) {
-        return assertThrows(JsonEncodingException.class, () -> encoder.encode(value));
+    private <T extends DiwanContractsJsonEncodingException> T failure(Class<T> type, Object value) {
+        return assertThrows(type, () -> encoder.encode(value));
     }
 
     @Test
@@ -132,18 +134,26 @@ class StrictJsonContainersTest {
             Instant.EPOCH, new AtomicInteger(7)};
 
         for (Object value : values) {
-            JsonEncodingException e = failure(value);
+            DiwanContractsJsonUnsupportedTypeException e =
+                    failure(DiwanContractsJsonUnsupportedTypeException.class, value);
 
             assertEquals(DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, e.errorCode());
             assertTrue(e.getMessage().contains(value.getClass().getName()));
         }
-        assertFalse(failure('c').getMessage().contains("\"c\""));
+        DiwanContractsJsonUnsupportedTypeException forChar =
+                failure(DiwanContractsJsonUnsupportedTypeException.class, 'c');
+
+        assertFalse(forChar.getMessage().contains("\"c\""));
     }
 
     @Test
     void nullTextAndNullMapAreUnsupported() {
-        JsonEncodingException text = failure(JsonFixtures.nullTextJsonable());
-        JsonEncodingException map = failure(JsonFixtures.<String, Object>nullMapArrayable());
+        DiwanContractsJsonUnsupportedTypeException text =
+                failure(DiwanContractsJsonUnsupportedTypeException.class,
+                        JsonFixtures.nullTextJsonable());
+        DiwanContractsJsonUnsupportedTypeException map =
+                failure(DiwanContractsJsonUnsupportedTypeException.class,
+                        JsonFixtures.<String, Object>nullMapArrayable());
 
         assertEquals(DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, text.errorCode());
         assertEquals(DiwanContractsErrorCode.JSON_UNSUPPORTED_TYPE, map.errorCode());
@@ -156,8 +166,10 @@ class StrictJsonContainersTest {
         Map<Object, Object> intKey = new LinkedHashMap<>();
         intKey.put(1, "v");
 
-        JsonEncodingException forNull = failure(nullKey);
-        JsonEncodingException forInt = failure(intKey);
+        DiwanContractsJsonKeyNotStringException forNull =
+                failure(DiwanContractsJsonKeyNotStringException.class, nullKey);
+        DiwanContractsJsonKeyNotStringException forInt =
+                failure(DiwanContractsJsonKeyNotStringException.class, intKey);
 
         assertEquals(DiwanContractsErrorCode.JSON_KEY_NOT_STRING, forNull.errorCode());
         assertEquals(DiwanContractsErrorCode.JSON_KEY_NOT_STRING, forInt.errorCode());
