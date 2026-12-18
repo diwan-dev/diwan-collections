@@ -1,11 +1,12 @@
 // --- about start ---
 // desc: The read-only map type of the library, with its factories and the snapshot values list.
-// outline: type contract; of, adopt and empty factories; values; flip; sortKeys; only; except;
-//   mapWithKeys; keyBy; countBy; groupBy; JSON.
+// outline: type contract; of, adopt and empty factories; values; flip; sortKeys by direction or
+//   comparator; mergeWith; union; only; except; mapWithKeys; keyBy; countBy; groupBy; JSON.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.ConcurrentModificationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsNullSortKeyExcep
 import org.aristonis.diwan.collection.internal.AdoptedEnumerableMap;
 import org.aristonis.diwan.collection.internal.CollectionJson;
 import org.aristonis.diwan.collection.internal.CopiedEnumerableMap;
+import org.aristonis.diwan.collection.internal.MapCombining;
 import org.aristonis.diwan.collection.internal.MapKeying;
 import org.aristonis.diwan.contracts.support.DiwanContractsJsonEncodingException;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
@@ -88,6 +90,11 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      * {@link java.util.ConcurrentModificationException}. The result is as thread-safe as the given
      * map: hand it to another thread through a safe publication. The order is the order of the
      * given map. {@code null} keys and values are kept.
+     *
+     * <p>The map must be keyed by {@code equals}: a map keyed by identity
+     * ({@code IdentityHashMap}) or by a comparator inconsistent with {@code equals} is not
+     * supported, and methods that build a new map ({@code sortKeys}, {@code mergeWith},
+     * {@code union}) merge such keys.
      *
      * <p>A map this library made as its own read-only copy, or an earlier result of this method,
      * comes back unchanged.
@@ -171,6 +178,79 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      */
     default EnumerableMap<K, V> sortKeys(SortDirection direction) {
         return MapKeying.sortKeys(this, direction);
+    }
+
+    /**
+     * Returns a read-only map of the entries ordered by key with a comparator.
+     *
+     * <p>Every key is kept. The sort is stable, so keys the comparator ties keep receiver
+     * order. The comparator decides how a {@code null} key sorts, for example
+     * {@code Comparator.nullsFirst(Comparator.naturalOrder())}; with a comparator that does not
+     * accept {@code null}, its failure propagates as it is. The comparator must be consistent:
+     * an inconsistent one may make the sort throw {@link IllegalArgumentException}. This map is
+     * never changed.
+     *
+     * <p>The order is the comparator's plain order; strings compare character by character, so
+     * the key {@code "10"} sorts before {@code "2"}.
+     *
+     * @param order the comparator that gives the key order
+     * @return a new read-only map of the same entries in the comparator's key order
+     * @throws NullPointerException if {@code order} is {@code null}
+     * @throws IllegalArgumentException if the comparator is found to violate its contract
+     */
+    default EnumerableMap<K, V> sortKeys(Comparator<? super K> order) {
+        return MapKeying.sortKeys(this, order);
+    }
+
+    /**
+     * Returns a read-only map of this map's entries with the entries of another map put on top.
+     *
+     * <p>This map's keys keep their order. On a shared key the other map's value wins, a
+     * {@code null} value too. Keys only in the other map are appended in its order. Keys match
+     * by {@code equals}: the {@code Integer} 1 and the {@code String} "1" are two keys, and
+     * numeric keys are never renumbered.
+     *
+     * <p>The argument is read once, at call time; later changes to it do not show in the
+     * result. A map that another thread changes during the call is not read at one moment: a
+     * concurrent map gives a mix of old and new entries, and a plain map may throw
+     * {@link ConcurrentModificationException}. Lock a synchronized map around the call or pass a
+     * copy. Neither map is changed.
+     *
+     * <p>The method is not named {@code merge}: {@link Map#merge(Object, Object, BiFunction)}
+     * is a different method that changes a map in place, and on this read-only map it throws.
+     *
+     * @param other the map whose entries win on a shared key
+     * @return a new read-only map with the entries of both maps
+     * @throws NullPointerException if {@code other} is {@code null}
+     * @throws ConcurrentModificationException if a plain map changes while it is read
+     */
+    default EnumerableMap<K, V> mergeWith(Map<? extends K, ? extends V> other) {
+        return MapCombining.mergeWith(this, other);
+    }
+
+    /**
+     * Returns a read-only map of this map's entries with the entries of another map added for
+     * the keys this map lacks. This map wins.
+     *
+     * <p>Every key and value of this map stays, including a stored {@code null}, 0, empty string
+     * or {@code false}. Keys only in the other map are appended in its order with their values,
+     * a {@code null} too. Keys match by {@code equals}: the {@code Integer} 1 and the
+     * {@code String} "1" are two keys, and numeric keys are never renumbered.
+     *
+     * <p>The argument is read once, at call time; later changes to it do not show in the
+     * result. A map that another thread changes during the call is not read at one moment: a
+     * concurrent map gives a mix of old and new entries, and a plain map may throw
+     * {@link ConcurrentModificationException}. Lock a synchronized map around the call or pass a
+     * copy. Neither map is changed. For the form where the other map wins, see
+     * {@link #mergeWith(Map)}.
+     *
+     * @param other the map whose entries are added for keys this map lacks
+     * @return a new read-only map with the entries of both maps
+     * @throws NullPointerException if {@code other} is {@code null}
+     * @throws ConcurrentModificationException if a plain map changes while it is read
+     */
+    default EnumerableMap<K, V> union(Map<? extends K, ? extends V> other) {
+        return MapCombining.union(this, other);
     }
 
     /**

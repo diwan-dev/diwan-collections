@@ -47,10 +47,19 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
   the last `n` items instead of throwing `IllegalArgumentException`.
 - `EnumerableMap<K, V>`, a read-only map that keeps the order of its entries, with `of` (copies),
-  `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and nine default methods: `flip`,
-  `sortKeys` (two forms), `only`, `except`, `mapWithKeys`, `keyBy`, `groupBy` and `countBy`.
+  `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and twelve default methods: `flip`,
+  `sortKeys` (three forms), `only`, `except`, `mapWithKeys`, `keyBy`, `groupBy`, `countBy`,
+  `mergeWith` and `union`.
 - Six default methods on `EnumerableList` that build an `EnumerableMap`: `flip`, `mapWithKeys`,
   `keyBy`, `groupBy` and `countBy` (two forms).
+- `EnumerableMap.sortKeys(Comparator)` returns a read-only map ordered by key with a comparator.
+  Every key is kept, ties keep their order, and the comparator decides how a `null` key sorts.
+  A bare `sortKeys(null)` no longer compiles (two overloads match); cast to the intended type.
+- `EnumerableMap.mergeWith(Map)` returns a new read-only map where the other map's values win on a
+  shared key. It is named `mergeWith` because `Map.merge` is the JDK method that changes a map in
+  place and throws on a read-only map.
+- `EnumerableMap.union(Map)` returns a new read-only map where this map's values win on a shared
+  key, including a stored `null`.
 - `Arr`, static helpers that read and write nested maps and lists by a dot path: `get`, `getAs`,
   `has` (two forms), `set`, `forget`, `dot`, `undot`, `dataGet` (two forms) and `dataSet` (two
   forms). A string path always splits on every dot; a key that holds a dot is reached only with a

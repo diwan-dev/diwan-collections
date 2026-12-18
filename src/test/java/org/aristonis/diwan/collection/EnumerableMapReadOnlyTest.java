@@ -1,12 +1,19 @@
 // --- about start ---
-// desc: Tests that every change method and every view of a read-only EnumerableMap throws.
+// desc: Tests that every change method and every view of a read-only EnumerableMap throws,
+//       on maps from of and adopt and on the results of sortKeys(Comparator), mergeWith, union.
+// outline: Subject; subjectsOf; resultSubjectsOf; assertResultContent; one test per change
+//   method and view
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,9 +37,49 @@ class EnumerableMapReadOnlyTest {
     private static List<Subject> subjectsOf(Map<String, Integer> data) {
         Map<String, Integer> ofSource = new LinkedHashMap<>(data);
         Map<String, Integer> adoptSource = new LinkedHashMap<>(data);
-        return Arrays.asList(
+        List<Subject> subjects = new ArrayList<>(Arrays.asList(
                 new Subject("of", ofSource, EnumerableMap.of(ofSource)),
-                new Subject("adopt", adoptSource, EnumerableMap.adopt(adoptSource)));
+                new Subject("adopt", adoptSource, EnumerableMap.adopt(adoptSource))));
+        subjects.addAll(resultSubjectsOf(data));
+        return subjects;
+    }
+
+    /**
+     * The results of sortKeys(Comparator), mergeWith and union, each built so that it holds
+     * exactly {@code data}, in the order of {@code data}.
+     */
+    private static List<Subject> resultSubjectsOf(Map<String, Integer> data) {
+        LinkedHashMap<String, Integer> reversed = new LinkedHashMap<>();
+        LinkedHashMap<String, Integer> shifted = new LinkedHashMap<>();
+        List<String> keys = new ArrayList<>(data.keySet());
+        Collections.reverse(keys);
+        for (String key : keys) {
+            reversed.put(key, data.get(key));
+        }
+        for (Map.Entry<String, Integer> entry : data.entrySet()) {
+            shifted.put(entry.getKey(), entry.getValue() + 100);
+        }
+        EnumerableMap<String, Integer> sorted =
+                EnumerableMap.of(reversed).sortKeys(Comparator.<String>naturalOrder());
+        EnumerableMap<String, Integer> merged =
+                EnumerableMap.of(shifted).mergeWith(new LinkedHashMap<>(data));
+        EnumerableMap<String, Integer> united =
+                EnumerableMap.of(new LinkedHashMap<>(data)).union(new LinkedHashMap<>(shifted));
+        List<Subject> subjects = Arrays.asList(
+                new Subject("sortKeys(Comparator)", new LinkedHashMap<>(data), sorted),
+                new Subject("mergeWith", new LinkedHashMap<>(data), merged),
+                new Subject("union", new LinkedHashMap<>(data), united));
+        for (Subject subject : subjects) {
+            assertResultContent(subject, data);
+        }
+        return subjects;
+    }
+
+    private static void assertResultContent(Subject subject, Map<String, Integer> data) {
+        assertEquals(data, subject.map(), subject.kind() + " content");
+        assertEquals(new ArrayList<>(data.keySet()), new ArrayList<>(subject.map().keySet()),
+                subject.kind() + " key order");
+        assertTrue(data.isEmpty() || data.size() >= 2, subject.kind() + " known entries");
     }
 
     private static void assertRejected(Subject subject, Executable change) {
@@ -320,6 +367,16 @@ class EnumerableMapReadOnlyTest {
             Map<String, Integer> expected = seed();
             List<Integer> values = subject.map().values();
             assertUnsupported(subject, () -> values.add(9));
+            assertUnchanged(subject, expected);
+        }
+    }
+
+    @Test
+    void valuesRemoveThrowsUnsupportedAndLeavesMapUnchanged() {
+        for (Subject subject : subjectsOf(seed())) {
+            Map<String, Integer> expected = seed();
+            List<Integer> values = subject.map().values();
+            assertUnsupported(subject, () -> values.remove(Integer.valueOf(1)));
             assertUnchanged(subject, expected);
         }
     }

@@ -1,5 +1,8 @@
 // --- about start ---
 // desc: Tests that map and list members reject a null argument with a named NullPointerException.
+// outline: fullMap; emptyMap; fullList; emptyList; assertNamedNullPointer; one test per member
+//   (of, adopt, sortKeys by direction or comparator, mergeWith, union, only, except, mapWithKeys,
+//   keyBy, groupBy, countBy)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -8,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -58,6 +62,33 @@ class EnumerableMapNullArgumentTest {
 
         assertNamedNullPointer("direction", () -> full.sortKeys((SortDirection) null));
         assertNamedNullPointer("direction", () -> empty.sortKeys((SortDirection) null));
+    }
+
+    @Test
+    void sortKeysRejectsNullComparatorOnNonEmptyAndEmptyMaps() {
+        EnumerableMap<String, String> full = fullMap();
+        EnumerableMap<String, String> empty = emptyMap();
+
+        assertNamedNullPointer("order", () -> full.sortKeys((Comparator<String>) null));
+        assertNamedNullPointer("order", () -> empty.sortKeys((Comparator<String>) null));
+    }
+
+    @Test
+    void mergeWithRejectsNullOtherOnNonEmptyAndEmptyMaps() {
+        EnumerableMap<String, String> full = fullMap();
+        EnumerableMap<String, String> empty = emptyMap();
+
+        assertNamedNullPointer("other", () -> full.mergeWith(null));
+        assertNamedNullPointer("other", () -> empty.mergeWith(null));
+    }
+
+    @Test
+    void unionRejectsNullOtherOnNonEmptyAndEmptyMaps() {
+        EnumerableMap<String, String> full = fullMap();
+        EnumerableMap<String, String> empty = emptyMap();
+
+        assertNamedNullPointer("other", () -> full.union(null));
+        assertNamedNullPointer("other", () -> empty.union(null));
     }
 
     @Test

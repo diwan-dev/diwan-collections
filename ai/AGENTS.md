@@ -70,6 +70,8 @@ EnumerableMap<String, Integer> sorted = lengths.sortKeys();             // order
 EnumerableMap<String, Integer> some = lengths.only(List.of("Ada"));     // entries for these keys
 EnumerableMap<String, Integer> rest = lengths.except(List.of("Ada"));   // all but these keys
 EnumerableMap<Integer, String> swapped = lengths.flip();                // value becomes the key
+EnumerableMap<String, Integer> merged = lengths.mergeWith(updates);     // updates win on shared keys
+EnumerableMap<String, Integer> filled = lengths.union(defaults);        // lengths wins on shared keys
 EnumerableList<Integer> values = lengths.values();                      // snapshot list of values
 EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
 EnumerableMap<Character, String> byInitial = names.keyBy(n -> n.charAt(0));
@@ -129,9 +131,9 @@ Always:
   `SIZE_TOO_SMALL`, a group count below 1 `GROUP_COUNT_TOO_SMALL`, a step below 1
   `STEP_TOO_SMALL`. `sliding` copies each window (memory is about windows times size), and the
   position members read the list from the start.
-- Expect `sortBy` and `sortKeys` to be stable, and to throw `DiwanCollectionsException` with
+- Expect `sortBy` and `sortKeys(direction)` to be stable, and to throw `DiwanCollectionsException` with
   `NULL_SORT_KEY` and the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
-  `Comparator`.
+  `Comparator`; on a map, `sortKeys(Comparator)` keeps every key and leaves null keys to the comparator.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
 - Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`: only a missing path
   gets the fallback, and a stored `null` is returned as `null`. A key that holds a dot cannot be

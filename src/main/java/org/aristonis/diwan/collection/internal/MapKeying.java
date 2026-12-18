@@ -1,6 +1,8 @@
 // --- about start ---
 // desc: The keyed operations behind EnumerableMap and the shared pair, group and count loops
 //   that the list side uses too.
+// outline: result; sortKeys by direction or comparator; one shared stable key sort; other keyed
+//   operations.
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -79,16 +81,47 @@ public final class MapKeying {
     public static <K, V> EnumerableMap<K, V> sortKeys(Map<K, V> source, SortDirection direction) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(direction, "direction");
-        List<Map.Entry<K, V>> entries = new ArrayList<>(source.size());
+        List<Map.Entry<K, V>> entries = snapshot(source);
         int position = 0;
-        for (Map.Entry<K, V> entry : source.entrySet()) {
+        for (Map.Entry<K, V> entry : entries) {
             if (entry.getKey() == null) {
                 throw new DiwanCollectionsNullSortKeyException("sortKeys", position);
             }
-            entries.add(new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), entry.getValue()));
             position++;
         }
-        Comparator<K> order = naturalKeyOrder(direction);
+        return sortedByKey(entries, naturalKeyOrder(direction));
+    }
+
+    /**
+     * Builds the read-only map of the source entries ordered by a comparator on the keys.
+     *
+     * <p>The sort is stable, so keys the comparator ties keep source order. The comparator
+     * decides how a {@code null} key sorts; a failure it throws propagates as it is.
+     *
+     * @param source the map to order
+     * @param order the comparator that gives the key order
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new read-only map of the same entries in the comparator's key order
+     * @throws NullPointerException if {@code source} or {@code order} is {@code null}
+     */
+    public static <K, V> EnumerableMap<K, V> sortKeys(
+            Map<K, V> source, Comparator<? super K> order) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(order, "order");
+        return sortedByKey(snapshot(source), order);
+    }
+
+    private static <K, V> List<Map.Entry<K, V>> snapshot(Map<K, V> source) {
+        List<Map.Entry<K, V>> entries = new ArrayList<>(source.size());
+        for (Map.Entry<K, V> entry : source.entrySet()) {
+            entries.add(new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), entry.getValue()));
+        }
+        return entries;
+    }
+
+    private static <K, V> EnumerableMap<K, V> sortedByKey(
+            List<Map.Entry<K, V>> entries, Comparator<? super K> order) {
         entries.sort((left, right) -> order.compare(left.getKey(), right.getKey()));
         LinkedHashMap<K, V> fresh = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : entries) {
@@ -333,8 +366,9 @@ public final class MapKeying {
     }
 
     // K cannot carry a Comparable bound on an interface member, so natural order is by cast.
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("unchecked")
     private static <K> Comparator<K> naturalKeyOrder(SortDirection direction) {
-        return (Comparator) ListSorting.keyOrder(direction);
+        Comparator<Comparable<Object>> order = ListSorting.<Comparable<Object>>keyOrder(direction);
+        return (Comparator<K>) (Comparator<?>) order;
     }
 }

@@ -1,5 +1,8 @@
 // --- about start ---
 // desc: Tests the public surface of EnumerableMap and the internal map classes.
+// outline: type contract; declared public names and count of 20; sortKeys with three overloads;
+//   signatures of factories, flip, sortKeys, mergeWith, union and keying methods; internal
+//   classes; change methods final and public.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -12,6 +15,7 @@ import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,6 +48,13 @@ class EnumerableMapApiTest {
         List<Method> found = declaredNamed(EnumerableMap.class, name);
         assertEquals(1, found.size(), name + " declared once");
         return found.get(0);
+    }
+
+    private static Method declaredWith(String name, Class<?>... parameterTypes) {
+        return declaredNamed(EnumerableMap.class, name).stream()
+                .filter(method -> Arrays.equals(method.getParameterTypes(), parameterTypes))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(name + " with the given parameters"));
     }
 
     private static Set<String> publicDeclaredNames(Class<?> type) {
@@ -98,25 +109,26 @@ class EnumerableMapApiTest {
     @Test
     void declaredPublicMethodsAreExactlyTheDesignedSet() {
         Set<String> expected = new TreeSet<>(Arrays.asList(
-                "of", "adopt", "empty", "values", "flip", "sortKeys", "only", "except",
-                "mapWithKeys", "keyBy", "groupBy", "countBy", "toJson", "toPrettyJson"));
+                "of", "adopt", "empty", "values", "flip", "sortKeys", "mergeWith", "union",
+                "only", "except", "mapWithKeys", "keyBy", "groupBy", "countBy", "toJson",
+                "toPrettyJson"));
 
         assertEquals(expected, publicDeclaredNames(EnumerableMap.class));
     }
 
     @Test
-    void declaredPublicMethodCountIsSeventeenWithTwoOfSortKeysToJsonAndToPrettyJson() {
+    void declaredPublicMethodCountIsTwentyWithThreeOfSortKeysToJsonAndToPrettyJson() {
         long count = Arrays.stream(EnumerableMap.class.getDeclaredMethods())
                 .filter(method -> !method.isSynthetic())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
                 .count();
 
-        assertEquals(17, count);
+        assertEquals(20, count);
     }
 
     @Test
-    void sortKeysHasTwoDeclaredOverloads() {
-        assertEquals(2, declaredNamed(EnumerableMap.class, "sortKeys").size());
+    void sortKeysHasThreeDeclaredOverloads() {
+        assertEquals(3, declaredNamed(EnumerableMap.class, "sortKeys").size());
     }
 
     @Test
@@ -170,7 +182,7 @@ class EnumerableMapApiTest {
     }
 
     @Test
-    void sortKeysOverloadsAreNoArgumentAndSortDirection() {
+    void sortKeysOverloadsAreNoArgumentSortDirectionAndComparator() {
         List<Method> overloads = declaredNamed(EnumerableMap.class, "sortKeys");
         Set<List<Class<?>>> shapes = overloads.stream()
                 .map(method -> Arrays.<Class<?>>asList(method.getParameterTypes()))
@@ -179,10 +191,27 @@ class EnumerableMapApiTest {
         Set<List<Class<?>>> expected = new java.util.HashSet<>();
         expected.add(Arrays.<Class<?>>asList());
         expected.add(Arrays.<Class<?>>asList(SortDirection.class));
+        expected.add(Arrays.<Class<?>>asList(Comparator.class));
         assertEquals(expected, shapes);
         for (Method method : overloads) {
             assertEquals(EnumerableMap.class, method.getReturnType());
         }
+    }
+
+    @Test
+    void sortKeysWithComparatorReturnsEnumerableMap() {
+        assertSignature(declaredWith("sortKeys", Comparator.class), EnumerableMap.class,
+                Comparator.class);
+    }
+
+    @Test
+    void mergeWithTakesAMapAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("mergeWith"), EnumerableMap.class, Map.class);
+    }
+
+    @Test
+    void unionTakesAMapAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("union"), EnumerableMap.class, Map.class);
     }
 
     @Test

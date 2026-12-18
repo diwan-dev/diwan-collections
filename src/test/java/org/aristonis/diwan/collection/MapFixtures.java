@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Maps, counted functions and an iterable that the map tests share.
-// outline: RecordingMap, Counter, counted, CountingIterable, mapOf
+// outline: RecordingMap, Counter, counted, CountingIterable, EntrySetCountingMap (entrySetCalls,
+//          otherReads), FailingArgumentMap, mapOf
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -201,6 +203,131 @@ public final class MapFixtures {
         public Iterator<T> iterator() {
             iteratorCalls++;
             return elements.iterator();
+        }
+    }
+
+    /**
+     * A linked map that counts reads, so a test can check that an operation reads its
+     * argument once: {@code entrySet()} calls apart from every other read path. {@code size()}
+     * is not counted, because a receiver's {@code putAll} asks for it before it reads entries.
+     *
+     * @param <K> the key type
+     * @param <V> the value type
+     */
+    static final class EntrySetCountingMap<K, V> extends LinkedHashMap<K, V> {
+
+        private static final long serialVersionUID = 1L;
+
+        /** Number of {@code entrySet()} calls. */
+        int entrySetCalls;
+        /**
+         * Number of {@code keySet()}, {@code values()}, {@code forEach}, {@code get},
+         * {@code containsKey} and {@code getOrDefault} calls.
+         */
+        int otherReads;
+
+        /**
+         * Creates the map with a copy of the given entries.
+         *
+         * @param entries the entries to copy, in order
+         */
+        EntrySetCountingMap(Map<K, V> entries) {
+            super(entries);
+        }
+
+        @Override
+        public Set<Map.Entry<K, V>> entrySet() {
+            entrySetCalls++;
+            return super.entrySet();
+        }
+
+        @Override
+        public Set<K> keySet() {
+            otherReads++;
+            return super.keySet();
+        }
+
+        @Override
+        public java.util.Collection<V> values() {
+            otherReads++;
+            return super.values();
+        }
+
+        @Override
+        public void forEach(java.util.function.BiConsumer<? super K, ? super V> action) {
+            otherReads++;
+            super.forEach(action);
+        }
+
+        @Override
+        public V get(Object key) {
+            otherReads++;
+            return super.get(key);
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            otherReads++;
+            return super.containsKey(key);
+        }
+
+        @Override
+        public V getOrDefault(Object key, V defaultValue) {
+            otherReads++;
+            return super.getOrDefault(key, defaultValue);
+        }
+    }
+
+    /**
+     * A map of {@code x=1, y=2} whose entry iterator throws the given exception on the second
+     * call to {@code next()}.
+     */
+    static final class FailingArgumentMap extends LinkedHashMap<String, Integer> {
+
+        private static final long serialVersionUID = 1L;
+        private final IllegalStateException failure;
+
+        /**
+         * Creates the map.
+         *
+         * @param failure the exception the entry iterator throws
+         */
+        FailingArgumentMap(IllegalStateException failure) {
+            this.failure = failure;
+            put("x", 1);
+            put("y", 2);
+        }
+
+        @Override
+        public Set<Map.Entry<String, Integer>> entrySet() {
+            Set<Map.Entry<String, Integer>> entries = super.entrySet();
+            return new AbstractSet<>() {
+                @Override
+                public Iterator<Map.Entry<String, Integer>> iterator() {
+                    Iterator<Map.Entry<String, Integer>> inner = entries.iterator();
+                    return new Iterator<>() {
+                        private int served;
+
+                        @Override
+                        public boolean hasNext() {
+                            return served >= 1 || inner.hasNext();
+                        }
+
+                        @Override
+                        public Map.Entry<String, Integer> next() {
+                            if (served++ >= 1) {
+                                throw failure;
+                            }
+                            return inner.next();
+                        }
+                    };
+                }
+
+                @Override
+                public int size() {
+                    return entries.size();
+                }
+            };
         }
     }
 

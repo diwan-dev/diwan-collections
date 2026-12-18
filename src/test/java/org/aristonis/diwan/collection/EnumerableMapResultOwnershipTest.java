@@ -1,5 +1,9 @@
 // --- about start ---
 // desc: Tests that every keyed result is the library's own read-only map, on maps and lists.
+// outline: assertOwnedResult; assertMapResultOwned (with optional expected content);
+//   assertListResultOwned; one test per result
+//   (map: flip, sortKeys, sortKeys(Comparator), mergeWith, union, only, except, mapWithKeys,
+//   keyBy, groupBy, countBy; list: flip, mapWithKeys, keyBy, groupBy, countBy)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -12,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -54,6 +58,15 @@ class EnumerableMapResultOwnershipTest {
                 () -> op.apply(receiver));
     }
 
+    private static void assertMapResultOwned(
+            java.util.function.Function<EnumerableMap<String, Integer>, EnumerableMap<?, ?>> op,
+            Map<?, ?> expected) {
+        EnumerableMap<?, ?> result = op.apply(mapReceiver());
+        assertEquals(expected, result);
+        assertEquals(new ArrayList<>(expected.keySet()), new ArrayList<>(result.keySet()));
+        assertMapResultOwned(op);
+    }
+
     private static void assertListResultOwned(
             java.util.function.Function<EnumerableList<String>, EnumerableMap<?, ?>> op) {
         EnumerableList<String> receiver = listReceiver();
@@ -69,6 +82,24 @@ class EnumerableMapResultOwnershipTest {
     @Test
     void mapSortKeysReturnsTheLibrarysReadOnlyCopy() {
         assertMapResultOwned(EnumerableMap::sortKeys);
+    }
+
+    @Test
+    void mapSortKeysWithComparatorReturnsTheLibrarysReadOnlyCopy() {
+        assertMapResultOwned(m -> m.sortKeys(Comparator.<String>reverseOrder()),
+                mapOf("c", 3, "b", 2, "a", 1));
+    }
+
+    @Test
+    void mapMergeWithReturnsTheLibrarysReadOnlyCopy() {
+        assertMapResultOwned(m -> m.mergeWith(mapOf("a", 10, "d", 4)),
+                mapOf("b", 2, "a", 10, "c", 3, "d", 4));
+    }
+
+    @Test
+    void mapUnionReturnsTheLibrarysReadOnlyCopy() {
+        assertMapResultOwned(m -> m.union(mapOf("a", 10, "d", 4)),
+                mapOf("b", 2, "a", 1, "c", 3, "d", 4));
     }
 
     @Test

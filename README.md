@@ -239,8 +239,9 @@ The eighteen codes are in `DiwanCollectionsErrorCode`:
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
 - `RANGE_TOO_LARGE`: a range is too large to build (context keys `from` and `to`).
 - `PAD_SIZE_TOO_LARGE`: a pad size is too large to build (context key `size`).
-- `NULL_SORT_KEY`: a sort key callback in `sortBy` returned null, or `sortKeys` met a null key
-  (context key `index`).
+- `NULL_SORT_KEY`: a sort key callback in `sortBy` returned null, or `sortKeys()` or
+  `sortKeys(direction)` met a null key (`sortKeys(Comparator)` leaves null keys to the
+  comparator) (context key `index`).
 - `NULL_FLAT_MAP_RESULT`: a flat-map callback returned null (context key `index`).
 - `NULL_CALLBACK_RESULT`: a callback or hook returned null, such as the mapper of `mapWithKeys`
   (context keys `member` and `argument`).

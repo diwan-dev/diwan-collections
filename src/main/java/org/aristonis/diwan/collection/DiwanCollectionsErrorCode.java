@@ -48,9 +48,12 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     PAD_SIZE_TOO_LARGE(ErrorKind.USAGE, "size"),
 
     /**
-     * A sort key callback in {@code sortBy} or {@code sortKeys} that returned null for an item.
+     * A sort key callback in {@code sortBy} that returned null for an item, or a null key met by
+     * {@code sortKeys()} or {@code sortKeys(direction)}.
      *
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code index} holds the position of the item.
+     * {@code sortKeys(Comparator)} leaves a null key to the comparator and never throws this
+     * code.
      */
     NULL_SORT_KEY(ErrorKind.USAGE, "index"),
 

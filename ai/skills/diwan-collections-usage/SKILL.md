@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -71,11 +71,14 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      source), `EnumerableMap.adopt(map)` (a read-only view of a map you hand over, with no copy; do
      not change the map afterwards, and use `of` when you keep it) and `EnumerableMap.empty()`.
    - `values()` returns an `EnumerableList` snapshot, new on each call.
-   - Operations, each returning a new `EnumerableMap`: `flip()`, `sortKeys()` and
-     `sortKeys(direction)`, `only(keys)` and `except(keys)` (each takes an `Iterable` of keys),
-     `mapWithKeys((value, key) -> map)`, `keyBy((value, key) -> newKey)`,
+   - Operations, each returning a new `EnumerableMap`: `flip()`, `sortKeys()`, `sortKeys(direction)`
+     and `sortKeys(Comparator)` (every key is kept, ties keep this map's order, the comparator decides
+     where a null key goes and must be consistent; a null comparator throws `NullPointerException`),
+     `mergeWith(other)` (the other map wins on a shared key, its null too), `union(other)` (this map
+     wins; a stored `null`, `0`, `""` or `false` stays), `only(keys)` and `except(keys)` (each takes
+     an `Iterable` of keys), `mapWithKeys((value, key) -> map)`, `keyBy((value, key) -> newKey)`,
      `countBy((value, key) -> group)` and `groupBy((value, key) -> group)` (a map of
-     `EnumerableList`).
+     `EnumerableList`). `mergeWith` and `union` read the other map once, at call time.
    - The same keyed forms on a list: `flip()` (element to index), `keyBy(key)`, `countBy()`,
      `countBy(key)`, `mapWithKeys(mapper)` and `groupBy(key)`.
 
@@ -89,6 +92,9 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    scores.sortKeys(SortDirection.DESC);                // {c=3, b=2, a=1}
    scores.only(List.of("a"));                          // {a=1}
    scores.except(Set.of("b"));                         // {a=1, c=3}
+   scores.sortKeys(Comparator.nullsFirst(Comparator.reverseOrder()));  // {c=3, b=2, a=1}, a null key first
+   scores.mergeWith(Map.of("b", 20, "d", 4));          // {a=1, b=20, c=3, d=4}, the other map wins
+   scores.union(Map.of("a", 10, "d", 4));              // {a=1, b=2, c=3, d=4}, this map wins
    scores.groupBy((v, k) -> v % 2);                    // {1=[1, 3], 0=[2]}
    scores.keyBy((v, k) -> k + v);                      // {a1=1, b2=2, c3=3}
    ```
@@ -215,7 +221,7 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `MULTIPLE_ITEMS_FOUND` | `sole` finds more than one | `count` |
 | `RANGE_TOO_LARGE` | `range` has more than `Integer.MAX_VALUE` values | `from`, `to` |
 | `PAD_SIZE_TOO_LARGE` | `pad` size cannot be reached | `size` |
-| `NULL_SORT_KEY` | a `sortBy` or `sortKeys` key is null | `index` |
+| `NULL_SORT_KEY` | a `sortBy`, `sortKeys()` or `sortKeys(direction)` key is null (`sortKeys(Comparator)` leaves null keys to the comparator) | `index` |
 | `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
 | `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback, a `mapWithKeys` mapper or a `newList` hook returns null | `member`, `argument` |
 | `GROUP_COUNT_TOO_SMALL` | `split` or `splitIn` gets a group count below 1 | `groups` |
@@ -570,7 +576,9 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   `read-only`, also through the Kotlin `MutableMap` view. `values()` is a snapshot, not a live
   view. Keys are not coerced: `Integer` 1, `Long` 1 and `"1"` are three keys. `only` and `except`
   take an `Iterable`, not varargs. `sortKeys` on keys of mixed types throws `ClassCastException`,
-  and a null key throws `NULL_SORT_KEY`. The result order of `mapWithKeys` follows the `Map` the
+  and a null key throws `NULL_SORT_KEY` (not with `sortKeys(Comparator)`, where the comparator decides).
+  `mergeWith` and `union` return new read-only maps and leave both maps unchanged.
+  The result order of `mapWithKeys` follows the `Map` the
   mapper returns.
 - `firstOrFail()` throws `DiwanCollectionsItemNotFoundException` for an empty list. `sole()` throws it for an empty
   list and `DiwanCollectionsMultipleItemsFoundException` for more than one item. `sole(predicate)` throws them for
@@ -597,8 +605,14 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   for a positive size and at the start for a negative size; a size that is too large throws
   `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`.
 - `sortBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
-  in `sortBy` or `sortKeys` throws `DiwanCollectionsException` with `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or
-  other orders use `sortUsing` with a `Comparator`.
+  in `sortBy`, `sortKeys()` or `sortKeys(direction)` throws `DiwanCollectionsException` with
+  `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or other orders use
+  `sortUsing` with a `Comparator` on a list, or `sortKeys(Comparator)` on a map, such as
+  `Comparator.nullsFirst(Comparator.naturalOrder())`; a map's comparator keeps every key.
+- Use `mergeWith`, not `Map.merge`, to combine two maps: `Map.merge` is the JDK change method and
+  throws `UnsupportedOperationException` on an `EnumerableMap`.
+- `union` keeps this map's stored `null`, `0`, `""` and `false`; the other map only adds the keys
+  this map lacks. Use `mergeWith` when the other map's values should win.
 - `unique`, `duplicates`, `diff` and `intersection` compare with `equals` and `hashCode`: `1` and
   `1L` differ and arrays compare by identity. `diff` and `intersection` keep order and repeats.
   `duplicates(value)` returns the mapped values, not the original elements; `unique(key)` returns
@@ -647,5 +661,7 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   `PATH_VALUE_TYPE_MISMATCH`; an empty path or empty segment throws `PATH_MALFORMED`; an empty
   segment list throws `EMPTY_PATH`; a write through a scalar or stored `null` throws
   `PATH_SET_CONFLICT`.
+- Folding many maps with repeated `mergeWith` or `union` copies the whole map on each call. To combine many maps, fill one `LinkedHashMap` and call `EnumerableMap.adopt` once, and do not change that map afterwards.
+- `mergeWith` and `union` read the other map once, but not at one instant: a plain map that another thread changes during the call may throw `ConcurrentModificationException`. Lock or copy it first.
 
 Docs: pages under `docs/en/collections/` in https://github.com/diwan-dev/diwan-docs

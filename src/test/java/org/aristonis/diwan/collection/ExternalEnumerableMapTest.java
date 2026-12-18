@@ -1,13 +1,17 @@
 // --- about start ---
 // desc: Tests the public EnumerableMap and keyed EnumerableList API.
+// outline: map factories, values, flip, sortKeys, sortKeys(Comparator), mergeWith, union, only,
+//   except, mapWithKeys, keyBy, groupBy; list countBy, flip, mapWithKeys, keyBy, groupBy
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -97,6 +101,79 @@ class ExternalEnumerableMapTest {
         EnumerableMap<String, Integer> result = map.sortKeys();
 
         assertEquals(expected, result);
+    }
+
+    /** A generated map: keys are the characters of {@code keys}, values count from 1. */
+    private static MapFixtures.RecordingMap<String, Integer> recording(String keys) {
+        return new MapFixtures.RecordingMap<String, Integer>(keys.length(),
+                position -> String.valueOf(keys.charAt(position)),
+                key -> keys.indexOf(key) + 1);
+    }
+
+    private static Map<String, Integer> plain(String keys) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        for (char key : keys.toCharArray()) {
+            map.put(String.valueOf(key), keys.indexOf(key) + 1);
+        }
+        return map;
+    }
+
+    @Test
+    void sortKeysWithComparatorOrdersAnOfMapAndAnAdoptedMap() {
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        expected.put("c", 3);
+        expected.put("b", 1);
+        expected.put("a", 2);
+
+        EnumerableMap<String, Integer> ofResult =
+                EnumerableMap.of(plain("bac")).sortKeys(Comparator.<String>reverseOrder());
+        EnumerableMap<String, Integer> adoptResult = EnumerableMap.adopt(recording("bac"))
+                .sortKeys(Comparator.<String>reverseOrder());
+
+        assertEquals(expected, ofResult);
+        assertEquals(Arrays.asList("c", "b", "a"), new ArrayList<>(ofResult.keySet()));
+        assertEquals(expected, adoptResult);
+        assertEquals(Arrays.asList("c", "b", "a"), new ArrayList<>(adoptResult.keySet()));
+    }
+
+    @Test
+    void mergeWithLetsTheOtherMapWinOnAnOfMapAndAnAdoptedMap() {
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        expected.put("a", 1);
+        expected.put("b", 20);
+        expected.put("c", 3);
+        Map<String, Integer> other = new LinkedHashMap<>();
+        other.put("b", 20);
+        other.put("c", 3);
+
+        EnumerableMap<String, Integer> ofResult = EnumerableMap.of(plain("ab")).mergeWith(other);
+        EnumerableMap<String, Integer> adoptResult =
+                EnumerableMap.adopt(recording("ab")).mergeWith(other);
+
+        assertEquals(expected, ofResult);
+        assertEquals(Arrays.asList("a", "b", "c"), new ArrayList<>(ofResult.keySet()));
+        assertEquals(expected, adoptResult);
+        assertEquals(Arrays.asList("a", "b", "c"), new ArrayList<>(adoptResult.keySet()));
+    }
+
+    @Test
+    void unionLetsThisMapWinOnAnOfMapAndAnAdoptedMap() {
+        Map<String, Integer> expected = new LinkedHashMap<>();
+        expected.put("a", 1);
+        expected.put("b", 2);
+        expected.put("c", 3);
+        Map<String, Integer> other = new LinkedHashMap<>();
+        other.put("b", 20);
+        other.put("c", 3);
+
+        EnumerableMap<String, Integer> ofResult = EnumerableMap.of(plain("ab")).union(other);
+        EnumerableMap<String, Integer> adoptResult =
+                EnumerableMap.adopt(recording("ab")).union(other);
+
+        assertEquals(expected, ofResult);
+        assertEquals(Arrays.asList("a", "b", "c"), new ArrayList<>(ofResult.keySet()));
+        assertEquals(expected, adoptResult);
+        assertEquals(Arrays.asList("a", "b", "c"), new ArrayList<>(adoptResult.keySet()));
     }
 
     @Test
