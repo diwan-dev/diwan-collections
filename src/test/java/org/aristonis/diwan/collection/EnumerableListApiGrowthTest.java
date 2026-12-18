@@ -179,8 +179,13 @@ class EnumerableListApiGrowthTest {
     @Test
     void excludedNamesAreNotPublicOnEnumerableList() {
         List<String> publicNames = publicMethodNames(EnumerableList.class);
+        List<String> jdkListNames = publicMethodNames(List.class);
 
         for (String name : EXCLUDED_NAMES) {
+            // JDK List methods vary by JDK version, so a name the running JDK defines is skipped.
+            if (jdkListNames.contains(name)) {
+                continue;
+            }
             assertFalse(publicNames.contains(name), name + " is public");
         }
     }
