@@ -210,6 +210,8 @@ Never:
 - Override a change method in an `AbstractEnumerableList` subclass. They are `final`.
 - Rely on a `null` element being returned as an `Optional` value: `Optional` results are empty for a
   null element, while `firstOrFail` and `sole` return it as `null`.
+- Call `Map.merge` (or `put`, `putAll`, `putIfAbsent`) on an `EnumerableMap` to combine maps. It is
+  read-only and throws; use `mergeWith` (the other map wins) or `union` (this map wins).
 - Put secrets or personal data in an issue or a report.
 
 ## Docs
