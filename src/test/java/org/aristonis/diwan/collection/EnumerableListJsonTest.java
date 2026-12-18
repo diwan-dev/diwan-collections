@@ -26,7 +26,7 @@ import org.aristonis.diwan.contracts.support.Arrayable;
 import org.aristonis.diwan.contracts.support.JsonEncoder;
 import org.aristonis.diwan.contracts.support.Jsonable;
 import org.aristonis.diwan.contracts.support.exception.DiwanContractsJsonTooDeepException;
-import org.aristonis.diwan.contracts.testing.JsonableContract;
+import org.aristonis.diwan.contracts.testing.support.JsonableContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 

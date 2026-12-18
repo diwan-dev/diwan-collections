@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.List;
 import org.aristonis.diwan.contracts.testing.ContractCheck;
-import org.aristonis.diwan.contracts.testing.JsonEncoderContract;
+import org.aristonis.diwan.contracts.testing.support.JsonEncoderContract;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
