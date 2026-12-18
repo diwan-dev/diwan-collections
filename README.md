@@ -198,7 +198,8 @@ tests: `reduce` and `every`.
 `Arr` reads, writes and removes values in nested maps and lists by dot path. `Arr.get(root, path,
 fallback)` returns the value at the path, or the fallback when a segment is missing, and `Arr.set`
 returns a new tree with the value changed. `Arr.dataGet` reads with a `*` wildcard, which collects
-the value of the path from every item of a list.
+the value of the path from every item of a list. `Arr.dataFill` writes a value only where the path
+is missing, and `Arr.dataForget` removes the value at the path.
 
 ```java
 import java.util.List;
@@ -217,7 +218,7 @@ Object names = Arr.dataGet(users, "*.name", null);        // [Ada, Grace]
 
 - A string path is always split on every dot. An empty path or an empty segment (such as `a..b`)
   throws `PATH_MALFORMED`. A key that holds a dot is reached only with a segment list, such as
-  `List.of("a.b")` in `Arr.dataGet` or `Arr.dataSet`.
+  `List.of("a.b")` in `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` or `Arr.dataForget`.
 - A stored `null` is a present value, so the fallback is not used for it.
 - A fallback is returned as it is. A `Supplier` given as the fallback is never called.
 - `Arr.set` copies only the nodes on the path and shares the rest with the input, so do not change
@@ -250,8 +251,8 @@ The eighteen codes are in `DiwanCollectionsErrorCode`:
 - `SCALE_TOO_SMALL`: a scale of `percentage`, `percentageDecimal` or `sumDecimal` is below 0 (context key `scale`).
 - `PATH_VALUE_TYPE_MISMATCH`: a value at a path is not the type `getAs` expects (context keys
   `member`, `expected` and `actual`).
-- `EMPTY_PATH`: the segment list passed to `Arr.dataGet` or `Arr.dataSet` is empty (context key
-  `member`).
+- `EMPTY_PATH`: the segment list passed to `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` or
+  `Arr.dataForget` is empty (context key `member`).
 - `PATH_MALFORMED`: a path is empty or has an empty segment (context keys `member` and
   `position`, the segment index).
 - `PATH_SET_CONFLICT`: a write meets a scalar or a stored `null` before its last segment, or a list

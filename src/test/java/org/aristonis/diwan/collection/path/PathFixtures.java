@@ -1,24 +1,30 @@
 // --- about start ---
 // desc: Nested maps and lists, a deep read-only copy, a counting map and probes that the
 //   path tests share.
-// outline: map, list, frozen, deepCopyOf, CountingMap, Exploding, Plain, assertReadOnly
+// outline: map, list, frozen, deepCopyOf, CountingMap, Exploding, Plain, assertReadOnly,
+//   assertFullyReadOnly
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.function.Executable;
 
 public final class PathFixtures {
 
     private static final String READ_ONLY_MESSAGE = "read-only";
+    private static final String NON_EMPTY_MESSAGE = "a probed node must not be empty";
 
     private PathFixtures() {
     }
@@ -251,9 +257,79 @@ public final class PathFixtures {
         }
     }
 
-    private static void assertRejected(org.junit.jupiter.api.function.Executable change) {
+    /**
+     * Asserts that a non-empty map or list rejects every change its type has. The node's own
+     * changes throw an unsupported-operation error that carries the message {@code read-only}.
+     * Its views throw an unsupported-operation error, with or without a message. Any other value
+     * is ignored.
+     *
+     * @param node the value to probe; a map or a list must not be empty
+     */
+    @SuppressWarnings("unchecked")
+    public static void assertFullyReadOnly(Object node) {
+        if (node instanceof Map) {
+            Map<String, Object> map = (Map<String, Object>) node;
+            assertFalse(map.isEmpty(), NON_EMPTY_MESSAGE);
+            probeMap(map);
+        } else if (node instanceof List) {
+            List<Object> list = (List<Object>) node;
+            assertFalse(list.isEmpty(), NON_EMPTY_MESSAGE);
+            probeList(list);
+        }
+    }
+
+    private static void probeMap(Map<String, Object> map) {
+        String firstKey = map.keySet().iterator().next();
+        assertRejected(() -> map.put("k", "v"));
+        assertRejected(() -> map.remove("k"));
+        assertRejected(() -> map.putAll(Collections.<String, Object>emptyMap()));
+        assertRejected(map::clear);
+        assertRejected(() -> map.putIfAbsent("k", "v"));
+        assertRejected(() -> map.replaceAll((key, value) -> value));
+        assertRejected(() -> map.merge("k", "v", (old, added) -> added));
+        assertRejected(() -> map.compute("k", (key, value) -> "v"));
+        assertViewRejected(() -> map.keySet().remove(firstKey));
+        assertViewRejected(() -> map.values().clear());
+        assertViewRejected(() -> map.entrySet().clear());
+        assertViewRejected(() -> {
+            Iterator<Map.Entry<String, Object>> entries = map.entrySet().iterator();
+            entries.next();
+            entries.remove();
+        });
+        assertViewRejected(() -> map.entrySet().iterator().next().setValue("v"));
+    }
+
+    private static void probeList(List<Object> list) {
+        assertRejected(() -> list.add("v"));
+        assertRejected(() -> list.add(0, "v"));
+        assertRejected(() -> list.addAll(Collections.singletonList("v")));
+        assertRejected(() -> list.set(0, "v"));
+        assertRejected(() -> list.remove(0));
+        assertRejected(() -> list.remove((Object) "v"));
+        assertRejected(list::clear);
+        assertRejected(() -> list.sort(null));
+        assertRejected(() -> list.replaceAll(item -> item));
+        assertRejected(() -> list.removeIf(item -> true));
+        assertViewRejected(() -> list.subList(0, 1).clear());
+        assertViewRejected(() -> {
+            Iterator<Object> items = list.iterator();
+            items.next();
+            items.remove();
+        });
+        assertViewRejected(() -> {
+            ListIterator<Object> items = list.listIterator();
+            items.next();
+            items.set("v");
+        });
+    }
+
+    private static void assertRejected(Executable change) {
         UnsupportedOperationException thrown =
                 assertThrows(UnsupportedOperationException.class, change);
         assertEquals(READ_ONLY_MESSAGE, thrown.getMessage());
+    }
+
+    private static void assertViewRejected(Executable change) {
+        assertThrows(UnsupportedOperationException.class, change);
     }
 }

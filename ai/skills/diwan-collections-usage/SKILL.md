@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -129,7 +129,7 @@ empty segment (`a..b`, `.a`, `a.`) throws `PATH_MALFORMED`.
 - Read: `Arr.get(root, path, fallback)`, `Arr.getAs(root, path, Type.class)` (an `Optional`),
   `Arr.has(root, path)` and `Arr.has(root, paths)` (true only when every path is present).
   A key that holds a dot cannot be reached with `get` or `has`; use the segment-list form of
-  `dataGet` or `dataSet`.
+  `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` or `Arr.dataForget`.
 - Write: `Arr.set(root, path, value)` and `Arr.forget(root, path)` return a new read-only map or
   list of the same kind as the root; the input is not changed. Only the nodes on the path are
   copied, so do not change the input afterwards. A caller map stays a map and a caller list stays a
@@ -149,6 +149,14 @@ empty segment (`a..b`, `.a`, `a.`) throws `PATH_MALFORMED`.
   a `List<String>` of segments, so a segment may hold a dot; an empty list throws `EMPTY_PATH`.
   A literal key named `*` cannot be named. `dataSet` with a null root starts a new map; a scalar
   root throws `PATH_SET_CONFLICT`.
+- Fill and remove: `Arr.dataFill(root, path, value)` writes the value only where the last segment
+  is missing; a stored `null`, `0`, `""` and `false` count as present and are kept. A scalar or a
+  stored `null` in the way throws `PATH_SET_CONFLICT`. `Arr.dataForget(root, path)` removes the
+  value at the last segment; on a list the later elements shift down by one. Both take a
+  `List<String>` of segments and accept `*` (every element), and both return a new read-only map or
+  list without changing the input. A bare `*` at the end does nothing in `dataFill` and
+  `dataForget`. When nothing is filled or removed, the result is the root itself for a node the
+  library copied, or a read-only copy for a plain JDK map or list; a `null` root with nothing to write stays `null`.
 - `EnumerableList.wrap(value)` gives a one-element list, an empty list for `null`, and holds a
   `List` argument as one element (call `of` to spread it).
 - Not offered: reading by getter, by array or by `Set`.
@@ -216,7 +224,7 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `SUM_OVERFLOW` | the exact total of `sum` is outside the long range | none |
 | `SCALE_TOO_SMALL` | `sumDecimal`, `percentage` or `percentageDecimal` gets a scale below 0 | `scale` |
 | `PATH_VALUE_TYPE_MISMATCH` | `Arr.getAs` finds a value of another type than the one asked for | `member`, `expected`, `actual` |
-| `EMPTY_PATH` | `Arr.dataGet` or `Arr.dataSet` gets an empty segment list | `member` |
+| `EMPTY_PATH` | `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` or `Arr.dataForget` gets an empty segment list | `member` |
 | `PATH_MALFORMED` | an `Arr` path is empty or has an empty segment | `member`, `position` |
 | `PATH_SET_CONFLICT` | a write meets a scalar or a stored `null` before its last segment, or a list index above the size or not an index | `member`, `position`, `actual` |
 | `PATH_KEY_NOT_SEGMENT` | `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot | `member`, `depth` |
@@ -634,8 +642,8 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
 - On Android, API 28 and later is supported. Nothing else is needed: the library has no
   dependencies besides diwan-contracts and no reflection.
 - Paths: a stored `null` is present (`get` returns `null`, `has` is true); only a node that cannot
-  be read is missing. `set`, `forget` and `dataSet` never change the input but share its untouched
-  branches, so do not change the input afterwards. `getAs` with the wrong type throws
+  be read is missing. `set`, `forget`, `dataSet`, `dataFill` and `dataForget` never change the
+  input but share its untouched branches, so do not change the input afterwards. `getAs` with the wrong type throws
   `PATH_VALUE_TYPE_MISMATCH`; an empty path or empty segment throws `PATH_MALFORMED`; an empty
   segment list throws `EMPTY_PATH`; a write through a scalar or stored `null` throws
   `PATH_SET_CONFLICT`.

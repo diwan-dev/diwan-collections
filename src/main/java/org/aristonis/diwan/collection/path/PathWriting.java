@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Writes a nested map or list by path into a copy, keeps the type of every caller node,
 //     fails when a path meets a value it cannot write into, and leaves the input unchanged.
-// outline: Origin, Draft, newMapDraft, draftOf, put, nodeOf, rootOf, set, dataSet, forget
+// outline: Origin, Draft, newMapDraft, draftOf, rootDraft, put, putEvery, nodeOf, rootOf, set,
+//     dataSet, dataFill, unchanged, forget, remove, removeEntry
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -117,38 +118,54 @@ final class PathWriting {
      */
     static void put(Draft node, List<String> segments, Object value,
             Predicate<String> isWildcard, String member) {
-        put(node, segments, 0, value, isWildcard, member);
+        put(node, segments, 0, value, isWildcard, member, true);
     }
 
     private static void put(Draft node, List<String> segments, int position, Object value,
-            Predicate<String> isWildcard, String member) {
+            Predicate<String> isWildcard, String member, boolean overwrite) {
         String segment = segments.get(position);
         boolean isLast = position == segments.size() - 1;
         if (isWildcard.test(segment)) {
-            putEvery(node, segments, position, value, isWildcard, member);
+            putEvery(node, segments, position, value, isWildcard, member, overwrite);
             return;
         }
         String key = keyOf(node, segment, position, member);
         if (isLast) {
-            node.entries.put(key, value);
+            if (overwrite || !node.entries.containsKey(key)) {
+                node.entries.put(key, value);
+            }
+            return;
+        }
+        if (!overwrite && isChildFilled(node, key, segments, position + 1)) {
             return;
         }
         Draft child = childDraft(node, key, position + 1, member);
-        put(child, segments, position + 1, value, isWildcard, member);
+        put(child, segments, position + 1, value, isWildcard, member, overwrite);
     }
 
     private static void putEvery(Draft node, List<String> segments, int position, Object value,
-            Predicate<String> isWildcard, String member) {
+            Predicate<String> isWildcard, String member, boolean overwrite) {
         boolean isLast = position == segments.size() - 1;
         for (Map.Entry<Object, Object> entry : node.entries.entrySet()) {
             if (isLast) {
-                entry.setValue(value);
+                if (overwrite) {
+                    entry.setValue(value);
+                }
+                continue;
+            }
+            if (!overwrite && PathWalk.isFilled(entry.getValue(), segments, position + 1)) {
                 continue;
             }
             Draft child = containerDraft(entry.getValue(), position + 1, member);
             entry.setValue(child);
-            put(child, segments, position + 1, value, isWildcard, member);
+            put(child, segments, position + 1, value, isWildcard, member, overwrite);
         }
+    }
+
+    private static boolean isChildFilled(Draft node, String key, List<String> segments,
+            int position) {
+        return node.entries.containsKey(key)
+                && PathWalk.isFilled(node.entries.get(key), segments, position);
     }
 
     private static String keyOf(Draft node, String segment, int position, String member) {
@@ -244,17 +261,74 @@ final class PathWriting {
      *         cannot write into
      */
     static Object dataSet(Object root, List<String> segments, Object value) {
-        Draft draft;
-        if (root == null) {
-            draft = newMapDraft();
-        } else if (root instanceof Map || root instanceof List) {
-            draft = draftOf(root);
-        } else {
-            throw new DiwanCollectionsPathSetConflictException(
-                    PathGrammar.MEMBER_DATA_SET, 0, typeName(root));
-        }
+        Draft draft = rootDraft(root, PathGrammar.MEMBER_DATA_SET);
         put(draft, segments, value, WILDCARD, PathGrammar.MEMBER_DATA_SET);
         return nodeOf(draft);
+    }
+
+    /**
+     * Writes a value at a path of a copy of a root node only where the last segment is missing,
+     * where the segment {@code "*"} stands for every entry of the node it is applied to. An entry
+     * counts as present when its node contains the key, so a stored {@code null} is kept. The
+     * path is read once first: when nothing is missing no draft is opened and the root comes back
+     * by the no-op rule, and a branch that needs no write is never copied. A {@code null} root
+     * whose first segment is {@code "*"} gives {@code null}.
+     *
+     * @param root the map or list to copy, left unchanged, or {@code null}
+     * @param segments the path segments, at least one
+     * @param value the value to store where the last segment is missing
+     * @return an {@link EnumerableMap} or an {@link EnumerableList} with the value written, the
+     *     root itself or a read-only copy of it when nothing is missing, or {@code null}
+     * @throws DiwanCollectionsPathSetConflictException when the root is a scalar or the path
+     *     meets a value it cannot write into
+     */
+    static Object dataFill(Object root, List<String> segments, Object value) {
+        if (root == null && PathGrammar.WILDCARD.equals(segments.get(0))) {
+            return null;
+        }
+        if (PathWalk.isFilled(root, segments, 0)) {
+            return unchanged(root);
+        }
+        Draft draft = rootDraft(root, PathGrammar.MEMBER_DATA_FILL);
+        put(draft, segments, 0, value, WILDCARD, PathGrammar.MEMBER_DATA_FILL, false);
+        return nodeOf(draft);
+    }
+
+    /**
+     * Gives the result of a write that changed nothing: a library node comes back as itself and
+     * a plain map or list as a read-only copy.
+     *
+     * @param root the node the write started from, a map or a list
+     * @return the same {@link EnumerableMap} or {@link EnumerableList}, or a read-only copy; a
+     *     scalar root is returned as it is
+     */
+    static Object unchanged(Object root) {
+        if (root instanceof Map<?, ?> map) {
+            return EnumerableMap.of(map);
+        }
+        if (root instanceof List<?> list) {
+            return EnumerableList.of(list);
+        }
+        return root;
+    }
+
+    /**
+     * Opens the root of a data write: a {@code null} root starts as an empty map, a map or a
+     * list is copied once and a scalar is refused.
+     *
+     * @param root the map or list to open, or {@code null}
+     * @param member the name of the operation, reported when the root is refused
+     * @return the draft of the root
+     * @throws DiwanCollectionsPathSetConflictException when the root is a scalar
+     */
+    private static Draft rootDraft(Object root, String member) {
+        if (root == null) {
+            return newMapDraft();
+        }
+        if (PathWalk.isContainer(root)) {
+            return draftOf(root);
+        }
+        throw new DiwanCollectionsPathSetConflictException(member, 0, typeName(root));
     }
 
     /**
@@ -288,7 +362,13 @@ final class PathWriting {
         remove(child, segments, position + 1);
     }
 
-    private static void removeEntry(Draft node, String segment) {
+    /**
+     * Removes one entry of a draft; on a list draft the later indexes move down by one.
+     *
+     * @param node the draft to change
+     * @param segment the key, or the canonical index for a list draft
+     */
+    static void removeEntry(Draft node, String segment) {
         node.entries.remove(segment);
         if (node.origin != Origin.LIST) {
             return;

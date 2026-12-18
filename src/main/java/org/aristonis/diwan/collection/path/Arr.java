@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: The path helpers: read, write, remove, flatten and expand nested maps and lists by path,
 //     with one walk rule, strict path errors and writes that never change their input.
-// outline: get, getAs, has, set, forget, dot, undot, dataGet, dataSet
+// outline: get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill (string path and
+//     segment list), dataForget (string path and segment list)
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -36,12 +37,14 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsPathValueTypeMis
  * one key, so a key that holds a dot cannot be named by a {@code String} path. An empty path or
  * an empty segment, as in {@code "a..b"} or {@code "a."}, throws a
  * {@link DiwanCollectionsException} with {@code PATH_MALFORMED}, kind {@code USAGE}. The
- * segment-list forms of {@link #dataGet(Object, List, Object)} and
- * {@link #dataSet(Object, List, Object)} take the segments as given, so a segment may be empty or
+ * segment-list forms of {@link #dataGet(Object, List, Object)},
+ * {@link #dataSet(Object, List, Object)}, {@link #dataFill(Object, List, Object)} and
+ * {@link #dataForget(Object, List)} take the segments as given, so a segment may be empty or
  * hold a dot, and an empty list throws {@code EMPTY_PATH}, kind {@code USAGE}.
  *
  * <p><b>Null versus missing.</b> A stored {@code null} is a present value. A path is missing only
- * when a segment has no node to read.
+ * when a segment has no node to read. For {@code dataFill} a stored {@code null} at the last
+ * segment is present too, so it is kept and never filled.
  *
  * <p><b>Fallback.</b> A fallback is a plain value. A {@link java.util.function.Supplier} given as
  * a fallback is returned as it is and never called.
@@ -53,17 +56,26 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsPathValueTypeMis
  * index equal to the size appends; a larger index or a segment that is not an index throws
  * {@code PATH_SET_CONFLICT}, kind {@code DATA}. A scalar or a stored {@code null} in the way of a
  * write throws {@code PATH_SET_CONFLICT} too and nothing changes, while a write at the last
- * segment replaces the value found there.
+ * segment replaces the value found there. {@code dataFill} writes only where the last segment is
+ * missing and keeps every present value, and {@code dataForget} removes the value at the last
+ * segment; removing a list element shifts the later indexes down by one. A missing parent that a
+ * write creates counts as a write, also when the last segment is then not written. When nothing
+ * is written or removed, the result is the same instance only for a node the library copied; an
+ * adopt view and a plain JDK {@link Map} or {@link List} come back as a read-only copy, a
+ * {@code null} root stays {@code null}, and {@code dataForget} returns a scalar root as it is.
  *
  * <p><b>Shape rule.</b> A node that Arr creates for a missing entry is a list only when its keys
  * are the indexes {@code 0} to {@code n-1} in order, with {@code n} at least 1, and a map
  * otherwise.
  *
- * <p><b>Wildcard.</b> In {@code dataGet} and {@code dataSet}, a segment equal to {@code *} stands
- * for every element of a map or list. A read gives a list of the per-element results, with
- * {@code null} for an element whose rest of the path is missing, and a second {@code *}
- * collapses the lists. A write reaches every element; a value that is not a map or a list in the
- * way throws {@code PATH_SET_CONFLICT}, and a missing target becomes an empty map.
+ * <p><b>Wildcard.</b> In {@code dataGet}, {@code dataSet}, {@code dataFill} and
+ * {@code dataForget}, a segment equal to {@code *} stands for every element of a map or list. A
+ * read gives a list of the per-element results, with {@code null} for an element whose rest of
+ * the path is missing, and a second {@code *} collapses the lists. A write reaches every
+ * element; a value that is not a map or a list in the way throws {@code PATH_SET_CONFLICT}, and
+ * a missing target becomes an empty map. {@code dataForget} never throws on structure and leaves
+ * such an entry as it is. A bare {@code *} as the last segment does nothing in {@code dataFill}
+ * and {@code dataForget}.
  *
  * <p><b>Order.</b> The source order of a {@link java.util.HashMap} is unspecified, so the order
  * of a result built from one is unspecified too.
@@ -120,9 +132,9 @@ public final class Arr {
      * @return the value, or an empty {@link Optional} for a missing path or a stored {@code null}
      * @throws NullPointerException if {@code root}, {@code path} or {@code type} is {@code null}
      * @throws DiwanCollectionsPathMalformedException if {@code path} is empty or
-     *     has an empty segment, and DiwanCollectionsPathValueTypeMismatchException if the value is
-     *     not an
-     *     instance of the requested type
+     *     has an empty segment
+     * @throws DiwanCollectionsPathValueTypeMismatchException if the value is not an instance of
+     *     the requested type
      */
     public static <T> Optional<T> getAs(Map<String, ?> root, String path, Class<T> type) {
         Objects.requireNonNull(root, "root");
@@ -380,13 +392,170 @@ public final class Arr {
      * @param value the value to store, may be {@code null}
      * @return a new read-only map or list with the value written
      * @throws NullPointerException if {@code segments} or one of its elements is {@code null}
-     * @throws DiwanCollectionsEmptyPathException if {@code segments} is empty, and
-     *     DiwanCollectionsPathSetConflictException if the root is a scalar, a scalar or a stored
-     *     {@code null} is in the way, a list index is larger than the size or a segment on a list
-     *     is not an index
+     * @throws DiwanCollectionsEmptyPathException if {@code segments} is empty
+     * @throws DiwanCollectionsPathSetConflictException if the root is a scalar, if a
+     *     scalar or a stored {@code null} is in the way, if a list index is larger than the size,
+     *     or if a segment on a list is not an index
      */
     public static Object dataSet(Object root, List<String> segments, Object value) {
         return PathWriting.dataSet(
                 root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_SET), value);
+    }
+
+    /**
+     * Writes a value at a dot path of a copy of a node, only where the last segment is missing.
+     *
+     * <p>The path is split on the dot. The {@code *} segment stands for every entry of a map or
+     * list, so {@code rows.*.k} fills {@code k} only in the rows that lack it. A {@code *} at the
+     * end writes nothing. An entry that is present is kept: a stored {@code null} and every falsy
+     * value such as {@code 0}, an empty string, {@code false}, an empty list and an empty map
+     * count as present. A missing parent is created as an empty map. A {@code null} root starts
+     * as an empty map, except that a {@code null} root whose first segment is {@code *} gives
+     * {@code null}. A scalar root throws. A caller map stays a map and a caller list stays a
+     * list. On a list, a segment that is a canonical index below the size names an element, the
+     * size itself appends, and any other segment throws. A {@code *} on a list stands only for
+     * the elements that exist and never appends.
+     *
+     * <p>The path is read once before anything is written, to find out whether anything is
+     * missing. A missing parent counts as a write: a fill creates a missing parent before a
+     * {@code *}, so {@code dataFill} on an empty map with {@code foo.*.bar} gives
+     * {@code {foo={}}}, as {@code dataSet} does. Only a path that meets nothing missing returns
+     * the no-op result: the call writes nothing and opens no copy, a node the library copied
+     * comes back as itself, and an adopt view or a plain JDK map or list comes back as a new
+     * read-only copy. A branch that needs no write is never copied.
+     *
+     * <p>The result is a new read-only map or list. The input is left unchanged, also when the
+     * call throws, and every untouched branch is the same object as in the input, so the input
+     * must not be changed afterwards. The value is stored as given, so under a {@code *} the one
+     * instance lands in every entry that lacks the leaf; pass an immutable value when the rows
+     * must not share it.
+     *
+     * @param root the node to copy, may be {@code null}, left unchanged
+     * @param path the dot path
+     * @param value the value to store where the last segment is missing, may be {@code null}
+     * @return a new read-only map or list with the value written, the root itself or a read-only
+     *     copy of it when nothing is missing, or {@code null} for a {@code null} root whose
+     *     first segment is {@code *}
+     * @throws NullPointerException if {@code path} is {@code null}
+     * @throws DiwanCollectionsPathMalformedException if {@code path} is empty or has an empty
+     *     segment
+     * @throws DiwanCollectionsPathSetConflictException if the root is a scalar, if a
+     *     scalar or a stored {@code null} is in the way, if a list index is larger than the size,
+     *     or if a segment on a list is not an index
+     */
+    public static Object dataFill(Object root, String path, Object value) {
+        Objects.requireNonNull(path, "path");
+        return PathWriting.dataFill(
+                root, PathGrammar.split(path, PathGrammar.MEMBER_DATA_FILL), value);
+    }
+
+    /**
+     * Writes a value at a path of segments of a copy of a node, only where the last segment is
+     * missing.
+     *
+     * <p>The segments are taken as given and never split again, so a segment may be empty or hold
+     * a dot: {@code ["a.b"]} names the one flat key {@code a.b}, where the string path
+     * {@code "a.b"} names {@code b} inside {@code a}. A segment equal to {@code *} stands for
+     * every entry of a map or list, and a {@code *} at the end writes nothing. An entry that is
+     * present is kept, a stored {@code null} and every falsy value included. A missing parent is
+     * created as an empty map. A {@code null} root starts as an empty map, except that a
+     * {@code null} root whose first segment is {@code *} gives {@code null}. A scalar root
+     * throws. A caller map stays a map and a caller list stays a list.
+     *
+     * <p>The path is read once before anything is written, as in the string form. Only a path
+     * that meets nothing missing returns the no-op result: a node the library copied comes back
+     * as itself, and an adopt view or a plain JDK map or list comes back as a new read-only
+     * copy.
+     *
+     * <p>The result is a new read-only map or list. The input is left unchanged, also when the
+     * call throws, and every untouched branch is the same object as in the input, so the input
+     * must not be changed afterwards. The value is stored as given, so under a {@code *} the one
+     * instance lands in every entry that lacks the leaf; pass an immutable value when the rows
+     * must not share it. A {@code *} on a list stands only for the elements that exist and never
+     * appends.
+     *
+     * @param root the node to copy, may be {@code null}, left unchanged
+     * @param segments the path segments, at least one
+     * @param value the value to store where the last segment is missing, may be {@code null}
+     * @return a new read-only map or list with the value written, the root itself or a read-only
+     *     copy of it when nothing is missing, or {@code null} for a {@code null} root whose
+     *     first segment is {@code *}
+     * @throws NullPointerException if {@code segments} or one of its elements is {@code null}
+     * @throws DiwanCollectionsEmptyPathException if {@code segments} is empty
+     * @throws DiwanCollectionsPathSetConflictException if the root is a scalar, if a
+     *     scalar or a stored {@code null} is in the way, if a list index is larger than the size,
+     *     or if a segment on a list is not an index
+     */
+    public static Object dataFill(Object root, List<String> segments, Object value) {
+        return PathWriting.dataFill(
+                root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_FILL), value);
+    }
+
+    /**
+     * Removes the value at a dot path of a copy of a node.
+     *
+     * <p>The path is split on the dot. The last segment names a map key or a list index, and a
+     * stored {@code null} is removed like any other value. Removing a list element shifts the
+     * later elements down by one, so the list stays a list with no hole. The {@code *} segment
+     * stands for every entry of a map or list: with more segments after it the rest of the path
+     * is applied to every entry, and a {@code *} at the end removes nothing. An entry that is
+     * not a map or list, or where the rest of the path finds nothing, stays as it is.
+     *
+     * <p>Nothing to remove is a silent no-op and never throws on structure: a {@code null} or
+     * scalar root, a scalar or a stored {@code null} in the middle of the path, a missing key, a
+     * list index that is not canonical or lies past the end, and an empty node under a
+     * {@code *}. The no-op result is the root itself when it is a node the library copied, a
+     * new read-only copy when it is an adopt view or a plain JDK map or list, {@code null} for a
+     * {@code null} root and the scalar itself for a scalar root.
+     *
+     * <p>The result is a new read-only map or list. The input is left unchanged and every
+     * untouched branch is the same object as in the input, so the input must not be changed
+     * afterwards.
+     *
+     * @param root the node to copy, may be {@code null}, left unchanged
+     * @param path the dot path
+     * @return a new read-only map or list without the value, the root itself or a read-only copy
+     *     of it when nothing was removed, {@code null} for a {@code null} root, or a scalar root
+     *     as it is
+     * @throws NullPointerException if {@code path} is {@code null}
+     * @throws DiwanCollectionsPathMalformedException if {@code path} is empty or has an empty
+     *     segment
+     */
+    public static Object dataForget(Object root, String path) {
+        Objects.requireNonNull(path, "path");
+        return PathRemoval.dataForget(
+                root, PathGrammar.split(path, PathGrammar.MEMBER_DATA_FORGET));
+    }
+
+    /**
+     * Removes the value at a path of segments of a copy of a node.
+     *
+     * <p>The segments are taken as given and never split again, so a segment may be empty or hold
+     * a dot: {@code ["a.b"]} names the one flat key {@code a.b}, where the string path
+     * {@code "a.b"} names {@code b} inside {@code a}. A segment equal to {@code *} stands for
+     * every entry of a map or list, and a {@code *} at the end removes nothing. The last segment
+     * names a map key or a list index, a stored {@code null} is removed like any other value,
+     * and removing a list element shifts the later elements down by one.
+     *
+     * <p>Nothing to remove is a silent no-op and never throws on structure, as in the string
+     * form. The no-op result is the root itself when it is a node the library copied, a new
+     * read-only copy when it is an adopt view or a plain JDK map or list, {@code null} for a
+     * {@code null} root and the scalar itself for a scalar root.
+     *
+     * <p>The result is a new read-only map or list. The input is left unchanged, also when the
+     * call throws, and every untouched branch is the same object as in the input, so the input
+     * must not be changed afterwards.
+     *
+     * @param root the node to copy, may be {@code null}, left unchanged
+     * @param segments the path segments, at least one
+     * @return a new read-only map or list without the value, the root itself or a read-only copy
+     *     of it when nothing was removed, {@code null} for a {@code null} root, or a scalar root
+     *     as it is
+     * @throws NullPointerException if {@code segments} or one of its elements is {@code null}
+     * @throws DiwanCollectionsEmptyPathException if {@code segments} is empty
+     */
+    public static Object dataForget(Object root, List<String> segments) {
+        return PathRemoval.dataForget(
+                root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_FORGET));
     }
 }

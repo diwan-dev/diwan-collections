@@ -2,7 +2,7 @@
 // desc: Reads a nested map or list by dot path: the step rule, the typed read and the wildcard
 //     read. PathGrammar splits the path; this class only walks it.
 // outline: step, indexKeyed, entriesOf, find, has, hasAll, readAs, boxed, walk, checked,
-//     copyNonNull, dataGet
+//     copyNonNull, dataGet, isFilled, isContainer
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -86,6 +86,54 @@ final class PathWalk {
             return indexKeyed(list);
         }
         return new LinkedHashMap<>();
+    }
+
+    /**
+     * Tells whether a fill of a path would write nothing into a node, reading it only. A plain
+     * segment is filled when the entry exists, a stored {@code null} counting as present, and
+     * the rest of the path is filled in it. A wildcard before the last segment is filled when
+     * every entry of the node is filled for the rest of the path; a wildcard at the last
+     * segment is filled when the node is a map or a list. A node that is neither, such as a
+     * scalar or a stored {@code null}, is never filled, so the write that follows reports the
+     * conflict.
+     *
+     * @param node the node to read, may be anything
+     * @param segments the path segments, at least one
+     * @param position the index of the segment to apply to the node
+     * @return {@code true} when a fill writes nothing, {@code false} otherwise; never throws
+     */
+    static boolean isFilled(Object node, List<String> segments, int position) {
+        String segment = segments.get(position);
+        boolean isLast = position == segments.size() - 1;
+        if (PathGrammar.WILDCARD.equals(segment)) {
+            return isLast ? isContainer(node) : areEntriesFilled(node, segments, position + 1);
+        }
+        Object child = step(node, segment);
+        if (child == MISSING) {
+            return false;
+        }
+        return isLast || isFilled(child, segments, position + 1);
+    }
+
+    private static boolean areEntriesFilled(Object node, List<String> segments, int position) {
+        Collection<?> entries;
+        if (node instanceof Map<?, ?> map) {
+            entries = map.values();
+        } else if (node instanceof List<?> list) {
+            entries = list;
+        } else {
+            return false;
+        }
+        for (Object entry : entries) {
+            if (!isFilled(entry, segments, position)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static boolean isContainer(Object node) {
+        return node instanceof Map || node instanceof List;
     }
 
     /**

@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: Tests Arr.dataSet: path and segment forms, the wildcard, conflicts when a scalar or null
 //   is in the way, root rules (null starts a map, scalar throws, map and list keep their type),
-//   sharing of untouched branches and a read-only result.
+//   sharing of untouched branches and a read-only result, plus pins of today's behaviour for a
+//   map with Integer keys, an empty list under a star and the type of a created parent.
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -17,8 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.aristonis.diwan.collection.DiwanCollectionsErrorCode;
@@ -640,5 +643,90 @@ class ArrDataSetTest {
     @Test
     void nullRootStartsAMap() {
         assertEquals(map("a", 1), Arr.dataSet(null, "a", 1));
+    }
+
+    // pins of today's behaviour that later work must keep
+
+    @SuppressWarnings("unchecked")
+    private static Map<Object, Object> asObjectMap(Object node) {
+        return (Map<Object, Object>) node;
+    }
+
+    @Test
+    void integerKeyStaysAndAStringKeyIsAddedBesideIt() {
+        Map<Integer, String> inner = new HashMap<>();
+        inner.put(10, "x");
+        Map<String, Object> input = map("m", inner);
+
+        Map<String, Object> result = asMap(Arr.dataSet(input, "m.10", "d"));
+
+        Map<Object, Object> written = asObjectMap(result.get("m"));
+        assertEquals(Arrays.<Object>asList(10, "10"), new ArrayList<>(written.keySet()));
+        assertEquals("x", written.get(10));
+        assertEquals("d", written.get("10"));
+        assertEquals(1, inner.size());
+        assertEquals("x", inner.get(10));
+        assertSame(inner, input.get("m"));
+    }
+
+    @Test
+    void starOverAnIntegerKeyedScalarThrowsLikeAnyScalar() {
+        Map<Integer, String> inner = new HashMap<>();
+        inner.put(10, "x");
+        Map<String, Object> input = map("m", inner);
+        DiwanCollectionsException error =
+                assertThrows(
+                        DiwanCollectionsException.class,
+                        () -> Arr.dataSet(input, "m.*.k", "v"));
+
+        assertConflict(error, 2);
+        assertEquals(1, inner.size());
+        assertEquals("x", inner.get(10));
+    }
+
+    @Test
+    void starVisitsTheValueOfAnIntegerKeyAndKeepsTheKey() {
+        Map<Integer, Object> inner = new HashMap<>();
+        Map<String, Object> entry = map("a", 1);
+        inner.put(10, entry);
+        Map<String, Object> input = map("m", inner);
+
+        Map<String, Object> result = asMap(Arr.dataSet(input, "m.*.k", "v"));
+
+        Map<Object, Object> written = asObjectMap(result.get("m"));
+        assertEquals(Collections.<Object>singletonList(10), new ArrayList<>(written.keySet()));
+        assertEquals(map("a", 1, "k", "v"), written.get(10));
+        assertEquals(map("a", 1), entry);
+        assertSame(entry, inner.get(10));
+    }
+
+    @Test
+    void starOverAnEmptyCallerListReturnsANewEmptyReadOnlyList() {
+        List<Object> rows = new ArrayList<>();
+        Map<String, Object> input = map("rows", rows);
+
+        Map<String, Object> result = asMap(Arr.dataSet(input, "rows.*.k", "v"));
+
+        Object written = result.get("rows");
+        assertInstanceOf(EnumerableList.class, written);
+        assertNotSame(rows, written);
+        assertTrue(asList(written).isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> asList(written).add("v"));
+        assertTrue(rows.isEmpty());
+        assertSame(rows, input.get("rows"));
+    }
+
+    @Test
+    void createdParentIsAListOnlyWhenItsKeysAreZeroUpwardInOrder() {
+        Object fromZero = asMap(Arr.dataSet(map(), "a.0", "v")).get("a");
+        Object fromOne = asMap(Arr.dataSet(map(), "a.1", "v")).get("a");
+        Object fromName = asMap(Arr.dataSet(map(), "a.x", "v")).get("a");
+
+        assertInstanceOf(EnumerableList.class, fromZero);
+        assertEquals(list("v"), fromZero);
+        assertInstanceOf(EnumerableMap.class, fromOne);
+        assertEquals(map("1", "v"), fromOne);
+        assertInstanceOf(EnumerableMap.class, fromName);
+        assertEquals(map("x", "v"), fromName);
     }
 }

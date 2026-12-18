@@ -136,10 +136,12 @@ Always:
 - Expect `Arr.get` and `Arr.has` to tell a missing path from a stored `null`: only a missing path
   gets the fallback, and a stored `null` is returned as `null`. A key that holds a dot cannot be
   reached with `get` or `has`; use the segment list of `dataGet`.
-- Expect `Arr.set`, `forget`, `dot` and `undot` to leave the input unchanged; untouched branches
-  are the same objects as in the input, so do not change the input afterwards.
+- Expect `Arr.set`, `forget`, `dataFill`, `dataForget`, `dot` and `undot` to leave the input
+  unchanged; untouched branches are the same objects as in the input, so do not change the input
+  afterwards.
 - Expect a string path to split on every dot. A key that holds a dot is reached only with a
-  segment list in `Arr.dataGet` or `Arr.dataSet`, such as `List.of("a.b")`.
+  segment list in `Arr.dataGet`, `Arr.dataSet`, `Arr.dataFill` or `Arr.dataForget`, such as
+  `List.of("a.b")`.
 - Expect an empty path or an empty segment (`a..b`, `.a`, `a.`) to throw `PATH_MALFORMED`.
 - Expect a write through a scalar or a stored `null` (also `0`, `""` and `false`) to throw
   `PATH_SET_CONFLICT` and change nothing. A write at the last segment still replaces the value.
@@ -154,6 +156,13 @@ Always:
   `PATH_CYCLE` for a cycle. It handles deep nesting.
 - Expect `*` in `Arr.dataGet` and `Arr.dataSet` to read or write every element of a map or list;
   there is no way to name a literal key `*`.
+- Expect `Arr.dataFill` to write only where the last segment is missing. A stored `null`, `0`, `""`
+  and `false` count as present and are kept; a scalar or a stored `null` in the way throws
+  `PATH_SET_CONFLICT`.
+- Expect `Arr.dataForget` to remove the value at the last segment, and a later list element to
+  shift down by one. A `*` in the middle removes from every entry; a `*` at the end removes nothing.
+- Expect a fill or a removal that changes nothing to return the root itself for a node the library
+  copied, and a read-only copy for a plain JDK map or list.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
   subtype's extra members.
 - In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:

@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the public surface of Arr, the non-public path helper classes and the wrap member
-//   of EnumerableList.
+// desc: Tests the public surface of Arr (sixteen static members), the non-public path helper
+//   classes and the wrap member of EnumerableList.
 // outline: Arr shape, Arr members, helper classes, EnumerableList.wrap, path package types
 // --- about end ---
 package org.aristonis.diwan.collection.path;
@@ -39,10 +39,10 @@ class ArrApiTest {
     private static final Pattern PUBLIC_TYPE = Pattern.compile(
             "^public\\s+(final\\s+|abstract\\s+)?(class|interface|enum)\\s+(\\w+)");
 
-    private static final int ARR_METHOD_COUNT = 12;
+    private static final int ARR_METHOD_COUNT = 16;
 
     private static final List<String> HELPER_NAMES = Arrays.asList(
-            "PathWalk", "PathWriting", "PathFlattening");
+            "PathWalk", "PathWriting", "PathFlattening", "PathRemoval");
 
     private static List<Method> declaredMethods(Class<?> type) {
         return Arrays.stream(type.getDeclaredMethods())
@@ -115,7 +115,7 @@ class ArrApiTest {
     // Members
 
     @Test
-    void arrDeclaresExactlyTwelveMethodsAndAllArePublicStatic() {
+    void arrDeclaresExactlySixteenMethodsAndAllArePublicStatic() {
         List<Method> methods = declaredMethods(Arr.class);
 
         assertEquals(ARR_METHOD_COUNT, methods.size());
@@ -131,12 +131,13 @@ class ArrApiTest {
                 .map(Method::getName).collect(Collectors.toCollection(TreeSet::new));
 
         assertEquals(new TreeSet<>(Arrays.asList("get", "getAs", "has", "set", "forget", "dot",
-                "undot", "dataGet", "dataSet")), names);
+                "undot", "dataGet", "dataSet", "dataForget", "dataFill")), names);
     }
 
     @Test
-    void hasDataGetAndDataSetEachHaveTwoOverloads() {
-        for (String name : Arrays.asList("has", "dataGet", "dataSet")) {
+    void hasAndEveryDataMemberEachHaveTwoOverloads() {
+        for (String name : Arrays.asList("has", "dataGet", "dataSet", "dataForget",
+                "dataFill")) {
             assertEquals(2, declaredNamed(name).size(), name);
         }
     }
@@ -226,6 +227,33 @@ class ArrApiTest {
                 Object.class, Object.class, String.class, Object.class);
         assertSignature(declared("dataSet", Object.class, List.class, Object.class),
                 Object.class, Object.class, List.class, Object.class);
+    }
+
+    @Test
+    void dataForgetHasPathAndSegmentOverloads() throws NoSuchMethodException {
+        assertSignature(declared("dataForget", Object.class, String.class), Object.class,
+                Object.class, String.class);
+        assertSignature(declared("dataForget", Object.class, List.class), Object.class,
+                Object.class, List.class);
+    }
+
+    @Test
+    void dataFillHasPathAndSegmentOverloads() throws NoSuchMethodException {
+        assertSignature(declared("dataFill", Object.class, String.class, Object.class),
+                Object.class, Object.class, String.class, Object.class);
+        assertSignature(declared("dataFill", Object.class, List.class, Object.class),
+                Object.class, Object.class, List.class, Object.class);
+    }
+
+    @Test
+    void newSegmentOverloadsTakeAListOfString() throws NoSuchMethodException {
+        Method dataForget = declared("dataForget", Object.class, List.class);
+        Method dataFill = declared("dataFill", Object.class, List.class, Object.class);
+
+        assertEquals("java.util.List<java.lang.String>",
+                dataForget.getGenericParameterTypes()[1].getTypeName());
+        assertEquals("java.util.List<java.lang.String>",
+                dataFill.getGenericParameterTypes()[1].getTypeName());
     }
 
     @Test

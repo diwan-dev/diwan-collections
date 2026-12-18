@@ -2,7 +2,8 @@
 // desc: The dot-path grammar: the separator, the wildcard segment, the split into segments and
 //     the canonical list index, with the member names that path errors report.
 // outline: MEMBER_GET, MEMBER_GET_AS, MEMBER_HAS, MEMBER_FORGET, MEMBER_SET, MEMBER_DATA_GET,
-//     MEMBER_DATA_SET, MEMBER_DOT, MEMBER_UNDOT, SEPARATOR, WILDCARD, split, index
+//     MEMBER_DATA_SET, MEMBER_DATA_FILL, MEMBER_DATA_FORGET, MEMBER_DOT, MEMBER_UNDOT, SEPARATOR,
+//     MAX_INDEX_DIGITS, RADIX, WILDCARD, split, index
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -33,6 +34,10 @@ final class PathGrammar {
     static final String MEMBER_DATA_GET = "dataGet";
     /** Member name {@code dataSet}, reported in path errors. */
     static final String MEMBER_DATA_SET = "dataSet";
+    /** Member name {@code dataFill}, reported in path errors. */
+    static final String MEMBER_DATA_FILL = "dataFill";
+    /** Member name {@code dataForget}, reported in path errors. */
+    static final String MEMBER_DATA_FORGET = "dataForget";
     /** Member name {@code dot}, reported in path errors. */
     static final String MEMBER_DOT = "dot";
     /** Member name {@code undot}, reported in path errors. */

@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests that no Arr error carries the text of a path, a key or a stored value in its
 //   message, its context or its string form.
-// outline: one test per path error code, assertNoLeak
+// outline: one test per path error code, dataFill and dataForget errors, assertNoLeak
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -108,6 +108,51 @@ class ArrErrorPrivacyTest {
                 () -> Arr.set(map(SECRET, list(SECRET_VALUE)), "secret.5", 1));
 
         assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertNoLeak(error);
+    }
+
+    @Test
+    void dataFillConflictErrorHoldsNoKeyAndNoStoredValue() {
+        DiwanCollectionsException error = thrownBy(
+                () -> Arr.dataFill(map(SECRET, SECRET_VALUE), "secret.x", 1));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_SET_CONFLICT, error.errorCode());
+        assertNoLeak(error);
+    }
+
+    @Test
+    void dataFillMalformedPathErrorHoldsNoPathText() {
+        DiwanCollectionsException error = thrownBy(
+                () -> Arr.dataFill(map(SECRET, SECRET_VALUE), "secret..x", 1));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertNoLeak(error);
+    }
+
+    @Test
+    void dataFillEmptyPathErrorHoldsNoStoredValue() {
+        DiwanCollectionsException error = thrownBy(
+                () -> Arr.dataFill(map(SECRET, SECRET_VALUE), List.of(), 1));
+
+        assertEquals(DiwanCollectionsErrorCode.EMPTY_PATH, error.errorCode());
+        assertNoLeak(error);
+    }
+
+    @Test
+    void dataForgetMalformedPathErrorHoldsNoPathText() {
+        DiwanCollectionsException error = thrownBy(
+                () -> Arr.dataForget(map(SECRET, SECRET_VALUE), "secret..x"));
+
+        assertEquals(DiwanCollectionsErrorCode.PATH_MALFORMED, error.errorCode());
+        assertNoLeak(error);
+    }
+
+    @Test
+    void dataForgetEmptyPathErrorHoldsNoStoredValue() {
+        DiwanCollectionsException error = thrownBy(
+                () -> Arr.dataForget(map(SECRET, SECRET_VALUE), List.of()));
+
+        assertEquals(DiwanCollectionsErrorCode.EMPTY_PATH, error.errorCode());
         assertNoLeak(error);
     }
 

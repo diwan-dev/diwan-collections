@@ -57,6 +57,15 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   segment list in `dataGet` or `dataSet`. A caller map stays a map and a caller list stays a list.
   `set`, `undot` and `dataSet` create a list only for keys `0` to `n-1` in order, otherwise a map.
   Writes return a new read-only map or list and leave the input unchanged.
+- `Arr.dataFill` (two forms: a dot path, or a segment list) writes a value only where the last
+  segment is missing. A stored `null` and every falsy value count as present and are kept. A `*`
+  fans out over every element, and a `*` as the last segment writes nothing. A scalar or a stored
+  `null` in the way throws `PATH_SET_CONFLICT`.
+- `Arr.dataForget` (two forms: a dot path, or a segment list) removes the value at a path. A `*`
+  fans out over every element, and a `*` as the last segment removes nothing. Removing a list
+  element shifts the later indexes down by one. When nothing is there to remove, the result is the
+  root itself or a read-only copy of it, and a `null` or scalar root is returned as it is.
+  Both forms return a read-only result and leave the input unchanged.
 - A static method `EnumerableList.wrap(T)` that returns a one-element list, or an empty list for
   null.
 - Two error codes: `PATH_VALUE_TYPE_MISMATCH` (context keys `member`, `expected` and `actual`) and
