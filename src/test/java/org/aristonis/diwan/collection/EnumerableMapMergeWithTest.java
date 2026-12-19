@@ -211,8 +211,7 @@ class EnumerableMapMergeWithTest {
 
     @Test
     void mergeWithThrowsNullPointerExceptionNamingOtherWhenTheArgumentIsNull() {
-        // Laravel's testMergeNull (SupportCollectionTest.php:1456) treats a null argument as
-        // "no change"; here a null argument throws on purpose.
+        // A null argument is a caller error, never read as "no change".
         EnumerableMap<String, Integer> receiver = receiverOf("a", 1);
 
         NullPointerException thrown =

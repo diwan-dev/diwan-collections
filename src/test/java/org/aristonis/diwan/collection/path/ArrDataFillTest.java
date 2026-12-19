@@ -101,7 +101,7 @@ class ArrDataFillTest {
         assertNull(result.get(KEY));
     }
 
-    // plain keys, the Map form of the Laravel fill test
+    // plain keys
 
     @Test
     void writesMissingKeyAndKeepsPresentKey() {
