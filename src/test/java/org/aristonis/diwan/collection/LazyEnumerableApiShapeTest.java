@@ -36,8 +36,7 @@ class LazyEnumerableApiShapeTest {
                 .collect(Collectors.toCollection(TreeSet::new));
 
         assertEquals(EXPECTED_ABSTRACT, abstractNames,
-                "before LazyEnumerable is released, add a new abstract step to EXPECTED_ABSTRACT;"
-                        + " after its first release, a new member must be a default method");
+                "the abstract members of LazyEnumerable changed");
     }
 
     @Test

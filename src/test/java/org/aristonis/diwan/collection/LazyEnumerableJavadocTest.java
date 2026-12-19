@@ -76,7 +76,7 @@ class LazyEnumerableJavadocTest {
         assertTrue(doc.contains("is not closed does not close the source"));
         assertTrue(doc.contains("reads the whole source before"));
         assertTrue(doc.contains("adds one call level"));
-        assertTrue(doc.contains("default} method"));
+        assertTrue(doc.contains("fourteen abstract members"));
     }
 
     @Test

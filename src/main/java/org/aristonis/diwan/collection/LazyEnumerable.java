@@ -75,11 +75,10 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * level. Every other step adds one call level to each pull, so a chain of very many
  * other steps can overflow the stack.
  *
- * <p>Every member added to this interface after this release is a {@code default} method, so an
- * existing implementation keeps compiling. A class that implements this interface itself must
- * supply the fourteen abstract members ({@link #iterator()} and the thirteen steps), which need
- * the pass state of the hidden implementation;
- * to hand out a lazy view without implementing it, return {@link #from(Iterable)}.
+ * <p>A class that implements this interface itself must supply the fourteen abstract members
+ * ({@link #iterator()} and the thirteen steps), which need the pass state of the hidden
+ * implementation; to hand out a lazy view without implementing it, return
+ * {@link #from(Iterable)}.
  *
  * @param <T> the element type
  */
