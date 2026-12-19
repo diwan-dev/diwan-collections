@@ -2,7 +2,8 @@
 // desc: Tests the module descriptor: exports, hidden internal package, required modules.
 // outline: descriptorNamesTheCollectionModule, collectionPackageIsExportedUnqualified,
 // collectionExportsExactlyFivePackagesToEveryone, internalPackageIsNotExported,
-// moduleRequiresExactlyJavaBaseAndContracts, contractsRequirementIsTransitive
+// noExportedPackageSitsUnderInternal, moduleRequiresExactlyJavaBaseAndContracts,
+// contractsRequirementIsTransitive
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -35,6 +36,7 @@ class ModuleDescriptorTest {
     private static final String DESCRIPTOR_FILE = "module-info.class";
     private static final String JAVA_BASE_MODULE = "java.base";
     private static final String CONTRACTS_MODULE = "org.aristonis.diwan.contracts";
+    private static final String INTERNAL_SEGMENT = ".internal";
 
     @Test
     void descriptorNamesTheCollectionModule() throws Exception {
@@ -92,6 +94,19 @@ class ModuleDescriptorTest {
 
         // Assert
         assertFalse(exportsInternal);
+    }
+
+    @Test
+    void noExportedPackageSitsUnderInternal() throws Exception {
+        // Arrange
+        ModuleDescriptor descriptor = readOwnDescriptor();
+
+        // Act
+        boolean exportsUnderInternal = descriptor.exports().stream()
+                .anyMatch(exports -> exports.source().contains(INTERNAL_SEGMENT));
+
+        // Assert
+        assertFalse(exportsUnderInternal);
     }
 
     @Test

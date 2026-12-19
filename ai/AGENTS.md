@@ -190,6 +190,16 @@ Always:
   and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `pad`, `unique(key)`
   and `duplicates(function)` never call them. Both hooks exist only on the abstract class, not on
   the `EnumerableList` interface.
+- For a large, slow or cursor source, call `lazy()` first, then add steps (`filter`, `map`, `take`
+  and the rest of the 12) and end with `eager()`, `toList()` or `findFirst()`. `filter`, `map` and
+  `take` on a plain `Enumerable` are eager. `LazyEnumerable.times` is 1-based.
+- Expect a lazy pass to close an `AutoCloseable` source when it ends, stops early or fails;
+  `findFirst` and `isEmpty` close it, `take(0)` never opens it. A `break` out of a loop needs
+  try-with-resources; `stream()` closes with the stream; `keepOpen()` leaves closing to you.
+  A negative `take` or `skip` count reads everything first. A `Throwable` ends the pass (no
+  catch-and-continue). A close that throws a checked exception gives `SOURCE_CLOSE_FAILED`. A view
+  is not thread safe. In Kotlin, never rely on `first`, `any` or `find` to close a cursor.
+  Details: `references/lazy.md` of the usage skill.
 - Declare `RandomAccess` on an `AbstractEnumerableList` subclass only when `get` runs in constant
   time.
 - Expect `sum` to be exact; an overflow throws `SUM_OVERFLOW`. Use `sumDouble` only for IEEE

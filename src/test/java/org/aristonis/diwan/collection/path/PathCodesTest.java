@@ -36,12 +36,13 @@ class PathCodesTest {
                 .map(Enum::name)
                 .collect(Collectors.toList());
 
-        List<String> tail = names.subList(names.indexOf("SCALE_TOO_SMALL") + 1, names.size());
+        List<String> pathBlock = names.subList(names.indexOf("SCALE_TOO_SMALL") + 1,
+                names.indexOf("PATH_CYCLE") + 1);
 
         assertEquals(
                 Arrays.asList(PATH_MISMATCH_NAME, EMPTY_PATH_NAME, "PATH_MALFORMED",
                         "PATH_SET_CONFLICT", "PATH_KEY_NOT_SEGMENT", "PATH_CYCLE"),
-                tail);
+                pathBlock);
     }
 
     @Test

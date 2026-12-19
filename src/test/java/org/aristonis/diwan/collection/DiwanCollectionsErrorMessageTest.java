@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
@@ -15,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSourceCloseFailedException;
 import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.aristonis.diwan.collection.path.Arr;
 import org.aristonis.diwan.collection.path.PathFixtures;
@@ -441,5 +443,14 @@ class DiwanCollectionsErrorMessageTest {
         assertEquals(DiwanCollectionsErrorCode.EMPTY_PATH, error.errorCode());
         assertEquals(ErrorKind.USAGE, error.errorCode().kind());
         assertEquals("dataSet", error.context().get("member"));
+    }
+
+    @Test
+    void sourceCloseFailedMessageStartsWithCodeAndHidesCause() {
+        DiwanCollectionsException error =
+                new DiwanCollectionsSourceCloseFailedException(new IOException(SECRET));
+
+        assertPrefixed(error, "SOURCE_CLOSE_FAILED");
+        assertNoSecret(error);
     }
 }

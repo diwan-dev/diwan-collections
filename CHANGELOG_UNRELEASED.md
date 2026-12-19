@@ -97,8 +97,20 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `toPrettyJson()` and `toPrettyJson(JsonEncoder)`. `AbstractEnumerableList` subclasses get the same
   methods.
 - The module exports the package `org.aristonis.diwan.collection.json`.
+- `Enumerable.lazy()`, a default method that returns a `LazyEnumerable` over the same sequence.
+- `LazyEnumerable<T>`, a lazy view that reads its source one element at a time. It has the factories
+  `from(Iterable)`, `range`, `times` and `empty`; the steps `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `skip`,
+  `takeWhile`, `takeUntil`, `skipWhile` and `skipUntil`; `keepOpen()`, which stops the automatic
+  closing of the source for that chain; and `eager()`, which reads the sequence into an
+  `EnumerableList`. A negative count in `take` and `skip` gives the last `n` elements.
+- The automatic closing of an `AutoCloseable` source when a lazy chain ends, through `LazyEnumerable`.
+- Error code `SOURCE_CLOSE_FAILED` (kind `ENVIRONMENT`), thrown as
+  `DiwanCollectionsSourceCloseFailedException` when a source the chain owns fails to close. The
+  checked exception is the cause.
 
 ### Changed
+- `Enumerable` gained the default method `lazy()`. Existing implementations and callers need no
+  change, since the method has a default body.
 - `DiwanCollectionsException` is abstract, with protected constructors. The library never throws it
   directly; it throws the exception class of the code.
 - `NULL_SORT_KEY` is now also thrown by `sortKeys`, and `NULL_CALLBACK_RESULT` by `mapWithKeys`

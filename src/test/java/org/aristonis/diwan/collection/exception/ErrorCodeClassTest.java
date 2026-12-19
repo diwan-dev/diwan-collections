@@ -36,6 +36,9 @@ class ErrorCodeClassTest {
         if (type == Class.class) {
             return Object.class;
         }
+        if (type == Exception.class || type == Throwable.class) {
+            return new Exception("x");
+        }
         throw new IllegalStateException("No sample for " + type);
     }
 

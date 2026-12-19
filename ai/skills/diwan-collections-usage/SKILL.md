@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -235,13 +235,16 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `PATH_SET_CONFLICT` | a write meets a scalar or a stored `null` before its last segment, or a list index above the size or not an index | `member`, `position`, `actual` |
 | `PATH_KEY_NOT_SEGMENT` | `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot | `member`, `depth` |
 | `PATH_CYCLE` | `Arr.dot` finds a cycle in the tree | `member`, `depth` |
+| `SOURCE_CLOSE_FAILED` | a lazy view's source `close()` throws a checked exception | none |
 
-All eighteen codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
+All nineteen codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
 is the segment index and `depth` the nesting level; `actual` is the class name of the value found
 (`null` for a null value). Every `Arr` error carries only the member name, positions or depths and
 class names, never a key, path text or a value.
 
 Match on the code, not the message text.
+
+Lazy views (`lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`): read `references/lazy.md`.
 
 ## Example
 

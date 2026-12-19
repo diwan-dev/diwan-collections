@@ -20,3 +20,4 @@ diwan.collections.PATH_MALFORMED USAGE member,position
 diwan.collections.PATH_SET_CONFLICT DATA member,position,actual
 diwan.collections.PATH_KEY_NOT_SEGMENT DATA member,depth
 diwan.collections.PATH_CYCLE DATA member,depth
+diwan.collections.SOURCE_CLOSE_FAILED ENVIRONMENT -

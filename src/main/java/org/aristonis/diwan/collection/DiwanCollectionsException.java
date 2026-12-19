@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Root exception for every error the collections package throws on purpose.
-// outline: abstract class; protected constructor
+// outline: abstract class; protected constructors (without and with a cause)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -35,5 +35,23 @@ public abstract class DiwanCollectionsException extends DiwanException {
     protected DiwanCollectionsException(
             DiwanCollectionsErrorCode code, String message, Map<String, Object> context) {
         super(code, message, context);
+    }
+
+    /**
+     * Creates the exception with a cause.
+     *
+     * @param code the code that names the error
+     * @param message the human-readable description, without row values or user data
+     * @param context the values the code declares, keyed by name
+     * @param cause the failure that led to this one, or {@code null} for none
+     * @throws NullPointerException if {@code code}, {@code message}, {@code context}, or a
+     *     context key or value is {@code null}
+     * @throws IllegalArgumentException if the context keys differ from the keys of
+     *     {@code code}
+     */
+    protected DiwanCollectionsException(
+            DiwanCollectionsErrorCode code, String message, Map<String, Object> context,
+            Throwable cause) {
+        super(code, message, context, cause);
     }
 }

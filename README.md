@@ -72,6 +72,11 @@ EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::
 EnumerableList<String> fiveLetters = byLength.get(5); // [Grace]
 ```
 
+### Lazy
+
+`lazy()` on any `Enumerable` returns a `LazyEnumerable`, a view that reads its source one element
+at a time. `eager()` reads it into an `EnumerableList`.
+
 ### Factories and access
 
 Factories: `empty`, `make`, `times`, `range`.
@@ -233,7 +238,7 @@ Every error the package throws on purpose is a `DiwanCollectionsException`, so o
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The eighteen codes are in `DiwanCollectionsErrorCode`:
+The nineteen codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -262,6 +267,8 @@ The eighteen codes are in `DiwanCollectionsErrorCode`:
 - `PATH_KEY_NOT_SEGMENT`: `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot (context keys
   `member` and `depth`, the nesting level).
 - `PATH_CYCLE`: `Arr.dot` finds a cycle in the tree (context keys `member` and `depth`).
+- `SOURCE_CLOSE_FAILED`: a source that a lazy chain owns fails to close with a checked exception
+  (kind `ENVIRONMENT`; no context keys, the checked exception is the cause).
 
 Every `Arr` error carries only the member name, positions or depths and class names. It never
 carries a key, path text or a value.

@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Read-only sequence of results that turns into JDK collections.
-// outline: stream, toList, toSet, toMap, groupBy, count, isEmpty, findFirst
+// outline: stream, toList, toSet, toMap, groupBy, count, isEmpty, findFirst, lazy
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -37,6 +37,9 @@ import org.aristonis.diwan.collection.internal.ListKeying;
  * unmodifiable JDK collection that keeps {@code null} elements; {@code groupBy} returns a
  * read-only {@link EnumerableMap} of {@link EnumerableList} groups instead. The sequence itself
  * is not changed.
+ *
+ * <p>{@link #lazy()} is the one way into the lazy steps, which live on {@link LazyEnumerable}
+ * only; this interface declares no step method.
  *
  * @param <T> the element type
  */
@@ -170,5 +173,18 @@ public interface Enumerable<T> extends Iterable<T> {
     default Optional<T> findFirst() {
         java.util.Iterator<T> iterator = iterator();
         return iterator.hasNext() ? Optional.ofNullable(iterator.next()) : Optional.empty();
+    }
+
+    /**
+     * Returns a lazy view over this sequence; reads nothing.
+     *
+     * <p>The lazy steps (filter, map, take and the rest) are declared on {@link LazyEnumerable}
+     * only, never on this interface. When this sequence is {@link AutoCloseable}, the chain
+     * closes it by the rules of {@link LazyEnumerable#from(Iterable)}.
+     *
+     * @return a lazy view of this sequence; no element is read until the view is iterated
+     */
+    default LazyEnumerable<T> lazy() {
+        return LazyEnumerable.from(this);
     }
 }

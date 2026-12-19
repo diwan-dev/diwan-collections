@@ -156,7 +156,14 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      * <p>Kind {@link ErrorKind#DATA}; context key {@code member} names the operation and {@code
      * depth} the nesting depth where the cycle closed.
      */
-    PATH_CYCLE(ErrorKind.DATA, "member", "depth");
+    PATH_CYCLE(ErrorKind.DATA, "member", "depth"),
+
+    /**
+     * A source the chain owns that fails with a checked exception when it is closed.
+     *
+     * <p>Kind {@link ErrorKind#ENVIRONMENT}; no context keys. The checked exception is the cause.
+     */
+    SOURCE_CLOSE_FAILED(ErrorKind.ENVIRONMENT);
 
     private static final String NAMESPACE = "diwan.collections";
 
