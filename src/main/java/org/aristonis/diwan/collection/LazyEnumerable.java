@@ -1,20 +1,38 @@
 // --- about start ---
 // desc: Opt-in lazy sequence: steps run during one pass over the source, which the pass closes.
-// outline: from, range, times, empty, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty, findFirst
+// outline: from, range, times, empty, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty, findFirst, firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg, min, max, reduce, implode, join
 // --- about end ---
 package org.aristonis.diwan.collection;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsScaleTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowException;
+import org.aristonis.diwan.collection.internal.lazy.LazyFinders;
+import org.aristonis.diwan.collection.internal.lazy.LazyFolds;
 import org.aristonis.diwan.collection.internal.lazy.LazyView;
 import org.aristonis.diwan.collection.list.ListBridge;
 
@@ -43,9 +61,9 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * {@code LazyEnumerable}, which ends with the outer pass only when this library made that inner
  * view. A for-each loop that breaks out early leaves the source open: close the source with
  * {@code try}-with-resources and call {@link #keepOpen()}, so the chain does not close it a
- * second time. A checked exception from {@code close()}
- * becomes a {@code DiwanCollectionsSourceCloseFailedException} that keeps it as its cause; an
- * unchecked exception or an {@link Error} from {@code close()} passes unchanged, and while another
+ * second time. A checked exception from {@code close()} becomes a
+ * {@code DiwanCollectionsSourceCloseFailedException} that keeps it as its cause; an unchecked
+ * exception or an {@link Error} from {@code close()} passes unchanged, and while another
  * {@link Throwable} is already in flight the close failure is added to it as suppressed.
  *
  * <p>The source is closed at the moment the last needed item is pulled, so the n-th item of
@@ -75,8 +93,8 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * level. Every other step adds one call level to each pull, so a chain of very many
  * other steps can overflow the stack.
  *
- * <p>A class that implements this interface itself must supply the fourteen abstract members
- * ({@link #iterator()} and the thirteen steps), which need the pass state of the hidden
+ * <p>A class that implements this interface itself must supply the eighteen abstract members
+ * ({@link #iterator()} and the seventeen steps), which need the pass state of the hidden
  * implementation; to hand out a lazy view without implementing it, return
  * {@link #from(Iterable)}.
  *
@@ -307,6 +325,97 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     LazyEnumerable<T> keepOpen();
 
     /**
+     * Pairs each element with the element of another iterable at the same position and combines
+     * the two.
+     *
+     * <p>The view runs until both sides are used up. The shorter side pads with null, so the
+     * combiner sees a {@code null} for each missing element. Kotlin's {@code zip} stops at the
+     * shorter side, while this member pads; a Kotlin caller of a lazy view binds to this member.
+     *
+     * <p>Read rule: building the step reads nothing. The other iterable is opened at the first
+     * pull, read once per pass and never copied, so a change to it before the pass starts is
+     * seen. In each round every side that is not finished is asked once, and a finished side is
+     * never asked again. The other iterable is never closed by the chain, except an inner lazy
+     * view, which ends with the outer pass. The rule is: do not zip two passes of one closeable
+     * source, because the first pass to end closes it; use {@link #sliding(int)} with a size of 2
+     * for neighbours, or call {@link #keepOpen()}.
+     *
+     * @param other the elements to pair with, read once in each pass
+     * @param combiner the function that combines an element and its partner; it gets a
+     *     {@code null} for the side that is shorter
+     * @param <U> the element type of the other iterable
+     * @param <R> the combined element type
+     * @return a new lazy view of the combined elements, as long as the longer side
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+            BiFunction<? super T, ? super U, ? extends R> combiner);
+
+    /**
+     * Splits the view into lists of a fixed size; the last list may be shorter.
+     *
+     * <p>Read rule: reads exactly {@code size} elements before it gives a chunk and never asks the
+     * source for an element beyond the chunk it hands out, so {@code chunk(5)} followed by
+     * {@code take(3)} pulls 15 elements. The chain is as re-iterable as its source, and the source
+     * is closed only as the class description says.
+     *
+     * @param size the number of elements in each chunk
+     * @return a new lazy view of read-only lists, in source order
+     * @throws DiwanCollectionsSizeTooSmallException with code {@code SIZE_TOO_SMALL} if
+     *     {@code size} is below one, when the step is built
+     */
+    LazyEnumerable<EnumerableList<T>> chunk(int size);
+
+    /**
+     * Gives overlapping windows of a fixed size, moving one element at a time.
+     *
+     * <p>Read rule: same as {@link #sliding(int, int)} with a step of 1; {@code sliding(2)} pulls
+     * 2 elements for the first window and one more for each next window.
+     *
+     * @param size the number of elements in each window
+     * @return a new lazy view of read-only lists, in source order
+     * @throws DiwanCollectionsSizeTooSmallException with code {@code SIZE_TOO_SMALL} if
+     *     {@code size} is below one, when the step is built
+     */
+    default LazyEnumerable<EnumerableList<T>> sliding(int size) {
+        return sliding(size, 1);
+    }
+
+    /**
+     * Gives windows of a fixed size, each starting a step after the one before.
+     *
+     * <p>Read rule: a window is given as soon as it is full, and the elements between two windows
+     * are read on the next pull, not before; {@code sliding(3, 5)} followed by {@code take(3)}
+     * pulls 13 elements. Each window is a copy. The chain is as re-iterable as its source, and the
+     * source is closed only as the class description says.
+     *
+     * @param size the number of elements in each window
+     * @param step the distance between the starts of two windows
+     * @return a new lazy view of read-only lists, in source order
+     * @throws DiwanCollectionsSizeTooSmallException with code {@code SIZE_TOO_SMALL} if
+     *     {@code size} is below one, when the step is built
+     * @throws DiwanCollectionsStepTooSmallException with code {@code STEP_TOO_SMALL} if
+     *     {@code step} is below one, when the step is built
+     */
+    LazyEnumerable<EnumerableList<T>> sliding(int size, int step);
+
+    /**
+     * Splits the view into runs, starting a new run where a test refuses the next element.
+     *
+     * <p>Read rule: reads one element, tests it against the run so far, and gives a run only when
+     * the test refuses an element or the source ends: one look-ahead and each element read once.
+     * The run passed to the test is a live read-only view of the run being built, so the test
+     * must not keep it. An endless source never ends under an always-true test.
+     *
+     * @param test the test of the next element and the run so far; it returns {@code true} to
+     *     keep the element in the run
+     * @return a new lazy view of read-only lists, in source order
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    LazyEnumerable<EnumerableList<T>> chunkWhile(
+            BiPredicate<? super T, ? super List<T>> test);
+
+    /**
      * Returns this view.
      *
      * @return this lazy view, unchanged
@@ -404,7 +513,7 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
      * Counts the elements without keeping them.
      *
      * <p>Read rule: reads one pass to the end and closes the source once, also when the source or
-     * a callback throws.
+     * a callback throws. An endless source never ends.
      *
      * @return the number of elements
      */
@@ -453,5 +562,388 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     default Optional<T> findFirst() {
         Iterator<T> iterator = take(1).iterator();
         return iterator.hasNext() ? Optional.ofNullable(iterator.next()) : Optional.empty();
+    }
+
+    /**
+     * Returns the first element that passes a test.
+     *
+     * <p>Read rule: stops at the first match and closes the source once; with no match it reads
+     * to the end, so an endless source never returns. A matching {@code null} element gives an
+     * empty result, because an {@link Optional} cannot hold {@code null}. The pass uses one
+     * iterator, which costs one call level per step in the chain.
+     *
+     * @param test the test applied to each element
+     * @return the first matching element, or an empty optional when none matches
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     */
+    default Optional<T> findFirst(Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        return filter(test).findFirst();
+    }
+
+    /**
+     * Returns the first element, failing when the view is empty.
+     *
+     * <p>Read rule: pulls at most one element and closes the source once. A stored {@code null}
+     * first element is returned.
+     *
+     * @return the first element, which may be {@code null}
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if the view
+     *     has no element; a failure of {@code close()} is added to it as suppressed and may carry
+     *     the source's own text
+     */
+    default T firstOrFail() {
+        return LazyFinders.firstOrFail(this);
+    }
+
+    /**
+     * Returns the first element that passes a test, failing when none does.
+     *
+     * <p>Read rule: stops at the first match and closes the source once; with no match it reads
+     * to the end, so an endless source never returns. A matching {@code null} element counts as a
+     * match.
+     *
+     * @param test the test applied to each element
+     * @return the first matching element, which may be {@code null}
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element
+     *     matches; a failure of {@code close()} is added to it as suppressed and may carry the
+     *     source's own text
+     */
+    default T firstOrFail(Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        return LazyFinders.firstOrFail(filter(test));
+    }
+
+    /**
+     * Returns the only element, failing unless the view has exactly one.
+     *
+     * <p>Read rule: stops at the second element and closes the source once; otherwise it reads to
+     * the end, so an endless source throws at the second element. A stored {@code null} element
+     * counts.
+     *
+     * <p>The count in the exception is the number found before the search stopped, which for this
+     * lazy form is 2.
+     *
+     * @return the only element, which may be {@code null}
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if the view
+     *     is empty
+     * @throws DiwanCollectionsMultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND}
+     *     if the view has a second element; a failure of {@code close()} is added to either
+     *     exception as suppressed and may carry the source's own text
+     */
+    default T sole() {
+        return LazyFinders.sole(this);
+    }
+
+    /**
+     * Returns the only element that passes a test, failing unless exactly one does.
+     *
+     * <p>Read rule: stops at the second match and closes the source once; with fewer matches it
+     * reads to the end, so an endless source never returns. A matching {@code null} element counts
+     * as a match.
+     *
+     * <p>The count in the exception is the number found before the search stopped, which for this
+     * lazy form is 2.
+     *
+     * @param test the test applied to each element
+     * @return the only matching element, which may be {@code null}
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if no element
+     *     matches
+     * @throws DiwanCollectionsMultipleItemsFoundException with code {@code MULTIPLE_ITEMS_FOUND}
+     *     if a second element matches; a failure of {@code close()} is added to either exception
+     *     as suppressed and may carry the source's own text
+     */
+    default T sole(Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        return LazyFinders.sole(filter(test));
+    }
+
+    /**
+     * Tells whether any element passes a test.
+     *
+     * <p>Read rule: stops at the first match and closes the source once; with no match it reads
+     * to the end, so an endless source never returns. A {@code null} element is passed to the
+     * test.
+     *
+     * @param test the test applied to each element
+     * @return {@code true} when an element passes; {@code false} for an empty view
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     */
+    default boolean containsWhere(Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        return !filter(test).isEmpty();
+    }
+
+    /**
+     * Tells whether every element passes a test.
+     *
+     * <p>Read rule: stops at the first refusal and closes the source once; when none refuses it
+     * reads to the end, so an endless source never returns. An empty view gives {@code true}.
+     *
+     * @param test the test applied to each element
+     * @return {@code true} when no element fails the test
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     */
+    default boolean every(Predicate<? super T> test) {
+        Objects.requireNonNull(test, "test");
+        return reject(test).isEmpty();
+    }
+
+    /**
+     * Finds the position of the first element that passes a test.
+     *
+     * <p>The result is a position in the view after any earlier step, counted from zero; it is
+     * not a key of the source. Use {@code isPresent()}, {@code orElse(long)} or
+     * {@code getAsLong()} on the {@link OptionalLong}.
+     *
+     * <p>Read rule: stops at the first match and closes the source once; with no match it reads
+     * to the end, so an endless source never returns.
+     *
+     * @param test the test applied to each element
+     * @return the position as an {@link OptionalLong}, empty when none matches
+     * @throws NullPointerException if {@code test} is {@code null}; nothing is read
+     */
+    default OptionalLong search(Predicate<? super T> test) {
+        return LazyFinders.search(this, test);
+    }
+
+    /**
+     * Adds the long value of every element, in order.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. The arithmetic is exact: a running total may pass the long range and
+     * come back, and only the exact total is checked after every element was read. An empty view
+     * gives 0. A {@code null} element reaches the callback. A close failure in the middle of the
+     * pass does not stop it: the rest is read first and the failure surfaces at the end.
+     *
+     * <p>Kotlin: a Kotlin {@code sum()} has no parameter, so {@code view.sum()} still calls
+     * Kotlin's and {@code view.sum { ... }} calls this member; no call binds to the wrong one.
+     *
+     * @param value the function that gives the long value of one element
+     * @return the exact total, or 0 for an empty view
+     * @throws NullPointerException if {@code value} is {@code null}; nothing is read
+     * @throws DiwanCollectionsSumOverflowException with code {@code SUM_OVERFLOW} if the exact
+     *     total is outside the long range; a failure of {@code close()} is added to it as
+     *     suppressed
+     */
+    default long sum(ToLongFunction<? super T> value) {
+        return LazyFolds.sum(this, value);
+    }
+
+    /**
+     * Adds the double value of every element, in order.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. An empty view gives 0.0. A {@code null} element reaches the
+     * callback. A close failure in the middle of the pass does not stop it: the rest is read
+     * first and the failure surfaces at the end.
+     *
+     * @param value the function that gives the double value of one element
+     * @return the total, or 0.0 for an empty view
+     * @throws NullPointerException if {@code value} is {@code null}; nothing is read
+     */
+    default double sumDouble(ToDoubleFunction<? super T> value) {
+        return LazyFolds.sumDouble(this, value);
+    }
+
+    /**
+     * Adds the decimal value of every element and rounds the total half up at a scale.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. The values are added exactly and the total is rounded once at the
+     * end. An empty view gives zero at the scale. A {@code null} element reaches the callback; a
+     * {@code null} value from the callback fails with {@code NULL_CALLBACK_RESULT} and the pass
+     * ends. A scale below 0 fails with {@code SCALE_TOO_SMALL} before the source is read; scale
+     * 0 is accepted. The scale is not capped: a huge scale may take long or exhaust memory.
+     * A close failure in the middle of the pass does not stop it: the rest is read first and
+     * the failure surfaces at the end.
+     *
+     * @param value the function that gives the decimal value of one element
+     * @param scale the number of fraction digits of the result
+     * @return the total at the scale
+     * @throws NullPointerException if {@code value} is {@code null}; nothing is read
+     * @throws DiwanCollectionsScaleTooSmallException with code {@code SCALE_TOO_SMALL} if
+     *     {@code scale} is below 0
+     * @throws DiwanCollectionsNullCallbackResultException with code
+     *     {@code NULL_CALLBACK_RESULT} if {@code value} returns {@code null}; a failure of
+     *     {@code close()} is added to it as suppressed
+     * @throws ArithmeticException if the JDK cannot build a result of the requested scale
+     */
+    default BigDecimal sumDecimal(Function<? super T, ? extends BigDecimal> value, int scale) {
+        return LazyFolds.sumDecimal(this, value, scale);
+    }
+
+    /**
+     * Adds the decimal value of every element and rounds the total with the given mode.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. The values are added exactly and the total is rounded once at the
+     * end; {@code UNNECESSARY} throws the JDK {@link ArithmeticException} when rounding is
+     * needed. An empty view gives zero at the scale. A {@code null} element reaches the
+     * callback; a {@code null} value from the callback fails with {@code NULL_CALLBACK_RESULT}
+     * and the pass ends. A scale below 0 fails with {@code SCALE_TOO_SMALL} before the source is
+     * read. A close failure in the middle of the pass does not stop it: the rest is read first
+     * and the failure surfaces at the end.
+     *
+     * @param value the function that gives the decimal value of one element
+     * @param scale the number of fraction digits of the result
+     * @param mode the rounding mode of the final step
+     * @return the total at the scale
+     * @throws NullPointerException if {@code value} or {@code mode} is {@code null}; nothing is
+     *     read
+     * @throws DiwanCollectionsScaleTooSmallException with code {@code SCALE_TOO_SMALL} if
+     *     {@code scale} is below 0
+     * @throws DiwanCollectionsNullCallbackResultException with code
+     *     {@code NULL_CALLBACK_RESULT} if {@code value} returns {@code null}; a failure of
+     *     {@code close()} is added to it as suppressed
+     * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed
+     */
+    default BigDecimal sumDecimal(
+            Function<? super T, ? extends BigDecimal> value, int scale, RoundingMode mode) {
+        return LazyFolds.sumDecimal(this, value, scale, mode);
+    }
+
+    /**
+     * Averages the double value of every element.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. The count is a {@code long}, so a source past 2^31 elements is
+     * averaged correctly. An empty view gives an empty {@link OptionalDouble}. A {@code null}
+     * element reaches the callback. A close failure in the middle of the pass does not stop it:
+     * the rest is read first and the failure surfaces at the end.
+     *
+     * @param value the function that gives the double value of one element
+     * @return the average, or an empty optional for an empty view
+     * @throws NullPointerException if {@code value} is {@code null}; nothing is read
+     */
+    default OptionalDouble avg(ToDoubleFunction<? super T> value) {
+        return LazyFolds.avg(this, value);
+    }
+
+    /**
+     * Finds the smallest key value of the view, in {@link Comparable} order.
+     *
+     * <p>The result is the key value, not the element. Read rule: reads the view to the end in
+     * one pass and closes the source once; an endless source never returns. A {@code null} key
+     * is skipped, so an empty view, or a view where every key is {@code null}, gives an empty
+     * {@link Optional}; the first of equal keys is returned. The key function runs once per
+     * element. A close failure in the middle of the pass does not stop it: the rest is read
+     * first and the failure surfaces at the end.
+     *
+     * <p>Kotlin: a Kotlin {@code min()} has no parameter, so {@code view.min()} still calls
+     * Kotlin's and {@code view.min { ... }} calls this member; no call binds to the wrong one.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of one element
+     * @return the smallest key, or an empty optional when there is none
+     * @throws NullPointerException if {@code key} is {@code null}; nothing is read
+     */
+    default <K extends Comparable<? super K>> Optional<K> min(
+            Function<? super T, ? extends K> key) {
+        return LazyFolds.min(this, key);
+    }
+
+    /**
+     * Finds the largest key value of the view, in {@link Comparable} order.
+     *
+     * <p>The result is the key value, not the element. Read rule: reads the view to the end in
+     * one pass and closes the source once; an endless source never returns. A {@code null} key
+     * is skipped, so an empty view, or a view where every key is {@code null}, gives an empty
+     * {@link Optional}; the first of equal keys is returned. The key function runs once per
+     * element. A close failure in the middle of the pass does not stop it: the rest is read
+     * first and the failure surfaces at the end.
+     *
+     * <p>Kotlin: a Kotlin {@code max()} has no parameter, so {@code view.max()} still calls
+     * Kotlin's and {@code view.max { ... }} calls this member; no call binds to the wrong one.
+     *
+     * @param <K> the key type
+     * @param key the function that gives the key of one element
+     * @return the largest key, or an empty optional when there is none
+     * @throws NullPointerException if {@code key} is {@code null}; nothing is read
+     */
+    default <K extends Comparable<? super K>> Optional<K> max(
+            Function<? super T, ? extends K> key) {
+        return LazyFolds.max(this, key);
+    }
+
+    /**
+     * Folds the elements into one value, starting from an initial value.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. The step receives the running value and the next element, in order;
+     * an empty view gives the initial value. A close failure in the middle of the pass does not
+     * stop it: the rest is read first and the failure surfaces at the end.
+     *
+     * <p>Kotlin: this member is Kotlin's {@code fold}. Kotlin's own {@code reduce} takes one
+     * parameter and has no initial value, so {@code view.reduce { a, b -> ... }} still calls
+     * Kotlin's and {@code view.reduce(initial) { ... }} calls this member; no call binds to the
+     * wrong one.
+     *
+     * @param <R> the result type
+     * @param initial the starting value, returned for an empty view
+     * @param step the function that combines the running value with one element
+     * @return the folded value
+     * @throws NullPointerException if {@code step} is {@code null}; nothing is read
+     */
+    default <R> R reduce(R initial, BiFunction<? super R, ? super T, ? extends R> step) {
+        return LazyFolds.reduce(this, initial, step);
+    }
+
+    /**
+     * Joins the text form of every element with one glue between neighbours.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. Each element is written with {@code String.valueOf}, so a
+     * {@code null} element is written as the text {@code null}. An empty view gives an empty
+     * string and one element gives its text. A close failure in the middle of the pass does not
+     * stop it: the rest is read first and the failure surfaces at the end.
+     *
+     * @param glue the text written between two elements
+     * @return the joined text
+     * @throws NullPointerException if {@code glue} is {@code null}; nothing is read
+     */
+    default String implode(CharSequence glue) {
+        return LazyFolds.implode(this, glue);
+    }
+
+    /**
+     * Joins the text a function gives for every element with one glue between neighbours.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. Each function result is written with {@code String.valueOf}, so a
+     * {@code null} result is written as the text {@code null}. An empty view gives an empty
+     * string and one element gives its text. A close failure in the middle of the pass does not
+     * stop it: the rest is read first and the failure surfaces at the end.
+     *
+     * @param text the function that gives the text of an element
+     * @param glue the text written between two elements
+     * @return the joined text
+     * @throws NullPointerException if {@code text} or {@code glue} is {@code null}; nothing is
+     *     read
+     */
+    default String implode(Function<? super T, ? extends CharSequence> text, CharSequence glue) {
+        return LazyFolds.implode(this, text, glue);
+    }
+
+    /**
+     * Joins the text form of every element, with a different glue before the last element.
+     *
+     * <p>Read rule: reads the view to the end in one pass and closes the source once; an endless
+     * source never returns. Each element is written with {@code String.valueOf}, so a
+     * {@code null} element is written as the text {@code null}. An empty view gives an empty
+     * string and one element gives its text. The final glue is used as given, even when it is
+     * empty. A close failure in the middle of the pass does not stop it: the rest is read first
+     * and the failure surfaces at the end.
+     *
+     * @param glue the text written between elements, except before the last
+     * @param finalGlue the text written before the last element
+     * @return the joined text
+     * @throws NullPointerException if {@code glue} or {@code finalGlue} is {@code null}; nothing
+     *     is read
+     */
+    default String join(CharSequence glue, CharSequence finalGlue) {
+        return LazyFolds.join(this, glue, finalGlue);
     }
 }

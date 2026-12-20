@@ -1,9 +1,10 @@
 // --- about start ---
 // desc: The lazy chain implementation behind LazyEnumerable: immutable steps over pipes, the
 //   public sources the root interface calls, and the one-pass drain, count and stream terminals.
-// outline: LazyView(pipe, closeable), from, range, times, empty, drain, countAll, streamOf,
+// outline: LazyView(pipe, closeable), from, range, times, empty, drain, abortIfOwn, countAll,
+//   streamOf,
 //   iterator, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil,
-//   skipWhile, skipUntil, keepOpen
+//   skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
@@ -14,12 +15,15 @@ import java.util.Objects;
 import java.util.Spliterator;
 import java.util.Spliterators;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.LazyEnumerable;
 
 /**
@@ -107,17 +111,25 @@ public final class LazyView<T> implements LazyEnumerable<T> {
      * @return a new mutable list of the elements, in order
      */
     public static <T> List<T> drain(LazyEnumerable<T> view) {
-        Iterator<T> it = view.iterator();
-        List<T> result = new ArrayList<>();
-        try {
-            while (it.hasNext()) {
-                result.add(it.next());
+        return LazyPass.run(view, false, source -> {
+            List<T> result = new ArrayList<>();
+            for (T element : source) {
+                result.add(element);
             }
-        } catch (Throwable failure) {
-            PullIterator.abortOwnPass(it, failure);
-            throw failure;
-        }
-        return result;
+            return result;
+        });
+    }
+
+    /**
+     * Ends the pass of {@code iterator} after a failure when it is a pass of a Diwan lazy view,
+     * so its source is closed. Any other iterator is left untouched, so a raw
+     * {@code AutoCloseable} source is never closed.
+     *
+     * @param iterator an iterator of unknown origin
+     * @param failure  the throwable that stopped the caller's loop
+     */
+    public static void abortIfOwn(Iterator<?> iterator, Throwable failure) {
+        PullIterator.abortOwnPass(iterator, failure);
     }
 
     /**
@@ -128,18 +140,13 @@ public final class LazyView<T> implements LazyEnumerable<T> {
      * @return the number of elements
      */
     public static long countAll(LazyEnumerable<?> view) {
-        Iterator<?> it = view.iterator();
-        long count = 0;
-        try {
-            while (it.hasNext()) {
-                it.next();
+        return LazyPass.run(view, false, source -> {
+            long count = 0;
+            for (Object ignored : source) {
                 count++;
             }
-        } catch (Throwable failure) {
-            PullIterator.abortOwnPass(it, failure);
-            throw failure;
-        }
-        return count;
+            return count;
+        });
     }
 
     /**
@@ -238,6 +245,31 @@ public final class LazyView<T> implements LazyEnumerable<T> {
     public LazyEnumerable<T> skipUntil(Predicate<? super T> test) {
         Objects.requireNonNull(test, "test");
         return next(LazySlicingWhile.skipUntil(pipe, test));
+    }
+
+    @Override
+    public <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+            BiFunction<? super T, ? super U, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other");
+        Objects.requireNonNull(combiner, "combiner");
+        return new LazyView<>(LazyZip.zip(pipe, other, combiner), closeableOrNull);
+    }
+
+    @Override
+    public LazyEnumerable<EnumerableList<T>> chunk(int size) {
+        return new LazyView<>(LazyChunking.chunk(pipe, size), closeableOrNull);
+    }
+
+    @Override
+    public LazyEnumerable<EnumerableList<T>> sliding(int size, int step) {
+        return new LazyView<>(LazyChunking.sliding(pipe, size, step), closeableOrNull);
+    }
+
+    @Override
+    public LazyEnumerable<EnumerableList<T>> chunkWhile(
+            BiPredicate<? super T, ? super List<T>> test) {
+        Objects.requireNonNull(test, "test");
+        return new LazyView<>(LazyChunkWhile.chunkWhile(pipe, test), closeableOrNull);
     }
 
     @Override

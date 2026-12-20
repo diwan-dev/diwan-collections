@@ -244,7 +244,7 @@ class names, never a key, path text or a value.
 
 Match on the code, not the message text.
 
-Lazy views (`lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`): read `references/lazy.md`.
+Lazy views (`lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`, and its `zip`, `chunk`, `sliding`, `chunkWhile`, `findFirst(test)`, `firstOrFail`, `sole`, `search`, `sum`, `reduce`, `implode` members): read `references/lazy.md`.
 
 ## Example
 

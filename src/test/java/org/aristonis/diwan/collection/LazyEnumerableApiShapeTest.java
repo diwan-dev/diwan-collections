@@ -1,6 +1,6 @@
 // --- about start ---
-// desc: Tests the shape of LazyEnumerable: only iterator and the thirteen steps are abstract, and every default method of Enumerable has a pass-aware override.
-// outline: abstractMembersAreTheIteratorAndTheThirteenSteps, everyEnumerableDefaultIsOverridden
+// desc: Tests the shape of LazyEnumerable: only iterator and the seventeen steps are abstract, and every default method of Enumerable has a pass-aware override.
+// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -21,14 +21,15 @@ class LazyEnumerableApiShapeTest {
 
     private static final Set<String> EXPECTED_ABSTRACT = new TreeSet<>(List.of("iterator",
             "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
-            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen"));
+            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "zip", "chunk",
+            "sliding", "chunkWhile"));
 
     private static boolean isReal(Method method) {
         return !method.isSynthetic() && !method.isBridge();
     }
 
     @Test
-    void abstractMembersAreTheIteratorAndTheThirteenSteps() {
+    void abstractMembersAreTheIteratorAndTheSeventeenSteps() {
         Set<String> abstractNames = Arrays.stream(LazyEnumerable.class.getMethods())
                 .filter(LazyEnumerableApiShapeTest::isReal)
                 .filter(method -> Modifier.isAbstract(method.getModifiers()))

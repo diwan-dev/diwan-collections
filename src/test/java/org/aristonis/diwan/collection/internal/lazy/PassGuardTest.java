@@ -3,13 +3,20 @@
 //   and child passes.
 // outline: close once, wrap checked, pass-through, suppressed, same instance, interrupt flag on
 //   both paths, null closeable, two children with one throwing, release, started flag,
-//   child adopted after the source closed, stack overflow in close retried once
+//   child adopted after the source closed, stack overflow in close retried once, split owns
+//   the moved closeable, null closeable split, child and split failing, split closed once,
+//   nested split order, split failure suppressed after a failure, split error rethrown,
+//   terminal mode stores and takePending clears, first stored primary, holder shared with
+//   open and later children and splits, stored failure suppressed on the primary, not on
+//   itself, no storing outside terminal mode, throwCloseFailure, suppressed cap with a dropped
+//   note, split close retried after a stack overflow
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -354,5 +361,295 @@ class PassGuardTest {
 
         assertEquals(1, own.closeCount());
         assertEquals(List.of(childFailure), List.of(primary.getSuppressed()));
+    }
+
+    @Test
+    void splitOwnsTheMovedCloseableAndTheOuterGuardClosesNothingOfItsOwn() {
+        CloseCountingSource<String> own = source(null);
+        PassGuard outer = started(own);
+        PassGuard split = outer.splitOff();
+        split.markStarted();
+
+        outer.closeAtStop();
+
+        assertEquals(1, own.closeCount());
+        assertEquals(1, outer.splitCount());
+    }
+
+    @Test
+    void splitOffOfAGuardWithoutACloseableMovesNothingToClose() {
+        PassGuard outer = started(null);
+        PassGuard split = outer.splitOff();
+        split.markStarted();
+
+        assertDoesNotThrow(outer::closeAtStop);
+        assertEquals(1, outer.splitCount());
+    }
+
+    @Test
+    void childAndSplitBothFailingAreClosedOnceAndTheFirstFailureIsPrimary() {
+        IllegalStateException childFailure = new IllegalStateException("child");
+        IllegalArgumentException splitFailure = new IllegalArgumentException("split");
+        CloseCountingSource<String> childSource = source(childFailure);
+        CloseCountingSource<String> splitSource = source(splitFailure);
+        PassGuard outer = started(null);
+        outer.adopt(child(started(childSource)));
+        outer.addSplit(started(splitSource));
+
+        IllegalStateException thrown =
+                assertThrows(IllegalStateException.class, outer::closeAtStop);
+
+        assertSame(childFailure, thrown);
+        assertEquals(List.of(splitFailure), List.of(thrown.getSuppressed()));
+        assertEquals(1, childSource.closeCount());
+        assertEquals(1, splitSource.closeCount());
+    }
+
+    @Test
+    void splitClosedByItsOwnEndIsNotClosedAgainByTheOuterStop() {
+        CloseCountingSource<String> own = source(null);
+        PassGuard outer = started(own);
+        PassGuard split = outer.splitOff();
+        split.markStarted();
+
+        split.closeAtStop();
+        outer.closeAtStop();
+
+        assertEquals(1, own.closeCount());
+    }
+
+    @Test
+    void nestedSplitsCloseInOrderChildrenSplitsSource() {
+        StringBuilder order = new StringBuilder();
+        PassGuard outer = started(() -> order.append("outer;"));
+        PassGuard middle = started(() -> order.append("middle;"));
+        PassGuard inner = started(() -> order.append("inner;"));
+        outer.addSplit(middle);
+        middle.addSplit(inner);
+        outer.adopt(child(started(() -> order.append("outerChild;"))));
+        middle.adopt(child(started(() -> order.append("middleChild;"))));
+        inner.adopt(child(started(() -> order.append("innerChild;"))));
+
+        outer.closeAtStop();
+
+        assertEquals("outerChild;middleChild;innerChild;inner;middle;outer;", order.toString());
+    }
+
+    @Test
+    void closeAfterFailureSuppressesAFailingSplitOnThePrimaryAndNeverThrows() {
+        IOException splitFailure = new IOException("split");
+        CloseCountingSource<String> splitSource = source(splitFailure);
+        PassGuard outer = started(null);
+        outer.addSplit(started(splitSource));
+        IllegalStateException primary = new IllegalStateException("callback");
+
+        assertDoesNotThrow(() -> outer.closeAfterFailure(primary));
+
+        assertEquals(List.of(splitFailure), List.of(primary.getSuppressed()));
+        assertEquals(1, splitSource.closeCount());
+    }
+
+    @Test
+    void errorFromASplitIsRethrownAsTheSameObject() {
+        AssertionError failure = new AssertionError("split");
+        PassGuard outer = started(null);
+        outer.addSplit(started(source(failure)));
+
+        AssertionError thrown = assertThrows(AssertionError.class, outer::closeAtStop);
+
+        assertSame(failure, thrown);
+    }
+
+    @Test
+    void terminalModeStoresTheCloseFailureAndTakePendingReturnsItOnce() {
+        IOException failure = new IOException("close");
+        CloseCountingSource<String> source = source(failure);
+        PassGuard guard = started(source);
+        guard.enterTerminalMode();
+
+        assertDoesNotThrow(guard::closeAtStop);
+
+        assertEquals(1, source.closeCount());
+        assertSame(failure, guard.takePending());
+        assertNull(guard.takePending());
+    }
+
+    @Test
+    void terminalModeKeepsTheFirstStoredFailurePrimaryAndSuppressesTheSecond() {
+        IllegalStateException first = new IllegalStateException("first");
+        IllegalArgumentException second = new IllegalArgumentException("second");
+        PassGuard outer = started(null);
+        outer.enterTerminalMode();
+        outer.adopt(child(started(source(first))));
+        outer.closeAtStop();
+        outer.adopt(child(started(source(second))));
+        outer.closeAtStop();
+
+        Throwable stored = outer.takePending();
+
+        assertSame(first, stored);
+        assertEquals(List.of(second), List.of(stored.getSuppressed()));
+    }
+
+    @Test
+    void childAndSplitOpenBeforeTerminalModeShareTheHolder() {
+        IllegalStateException childFailure = new IllegalStateException("child");
+        IllegalArgumentException splitFailure = new IllegalArgumentException("split");
+        PassGuard childGuard = started(source(childFailure));
+        PassGuard splitGuard = started(source(splitFailure));
+        PassGuard outer = started(null);
+        outer.adopt(child(childGuard));
+        outer.addSplit(splitGuard);
+
+        outer.enterTerminalMode();
+        childGuard.closeAtStop();
+        splitGuard.closeAtStop();
+
+        Throwable stored = outer.takePending();
+        assertSame(childFailure, stored);
+        assertEquals(List.of(splitFailure), List.of(stored.getSuppressed()));
+        assertNull(childGuard.takePending());
+    }
+
+    @Test
+    void splitAddedAfterTerminalModeInheritsIt() {
+        IllegalStateException failure = new IllegalStateException("split");
+        PassGuard outer = started(null);
+        outer.enterTerminalMode();
+        PassGuard added = started(source(failure));
+        outer.addSplit(added);
+
+        assertDoesNotThrow(added::closeAtStop);
+
+        assertSame(failure, outer.takePending());
+    }
+
+    @Test
+    void splitOffAfterTerminalModeInheritsIt() {
+        IllegalStateException failure = new IllegalStateException("moved");
+        PassGuard outer = started(source(failure));
+        outer.enterTerminalMode();
+
+        assertDoesNotThrow(outer::closeAtStop);
+
+        assertSame(failure, outer.takePending());
+        PassGuard split = outer.splitOff();
+        assertDoesNotThrow(split::closeAtStop);
+        assertNull(split.takePending());
+    }
+
+    @Test
+    void closeAfterFailureInTerminalModeSuppressesTheStoredFailureOnThePrimary() {
+        IOException stored = new IOException("stored");
+        PassGuard outer = started(null);
+        outer.enterTerminalMode();
+        outer.addSplit(started(source(stored)));
+        IllegalArgumentException primary = new IllegalArgumentException("primary");
+
+        outer.closeAfterFailure(primary);
+
+        assertEquals(List.of(stored), List.of(primary.getSuppressed()));
+        assertNull(outer.takePending());
+    }
+
+    @Test
+    void closeAfterFailureDoesNotSuppressThePrimaryOnItself() {
+        IllegalArgumentException primary = new IllegalArgumentException("same");
+        PassGuard outer = started(source(primary));
+        outer.enterTerminalMode();
+        outer.closeAtStop();
+
+        outer.closeAfterFailure(primary);
+
+        assertEquals(0, primary.getSuppressed().length);
+    }
+
+    @Test
+    void closeAtStopOutsideTerminalModeStillThrowsAndStoresNothing() {
+        IllegalStateException failure = new IllegalStateException("close");
+        PassGuard guard = started(source(failure));
+
+        IllegalStateException thrown =
+                assertThrows(IllegalStateException.class, guard::closeAtStop);
+
+        assertSame(failure, thrown);
+        assertNull(guard.takePending());
+    }
+
+    @Test
+    void throwCloseFailureWrapsCheckedAndRethrowsUncheckedAndErrors() {
+        IOException checked = new IOException("checked");
+        AssertionError error = new AssertionError("error");
+
+        DiwanCollectionsSourceCloseFailedException wrapped = assertThrows(
+                DiwanCollectionsSourceCloseFailedException.class,
+                () -> PassGuard.throwCloseFailure(checked));
+
+        assertSame(checked, wrapped.getCause());
+        assertSame(error, assertThrows(AssertionError.class,
+                () -> PassGuard.throwCloseFailure(error)));
+    }
+
+    @Test
+    void terminalModeKeepsSixteenSuppressedAndAddsOneNoteForTheDroppedOnes() {
+        PassGuard outer = started(null);
+        outer.enterTerminalMode();
+        IllegalStateException first = new IllegalStateException("close 0");
+        PassGuard firstSplit = started(source(first));
+        outer.addSplit(firstSplit);
+        firstSplit.closeAtStop();
+        for (int i = 1; i < 20; i++) {
+            PassGuard split = started(source(new IllegalStateException("close " + i)));
+            outer.addSplit(split);
+            split.closeAtStop();
+        }
+
+        Throwable taken = outer.takePending();
+
+        assertSame(first, taken);
+        Throwable[] suppressed = taken.getSuppressed();
+        assertEquals(17, suppressed.length);
+        assertEquals("close 16", suppressed[15].getMessage());
+        assertTrue(suppressed[16].getMessage().contains("3"));
+        assertNull(outer.takePending());
+    }
+
+    @Test
+    void terminalModeAddsNoNoteWhenNoFailureWasDropped() {
+        PassGuard outer = started(null);
+        outer.enterTerminalMode();
+        for (int i = 0; i < 17; i++) {
+            PassGuard split = started(source(new IllegalStateException("close " + i)));
+            outer.addSplit(split);
+            split.closeAtStop();
+        }
+
+        assertEquals(16, outer.takePending().getSuppressed().length);
+    }
+
+    @Test
+    void splitWhoseSourceCloseOverflowedIsClosedAgainOnALaterCloseOfTheParent() {
+        RetryAfterOverflow retry = new RetryAfterOverflow();
+        PassGuard outer = started(null);
+        outer.addSplit(started(retry));
+
+        assertThrows(StackOverflowError.class, outer::closeAtStop);
+        outer.closeAtStop();
+        outer.closeAtStop();
+
+        assertEquals(2, retry.attempts);
+        assertEquals(1, retry.successes);
+    }
+
+    @Test
+    void checkedFailureFromASplitIsWrappedAsSourceCloseFailed() {
+        IOException failure = new IOException("split");
+        PassGuard outer = started(null);
+        outer.addSplit(started(source(failure)));
+
+        DiwanCollectionsSourceCloseFailedException thrown = assertThrows(
+                DiwanCollectionsSourceCloseFailedException.class, outer::closeAtStop);
+
+        assertSame(failure, thrown.getCause());
     }
 }

@@ -189,7 +189,7 @@ public final class ListFlow {
     /**
      * Folds the elements of a list into one value, in list order.
      *
-     * @param source the list to walk
+     * @param source the elements to walk
      * @param initial the value the fold starts from, may be {@code null}
      * @param step the function that combines the carry with each element
      * @param <T> element type
@@ -198,7 +198,7 @@ public final class ListFlow {
      * @throws NullPointerException if {@code step} is {@code null}
      */
     public static <T, R> R reduce(
-            EnumerableList<T> source,
+            Iterable<? extends T> source,
             R initial,
             BiFunction<? super R, ? super T, ? extends R> step) {
         Objects.requireNonNull(step, "step");

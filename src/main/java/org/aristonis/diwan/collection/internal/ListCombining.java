@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
+import org.aristonis.diwan.collection.internal.lazy.LazyView;
 
 /**
  * Holds the loops that combine a list with another iterable, for {@code EnumerableList.concat}
@@ -60,11 +61,37 @@ public final class ListCombining {
         Iterator<? extends U> second = other.iterator();
         List<R> out = new ArrayList<>();
         // The side that has run out contributes null, so the result is as long as the longer
-        // input.
-        while (first.hasNext() || second.hasNext()) {
-            T left = first.hasNext() ? first.next() : null;
-            U right = second.hasNext() ? second.next() : null;
-            out.add(combiner.apply(left, right));
+        // input. Each side is asked once per round and never again after it answered false.
+        // A failure ends the other side's pass when it is a Diwan lazy view; a raw iterator is
+        // left alone.
+        try {
+            boolean firstDone = false;
+            boolean secondDone = false;
+            while (true) {
+                T left = null;
+                U right = null;
+                if (!firstDone) {
+                    if (first.hasNext()) {
+                        left = first.next();
+                    } else {
+                        firstDone = true;
+                    }
+                }
+                if (!secondDone) {
+                    if (second.hasNext()) {
+                        right = second.next();
+                    } else {
+                        secondDone = true;
+                    }
+                }
+                if (firstDone && secondDone) {
+                    break;
+                }
+                out.add(combiner.apply(left, right));
+            }
+        } catch (Throwable failure) {
+            LazyView.abortIfOwn(second, failure);
+            throw failure;
         }
         return EnumerableList.of(out);
     }

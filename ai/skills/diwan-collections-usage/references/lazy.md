@@ -25,14 +25,40 @@ static <T> LazyEnumerable<T> empty()
 
 // Enumerable<T>: default LazyEnumerable<T> lazy()   (reads nothing)
 
-// the 12 steps (each returns LazyEnumerable)
+// the 16 steps (each returns LazyEnumerable): the 12 below, then zip, chunk, sliding, chunkWhile
 filter(Predicate)  reject(Predicate)  map(Function)  flatMap(Function)
 tapEach(Consumer)  concat(Iterable)   take(int)      skip(int)
 takeWhile(Predicate)  takeUntil(Predicate)  skipWhile(Predicate)  skipUntil(Predicate)
+<U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+        BiFunction<? super T, ? super U, ? extends R> combiner)      // pads the short side with null
+LazyEnumerable<EnumerableList<T>> chunk(int size)
+LazyEnumerable<EnumerableList<T>> sliding(int size)                  // step 1
+LazyEnumerable<EnumerableList<T>> sliding(int size, int step)
+LazyEnumerable<EnumerableList<T>> chunkWhile(BiPredicate<? super T, ? super List<T>> test)
 
 LazyEnumerable<T> keepOpen()
 EnumerableList<T> eager()      // one pass to the end, read-only list, keeps null
-// terminals: toList, toSet, toMap, groupBy, count, isEmpty, findFirst, stream, iterator
+// terminals: toList, toSet, toMap, groupBy, count, isEmpty, stream, iterator, and the ones below
+
+// early-stop terminals (stop at the decisive element, close the source once)
+Optional<T> findFirst()                      Optional<T> findFirst(Predicate<? super T> test)
+T firstOrFail()                              T firstOrFail(Predicate<? super T> test)
+T sole()                                     T sole(Predicate<? super T> test)
+boolean containsWhere(Predicate<? super T> test)
+boolean every(Predicate<? super T> test)
+OptionalLong search(Predicate<? super T> test)
+
+// one-pass terminals (read to the end, close the source once)
+long sum(ToLongFunction<? super T>)          double sumDouble(ToDoubleFunction<? super T>)
+BigDecimal sumDecimal(Function<? super T, ? extends BigDecimal> value, int scale)
+BigDecimal sumDecimal(Function<? super T, ? extends BigDecimal> value, int scale, RoundingMode mode)
+OptionalDouble avg(ToDoubleFunction<? super T>)
+<K extends Comparable<? super K>> Optional<K> min(Function<? super T, ? extends K> key)
+<K extends Comparable<? super K>> Optional<K> max(Function<? super T, ? extends K> key)
+<R> R reduce(R initial, BiFunction<? super R, ? super T, ? extends R> step)
+String implode(CharSequence glue)
+String implode(Function<? super T, ? extends CharSequence> text, CharSequence glue)
+String join(CharSequence glue, CharSequence finalGlue)
 ```
 
 `times` is 1-based: `times(3, i -> i * 10)` gives 10, 20, 30. A count below 1 gives an empty
@@ -60,7 +86,12 @@ try (CursorRows rows = openRows()) {     // your Iterable + AutoCloseable
 ```
 
 Kotlin: `list.filter { }` stays eager on a list. Write `list.lazy().filter { }.take(2)` for the
-lazy view.
+lazy view. On a lazy view, `a.lazy().zip(b) { x, y -> ... }` binds to the Diwan member and pads
+with `null` (Kotlin's own `zip` stops at the shorter side). `sum`, `min`, `max` and `reduce`
+share names with Kotlin but take a different number of arguments: `view.sum()`, `view.min()`,
+`view.max()` and `view.reduce { a, b -> }` stay Kotlin's; `view.sum { }`, `view.min { }`,
+`view.max { }` and `view.reduce(initial) { }` are the Diwan members. `first`, `contains(Object)`,
+`chunked` and `windowed` stay Kotlin's.
 
 ## Re-reading
 
@@ -73,7 +104,14 @@ in a plain loop.
 - When the source is an `AutoCloseable`, the pass closes it once, when the pass ends: at the end
   of the items, at an early stop (`take`, `takeWhile`, `takeUntil`), and when the source or a
   callback throws.
-- `findFirst()` and `isEmpty()` read at most one item and close the source.
+- `findFirst()`, `firstOrFail()`, `sole()` (each with or without a test), `containsWhere`,
+  `every`, `search` and `isEmpty()` stop at the decisive item and close the source once. With no
+  decisive item they read to the end, so an endless source never returns.
+- `sum`, `sumDouble`, `sumDecimal`, `avg`, `min`, `max`, `reduce`, `implode` and `join` read one
+  pass to the end and close the source once. A close failure in the middle does not stop the
+  pass; it surfaces at the end.
+- A coded error (`ITEM_NOT_FOUND`, `MULTIPLE_ITEMS_FOUND`, `SUM_OVERFLOW`) wins: a close failure
+  is added to it as suppressed. `keepOpen()` turns the close off for all of these.
 - `take(0)` never opens the source.
 - A loop you leave with `break` before the pass ends does not close the source. Put the
   iteration in try-with-resources on the source and build the chain with `keepOpen()` inside the
@@ -92,6 +130,29 @@ in a plain loop.
 - The source closes when the last needed item is pulled, so the n-th item of `take(n)` reaches
   you after the close. An element must not be a live view over the source (a row object that
   reads from an open cursor): copy what you need inside a `map` step.
+
+## New steps and terminals: read rules
+
+- `zip(other, combiner)` runs until both sides are used up and gives the combiner a `null` for the
+  shorter side. Building it reads nothing; `other` is opened at the first pull, read once per
+  pass and not closed by the chain. Do not zip two passes of one closeable source (the first pass
+  to end closes it): use `sliding(2)` for neighbours, or `keepOpen()`.
+- `chunk(size)`, `sliding(size)` and `sliding(size, step)` throw
+  `DiwanCollectionsSizeTooSmallException` (code `SIZE_TOO_SMALL`) when the step is built if the
+  size is below 1. `sliding(size, step)` throws `DiwanCollectionsStepTooSmallException` (code
+  `STEP_TOO_SMALL`) when the step is built if the step is below 1. `chunk(5).take(3)` pulls 15
+  items. Each window is a copy.
+- `chunkWhile(test)`: the test gets the next item and the run so far (a live view; do not keep
+  it) and returns true to keep the item in the run. An always-true test on an endless source
+  never gives a run.
+- `findFirst(test)` and `firstOrFail(test)` return a matching `null` as empty and as `null`
+  (the `Optional` form cannot hold `null`).
+- `sole()` and `sole(test)` stop at the second match, so the count in
+  `DiwanCollectionsMultipleItemsFoundException` is 2.
+- `search(test)` gives the position in the view after earlier steps, from 0, as an
+  `OptionalLong`. Use `isPresent()`, `orElse(long)` or `getAsLong()` only.
+- `min(key)` and `max(key)` return the key value, skip null keys, and give the first of equal
+  keys. `sum` is exact and throws `SUM_OVERFLOW` when the total leaves the long range.
 
 ## Negative counts
 

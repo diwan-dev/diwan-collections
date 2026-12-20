@@ -107,6 +107,16 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - Error code `SOURCE_CLOSE_FAILED` (kind `ENVIRONMENT`), thrown as
   `DiwanCollectionsSourceCloseFailedException` when a source the chain owns fails to close. The
   checked exception is the cause.
+- `LazyEnumerable` steps `zip` (pairs two sequences and pads the shorter side with `null` up to the
+  longer side), `chunk`, `sliding` (with a size and a step) and `chunkWhile`. The `chunkWhile` run
+  is a live read-only view of the open run while the test is still reading it.
+- `LazyEnumerable` terminals `findFirst(test)`, `firstOrFail`, `sole` (stops at the second match),
+  `containsWhere`, `every`, `search` (returns the position as an `OptionalLong`), `sum`,
+  `sumDouble`, `sumDecimal`, `avg`, `min`, `max`, `reduce`, `implode` and `join`. The early-stop
+  terminals (`findFirst(test)`, `firstOrFail`, `sole`, `containsWhere`, `every`, `search`) read only
+  up to the element that decides the answer; `sum`, `sumDouble`, `sumDecimal`, `avg`, `min`, `max`,
+  `reduce`, `implode` and `join` read to the end. Each one closes an `AutoCloseable` source once. A
+  coded error wins over a close failure, which is added to it as a suppressed exception.
 
 ### Changed
 - `Enumerable` gained the default method `lazy()`. Existing implementations and callers need no
@@ -123,6 +133,10 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `diwan-contracts` 0.4.0 is released; then the Maven dependencies replace it.
 - The package is split into the root package `org.aristonis.diwan.collection`, `exception`, `list`,
   `path`, `json`, and an `internal` package that the module does not export.
+
+### Fixed
+- `EnumerableList.zip` asks each side at most once per round and never asks a side again after
+  that side has ended. The results are unchanged.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of

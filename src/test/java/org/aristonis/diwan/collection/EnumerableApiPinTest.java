@@ -24,7 +24,10 @@ class EnumerableApiPinTest {
 
     private static final List<String> STEP_NAMES = List.of(
             "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
-            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "eager");
+            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "eager",
+            "zip", "chunk", "sliding", "chunkWhile", "firstOrFail", "sole", "containsWhere",
+            "every", "search", "sum", "sumDouble", "sumDecimal", "avg", "min", "max", "reduce",
+            "implode", "join");
 
     private static Set<String> publicNames(Class<?> type) {
         Set<String> names = new TreeSet<>();
@@ -45,7 +48,7 @@ class EnumerableApiPinTest {
     }
 
     @Test
-    void enumerableDeclaresNoLazyStepName() {
+    void enumerableDeclaresNoLazyStepOrLazyTerminalName() {
         Set<String> names = publicNames(Enumerable.class);
         for (String step : STEP_NAMES) {
             assertFalse(names.contains(step), step);

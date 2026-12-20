@@ -1,8 +1,10 @@
 // --- about start ---
 // desc: Holds the state of one pass and is the only code that closes a source.
 // outline: PassGuard(closeableOrNull), markStarted, closeAtStop, closeAfterFailure,
-//   adopt, release, adoptIfOwn, releaseIfOwn, childCount; children end on every close
-//   call, the source once
+//   adopt, release, adoptIfOwn, releaseIfOwn, childCount, splitOff, addSplit, splitCount,
+//   enterTerminalMode, takePending, throwCloseFailure; children and splits end on every close
+//   call, the source once; in terminal mode close failures go to one shared holder that keeps
+//   the first, 16 suppressed and a count of the dropped rest
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
@@ -27,11 +29,13 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsSourceCloseFaile
  */
 final class PassGuard {
 
-    private final AutoCloseable closeableOrNull;
+    private AutoCloseable closeableOrNull;
     private final List<PullIterator<?>> children = new ArrayList<>();
+    private final List<PassGuard> splits = new ArrayList<>();
     private boolean closed;
     private boolean ownRetry;
     private boolean started;
+    private PendingFailure pending;
 
     /**
      * Creates the guard of one pass.
@@ -52,7 +56,8 @@ final class PassGuard {
     }
 
     /**
-     * Ends the pass after a normal stop: closes the child passes, then the own source.
+     * Ends the pass after a normal stop: closes the child passes, then the split guards, then
+     * the own source.
      *
      * <p>A {@code RuntimeException} or an {@code Error} from a close passes through unchanged. A
      * checked exception from the source's close becomes a
@@ -68,20 +73,51 @@ final class PassGuard {
      * @throws Error            if a close failed with an error
      */
     void closeAtStop() {
-        boolean first = !closed || ownRetry;
-        closed = true;
-        Throwable primary = closeChildren(null);
-        Throwable own = first ? closeOwn() : null;
-        if (primary == null && own == null) {
+        Throwable primary = closeAll(null);
+        if (primary == null) {
             return;
         }
-        if (primary != null) {
-            suppress(primary, own);
-            throwUnchecked(primary);
+        if (pending != null) {
+            pending.store(primary);
+            return;
         }
-        throwUnchecked(own instanceof RuntimeException || own instanceof Error
-                ? own
-                : new DiwanCollectionsSourceCloseFailedException((Exception) own));
+        throwCloseFailure(primary);
+    }
+
+    /**
+     * Rethrows a close failure the way {@link #closeAtStop()} does: a {@code RuntimeException}
+     * or an {@code Error} unchanged, a checked exception wrapped in a
+     * {@link DiwanCollectionsSourceCloseFailedException}. Never returns normally.
+     *
+     * @param failure the close failure to throw
+     * @throws RuntimeException if the failure is unchecked or was wrapped
+     * @throws Error            if the failure is an error
+     */
+    static void throwCloseFailure(Throwable failure) {
+        if (failure instanceof RuntimeException || failure instanceof Error) {
+            throwUnchecked(failure);
+        }
+        throw new DiwanCollectionsSourceCloseFailedException((Exception) failure);
+    }
+
+    /**
+     * Turns terminal mode on. The source still closes at once at every close point, but a close
+     * failure is stored in one shared holder instead of thrown. The same holder goes to every
+     * child and split guard already open, and to every one added later. Calling it again keeps
+     * the holder of the first call.
+     */
+    void enterTerminalMode() {
+        shareHolder(pending == null ? new PendingFailure() : pending);
+    }
+
+    /**
+     * Reads and clears the stored close failure.
+     *
+     * @return the stored failure with later ones suppressed on it, or {@code null} when none is
+     *         stored or terminal mode is off
+     */
+    Throwable takePending() {
+        return pending == null ? null : pending.take();
     }
 
     /**
@@ -94,12 +130,8 @@ final class PassGuard {
      * @param primary the {@code Throwable} that stopped the pass
      */
     void closeAfterFailure(Throwable primary) {
-        boolean first = !closed || ownRetry;
-        closed = true;
-        suppress(primary, closeChildren(primary));
-        if (first) {
-            suppress(primary, closeOwn());
-        }
+        suppress(primary, closeAll(primary));
+        suppress(primary, takePending());
     }
 
     /**
@@ -109,6 +141,9 @@ final class PassGuard {
      */
     void adopt(PullIterator<?> child) {
         children.add(child);
+        if (pending != null) {
+            child.guard().shareHolder(pending);
+        }
     }
 
     /**
@@ -159,6 +194,59 @@ final class PassGuard {
     }
 
     /**
+     * Moves the source of this guard, for this pass, into a new guard and registers that guard
+     * as a split of this one. This guard owns no source afterwards; a {@code null} source moves
+     * as {@code null}, so a pass that keeps its source open stays open.
+     *
+     * @return the new split guard, which owns the moved source
+     */
+    PassGuard splitOff() {
+        PassGuard split = new PassGuard(closeableOrNull);
+        closeableOrNull = null;
+        addSplit(split);
+        return split;
+    }
+
+    /**
+     * Registers a guard that this pass must end after its children and before its own source.
+     * The split ends its own children, splits and source the same way.
+     *
+     * @param split the guard to end with this one
+     */
+    void addSplit(PassGuard split) {
+        splits.add(split);
+        if (pending != null) {
+            split.shareHolder(pending);
+        }
+    }
+
+    /**
+     * Counts the split guards this guard holds.
+     *
+     * @return the number of registered splits
+     */
+    int splitCount() {
+        return splits.size();
+    }
+
+    /**
+     * Ends this guard: children, then splits, then the own source, each step in its own try.
+     * The closed flag is set before any {@code close()} runs.
+     *
+     * @param skip a Throwable that must not be added as suppressed to itself, or {@code null}
+     * @return the first failure with later ones suppressed on it, or {@code null}
+     */
+    private Throwable closeAll(Throwable skip) {
+        boolean first = !closed || ownRetry;
+        closed = true;
+        Throwable primary = closeChildren(skip);
+        for (PassGuard split : new ArrayList<>(splits)) {
+            primary = merge(primary, split.closeAll(skip), skip);
+        }
+        return first ? merge(primary, closeOwn(), skip) : primary;
+    }
+
+    /**
      * Ends every child pass, each one under its own close policy.
      *
      * @param skip a Throwable that must not be added as suppressed to itself, or {@code null}
@@ -203,6 +291,80 @@ final class PassGuard {
             }
             return failure;
         }
+    }
+
+    /**
+     * Sets the shared holder here and on every open child and split, recursively. A failure
+     * already stored in another holder moves into the new one.
+     *
+     * @param holder the holder every guard of the pass tree shares
+     */
+    private void shareHolder(PendingFailure holder) {
+        if (pending == holder) {
+            return;
+        }
+        if (pending != null) {
+            holder.store(pending.take());
+        }
+        pending = holder;
+        for (PullIterator<?> child : new ArrayList<>(children)) {
+            child.guard().shareHolder(holder);
+        }
+        for (PassGuard split : new ArrayList<>(splits)) {
+            split.shareHolder(holder);
+        }
+    }
+
+    /**
+     * One slot for the close failure of a pass tree in terminal mode. The first stored failure is
+     * primary; at most {@code MAX_SUPPRESSED_CLOSE_FAILURES} later ones are suppressed on it, and
+     * the rest are only counted. {@link #take()} adds one last suppressed note with that count.
+     */
+    private static final class PendingFailure {
+
+        private static final int MAX_SUPPRESSED_CLOSE_FAILURES = 16;
+
+        private Throwable failure;
+        private int suppressedCount;
+        private int droppedCount;
+
+        /** Stores a failure; the first one is primary, later ones are suppressed or counted. */
+        void store(Throwable next) {
+            if (next == null || next == failure) {
+                return;
+            }
+            if (failure == null) {
+                failure = next;
+            } else if (suppressedCount < MAX_SUPPRESSED_CLOSE_FAILURES) {
+                suppressedCount++;
+                failure.addSuppressed(next);
+            } else {
+                droppedCount++;
+            }
+        }
+
+        /** Reads and clears the slot. */
+        Throwable take() {
+            Throwable taken = failure;
+            if (taken != null && droppedCount > 0) {
+                taken.addSuppressed(new RuntimeException(
+                        droppedCount + " more close failures were dropped"));
+            }
+            failure = null;
+            suppressedCount = 0;
+            droppedCount = 0;
+            return taken;
+        }
+    }
+
+    private static Throwable merge(Throwable primary, Throwable failure, Throwable skip) {
+        if (primary == null) {
+            return failure;
+        }
+        if (failure != skip) {
+            suppress(primary, failure);
+        }
+        return primary;
     }
 
     private static void suppress(Throwable primary, Throwable failure) {

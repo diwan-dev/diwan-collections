@@ -6,15 +6,18 @@ package org.aristonis.diwan.collection;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
+import org.aristonis.diwan.collection.internal.ListCombining;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListCombineTest {
@@ -299,5 +302,177 @@ class EnumerableListCombineTest {
                 assertThrows(NullPointerException.class, () -> list.zip(other, combiner));
 
         assertEquals("other", e.getMessage());
+    }
+
+    // zip(other, combiner): how often each side is asked
+
+    /** A list whose iterator is the counting iterable's, so the receiver side can be counted. */
+    private static final class CountedList<T> extends AbstractList<T> {
+
+        private final List<T> items;
+        private final LazyFixtures.PullCountingIterable<T> counting;
+
+        CountedList(LazyFixtures.PullCountingIterable<T> counting, List<T> items) {
+            this.counting = counting;
+            this.items = items;
+        }
+
+        @Override
+        public Iterator<T> iterator() {
+            return counting.iterator();
+        }
+
+        @Override
+        public T get(int index) {
+            return items.get(index);
+        }
+
+        @Override
+        public int size() {
+            return items.size();
+        }
+    }
+
+    private static void assertNothingAfterTheEnd(List<String> log) {
+        int end = log.indexOf("hasNext:false");
+        assertEquals(end, log.lastIndexOf("hasNext:false"));
+        assertEquals(log.size() - 1, end);
+    }
+
+    @Test
+    void zipAsksAShorterReceiverThreeTimesAndALongerOtherFiveTimes() {
+        List<Integer> a = asList(1, 2);
+        LazyFixtures.PullCountingIterable<Integer> left =
+                new LazyFixtures.PullCountingIterable<>(a);
+        LazyFixtures.PullCountingIterable<Integer> right =
+                new LazyFixtures.PullCountingIterable<>(asList(10, 20, 30, 40));
+
+        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+                (x, y) -> x + "," + y);
+
+        assertEquals(asList("1,10", "2,20", "null,30", "null,40"), result);
+        assertEquals(3, left.explicitHasNextCalls());
+        assertEquals(2, left.explicitNextCalls());
+        assertEquals(5, right.explicitHasNextCalls());
+        assertEquals(4, right.explicitNextCalls());
+        assertEquals(asList("hasNext:true", "next", "hasNext:true", "next", "hasNext:false"),
+                left.callLog());
+        assertNothingAfterTheEnd(left.callLog());
+        assertNothingAfterTheEnd(right.callLog());
+    }
+
+    @Test
+    void zipAsksALongerReceiverFiveTimesAndAShorterOtherThreeTimes() {
+        List<Integer> a = asList(10, 20, 30, 40);
+        LazyFixtures.PullCountingIterable<Integer> left =
+                new LazyFixtures.PullCountingIterable<>(a);
+        LazyFixtures.PullCountingIterable<Integer> right =
+                new LazyFixtures.PullCountingIterable<>(asList(1, 2));
+
+        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+                (x, y) -> x + "," + y);
+
+        assertEquals(asList("10,1", "20,2", "30,null", "40,null"), result);
+        assertEquals(5, left.explicitHasNextCalls());
+        assertEquals(4, left.explicitNextCalls());
+        assertEquals(3, right.explicitHasNextCalls());
+        assertEquals(2, right.explicitNextCalls());
+        assertNothingAfterTheEnd(left.callLog());
+        assertNothingAfterTheEnd(right.callLog());
+    }
+
+    @Test
+    void zipOfEqualLengthSidesAsksEachSideThreeTimesForTwoRounds() {
+        List<Integer> a = asList(1, 2);
+        LazyFixtures.PullCountingIterable<Integer> left =
+                new LazyFixtures.PullCountingIterable<>(a);
+        LazyFixtures.PullCountingIterable<Integer> right =
+                new LazyFixtures.PullCountingIterable<>(asList(3, 4));
+
+        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+                (x, y) -> x + "," + y);
+
+        assertEquals(asList("1,3", "2,4"), result);
+        assertEquals(3, left.explicitHasNextCalls());
+        assertEquals(3, right.explicitHasNextCalls());
+        assertNothingAfterTheEnd(left.callLog());
+        assertNothingAfterTheEnd(right.callLog());
+    }
+
+    @Test
+    void zipOfTwoEmptyCountedSidesAsksEachSideOnce() {
+        List<Integer> a = new ArrayList<>();
+        LazyFixtures.PullCountingIterable<Integer> left =
+                new LazyFixtures.PullCountingIterable<>(a);
+        LazyFixtures.PullCountingIterable<Integer> right =
+                new LazyFixtures.PullCountingIterable<>(new ArrayList<Integer>());
+
+        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+                (x, y) -> x + "," + y);
+
+        assertEquals(new ArrayList<String>(), result);
+        assertEquals(asList("hasNext:false"), left.callLog());
+        assertEquals(asList("hasNext:false"), right.callLog());
+    }
+
+    @Test
+    void zipPadsCountedSidesThatHoldNullItems() {
+        List<Integer> a = asList(null, 2);
+        LazyFixtures.PullCountingIterable<Integer> left =
+                new LazyFixtures.PullCountingIterable<>(a);
+        LazyFixtures.PullCountingIterable<Integer> right =
+                new LazyFixtures.PullCountingIterable<>(asList(10, null, 30));
+
+        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+                (x, y) -> x + "," + y);
+
+        assertEquals(asList("null,10", "2,null", "null,30"), result);
+        assertNothingAfterTheEnd(left.callLog());
+        assertNothingAfterTheEnd(right.callLog());
+    }
+
+    @Test
+    void zipEndsALazyOtherPassWhenTheCombinerThrows() {
+        LazyFixtures.CloseCountingSource<Integer> source =
+                new LazyFixtures.CloseCountingSource<>(asList(10, 20, 30));
+        IllegalStateException boom = new IllegalStateException("boom");
+        int[] calls = {0};
+
+        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> ints(1, 2, 3).zip(LazyEnumerable.from(source), (x, y) -> {
+                    if (++calls[0] == 2) {
+                        throw boom;
+                    }
+                    return x + y;
+                }));
+
+        assertSame(boom, thrown);
+        assertEquals(1, source.closeCount());
+    }
+
+    @Test
+    void zipLeavesARawAutoCloseableOtherOpen() {
+        LazyFixtures.CloseCountingSource<Integer> source =
+                new LazyFixtures.CloseCountingSource<>(asList(10, 20, 30));
+        IllegalStateException boom = new IllegalStateException("boom");
+
+        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> ints(1, 2, 3).zip(source, (x, y) -> {
+                    throw boom;
+                }));
+
+        assertSame(boom, thrown);
+        assertEquals(0, source.closeCount());
+    }
+
+    @Test
+    void zipWithALazyOtherGivesTheSameResultAsAList() {
+        LazyFixtures.CloseCountingSource<Integer> source =
+                new LazyFixtures.CloseCountingSource<>(asList(10, 20));
+
+        List<Integer> result = ints(1, 2, 3).zip(LazyEnumerable.from(source),
+                (x, y) -> x + (y == null ? 0 : y));
+
+        assertEquals(asList(11, 22, 3), result);
     }
 }

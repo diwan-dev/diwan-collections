@@ -4,6 +4,7 @@
 package org.aristonis.diwan.collection;
 
 import static java.util.Arrays.asList;
+import static org.aristonis.diwan.collection.MapFixtures.counted;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -209,6 +210,55 @@ class EnumerableListTextTest {
         NullPointerException e = assertThrows(NullPointerException.class, () -> list.join(", ", null));
 
         assertEquals("finalGlue", e.getMessage());
+    }
+
+    // join by item count
+
+    @Test
+    void joinWritesFinalGlueOnlyBeforeLastItemForZeroToFourItems() {
+        assertEquals("", EnumerableList.<String>empty().join(", ", " and "));
+        assertEquals("t0", strings("t0").join(", ", " and "));
+        assertEquals("t0 and t1", strings("t0", "t1").join(", ", " and "));
+        assertEquals("t0, t1 and t2", strings("t0", "t1", "t2").join(", ", " and "));
+        assertEquals("t0, t1, t2 and t3", strings("t0", "t1", "t2", "t3").join(", ", " and "));
+    }
+
+    @Test
+    void joinWithEmptyFinalGlueWritesNothingBeforeLastItem() {
+        assertEquals("t0, t1t2", strings("t0", "t1", "t2").join(", ", ""));
+    }
+
+    @Test
+    void joinWritesNullItemsAsNullText() {
+        assertEquals("null, a and null", strings(null, "a", null).join(", ", " and "));
+    }
+
+    @Test
+    void joinWritesDoublesWithTheirTextForm() {
+        EnumerableList<Double> list = EnumerableList.make(1.5, 2.25);
+
+        String expected = Double.toString(1.5) + " and " + Double.toString(2.25);
+
+        assertEquals(expected, list.join(", ", " and "));
+    }
+
+    @Test
+    void implodeWithMapperRunsOncePerElementInOrder() {
+        MapFixtures.Counter counter = new MapFixtures.Counter();
+        EnumerableList<String> list = strings("a", "b", "c");
+
+        String joined = list.implode(counted(counter, s -> s + "!"), "-");
+
+        assertEquals("a!-b!-c!", joined);
+        assertEquals(3, counter.count);
+        assertEquals(asList("a", "b", "c"), counter.arguments);
+    }
+
+    @Test
+    void implodeWithMapperReturningNullWritesNullText() {
+        EnumerableList<String> list = strings("a", "b");
+
+        assertEquals("null-null", list.implode(s -> null, "-"));
     }
 
     @Test

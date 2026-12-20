@@ -1,12 +1,13 @@
 // --- about start ---
 // desc: Pull iterator of one pass: iterator protocol, finished state, close through the guard.
 // outline: PullIterator(guard), advance, setNext, abort, hasNext (closes at the end), next,
-//   remove, close, closeOwnPass, abortOwnPass
+//   remove, close, closeOwnPass, abortOwnPass, enterTerminalMode, finishOwnPass, guard
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSourceCloseFailedException;
 
 /**
  * Base of every pull iterator in a lazy chain. A subclass implements {@link #advance()}; this
@@ -18,8 +19,7 @@ import java.util.NoSuchElementException;
  * {@code next()} works without a call to {@code hasNext()}. When {@code advance()} throws, the
  * pass ends through its guard, the iterator is done, and the throwable is rethrown. At the
  * end of the pass, {@code hasNext()} ends the pass through the guard, which closes an opened
- * source once. The
- * iterator never forwards {@code remove()}.
+ * source once. The iterator never forwards {@code remove()}.
  *
  * <p>The class is not thread-safe; a pass belongs to one thread.
  *
@@ -153,6 +153,49 @@ abstract class PullIterator<T> implements Iterator<T>, AutoCloseable {
         if (maybeOurs instanceof PullIterator<?> own) {
             own.abort(failure);
         }
+    }
+
+    /**
+     * Turns terminal mode on for the pass of {@code maybeOurs} when it is a
+     * {@code PullIterator}; does nothing for any other iterator. In terminal mode a failing
+     * close at the end of the pass does not throw from {@code hasNext()}; the failure waits for
+     * {@link #finishOwnPass(Iterator)}.
+     *
+     * @param maybeOurs an iterator of unknown origin
+     */
+    static void enterTerminalMode(Iterator<?> maybeOurs) {
+        if (maybeOurs instanceof PullIterator<?> own) {
+            own.guard.enterTerminalMode();
+        }
+    }
+
+    /**
+     * Ends the pass of {@code maybeOurs} when it is a {@code PullIterator} and throws the close
+     * failure that terminal mode kept: a {@code RuntimeException} or an {@code Error} unchanged,
+     * a checked exception wrapped in a {@link DiwanCollectionsSourceCloseFailedException}. Does
+     * nothing for any other iterator, and nothing more when no failure waits.
+     *
+     * @param maybeOurs an iterator of unknown origin
+     * @throws RuntimeException if a kept close failure is unchecked or was wrapped
+     * @throws Error            if a kept close failure is an error
+     */
+    static void finishOwnPass(Iterator<?> maybeOurs) {
+        if (maybeOurs instanceof PullIterator<?> own) {
+            own.close();
+            Throwable pending = own.guard.takePending();
+            if (pending != null) {
+                PassGuard.throwCloseFailure(pending);
+            }
+        }
+    }
+
+    /**
+     * Returns the guard of this pass.
+     *
+     * @return the guard given at construction
+     */
+    final PassGuard guard() {
+        return guard;
     }
 
     private void clearValue() {

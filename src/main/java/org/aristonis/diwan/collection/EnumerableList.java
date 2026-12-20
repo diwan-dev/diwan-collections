@@ -359,6 +359,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     /**
      * Returns the only element, failing unless the list has exactly one.
      *
+     * <p>The count in the exception is the number found before the search stopped, which for
+     * this method is the whole list.
+     *
      * @return the only element, which may be {@code null}
      * @throws DiwanCollectionsItemNotFoundException with code {@code ITEM_NOT_FOUND} if the list
      *     is empty
@@ -382,6 +385,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      *
      * <p>The whole list is scanned to count the matches. A {@code null} element that passes the
      * test counts as a match.
+     *
+     * <p>The count in the exception is the number found before the search stopped. This search
+     * reads the whole list, so the count is every match.
      *
      * @param test the test applied to each element
      * @return the only matching element, which may be {@code null}
@@ -1089,6 +1095,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * chain {@code zip} calls.
      *
      * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
+     *
+     * <p>A Kotlin call {@code list.zip(other) { a, b -> }} binds to this member, which pads the
+     * shorter side with {@code null}; Kotlin's own {@code zip} stops at the shorter side instead.
      *
      * @param other the iterable that gives the right side of each pair, read once
      * @param combiner the function that builds one result from a left and a right element

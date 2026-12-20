@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests that the Javadoc of LazyEnumerable states the threading, closing and read rules.
-// outline: classDoc, docOf(member), stepsStateTheirReadRule, takeAndSkipWarnOfTheFullRead
+// outline: classDoc, docOf(member), stepsStateTheirReadRule, zipStatesTheKotlinDifference, countStatesEndlessSource, terminals stop-and-close, endless warning, search position, sole count, OptionalLong members, fold terminals read-to-end, Kotlin shared names, null key skipped, coded errors, takeAndSkipWarnOfTheFullRead
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -21,7 +21,11 @@ class LazyEnumerableJavadocTest {
     private static final String READ_RULE = "Read rule:";
     private static final List<String> STEPS = List.of("filter", "reject", "map", "flatMap",
             "tapEach", "concat", "take", "skip", "takeWhile", "takeUntil", "skipWhile",
-            "skipUntil");
+            "skipUntil", "zip", "chunk", "sliding", "chunkWhile");
+    private static final List<String> TERMINALS = List.of("findFirst", "firstOrFail", "sole",
+            "containsWhere", "every", "search");
+    private static final List<String> FOLDS = List.of("sum", "sumDouble", "sumDecimal", "avg",
+            "min", "max", "reduce", "implode", "join");
 
     private static String source() throws IOException {
         return Files.readString(SOURCE);
@@ -76,7 +80,22 @@ class LazyEnumerableJavadocTest {
         assertTrue(doc.contains("is not closed does not close the source"));
         assertTrue(doc.contains("reads the whole source before"));
         assertTrue(doc.contains("adds one call level"));
-        assertTrue(doc.contains("fourteen abstract members"));
+        assertTrue(doc.contains("eighteen abstract members"));
+    }
+
+    @Test
+    void zipStatesTheKotlinDifferenceAndTheCloseableWarning() throws IOException {
+        String doc = docOf("zip");
+
+        assertTrue(doc.contains("Kotlin"));
+        assertTrue(doc.contains("stops at the shorter"));
+        assertTrue(doc.contains("pads with null"));
+        assertTrue(doc.contains("do not zip two passes of one closeable source"));
+    }
+
+    @Test
+    void countStatesThatAnEndlessSourceNeverEnds() throws IOException {
+        assertTrue(docOf("count").contains("never ends"));
     }
 
     @Test
@@ -86,6 +105,80 @@ class LazyEnumerableJavadocTest {
         }
         assertTrue(docOf("keepOpen").contains(READ_RULE));
         assertTrue(docOf("eager").contains(READ_RULE));
+    }
+
+    @Test
+    void everyEarlyStopTerminalStatesWhenItStopsAndClosesTheSource() throws IOException {
+        for (String member : TERMINALS) {
+            String doc = docOf(member);
+
+            assertTrue(doc.contains("closes the source once"), member);
+            assertTrue(doc.contains("stops at the") || doc.contains("pulls at most one"), member);
+        }
+    }
+
+    @Test
+    void everyFoldTerminalStatesTheReadToTheEndTheCloseAndTheEndlessWarning()
+            throws IOException {
+        for (String member : FOLDS) {
+            String doc = docOf(member);
+
+            assertTrue(doc.contains("reads the view to the end in one pass"), member);
+            assertTrue(doc.contains("closes the source once"), member);
+            assertTrue(doc.contains("endless source never returns"), member);
+            assertTrue(doc.contains("the rest is read first and the failure surfaces"), member);
+        }
+    }
+
+    @Test
+    void sumMinMaxAndReduceStateTheSharedKotlinName() throws IOException {
+        for (String member : List.of("sum", "min", "max", "reduce")) {
+            assertTrue(docOf(member).contains("Kotlin"), member);
+        }
+        assertTrue(docOf("reduce").contains("Kotlin's {@code fold}"));
+    }
+
+    @Test
+    void minAndMaxStateThatANullKeyIsSkipped() throws IOException {
+        for (String member : List.of("min", "max")) {
+            assertTrue(docOf(member).contains("A {@code null} key is skipped"), member);
+        }
+    }
+
+    @Test
+    void sumAndSumDecimalStateTheirCodedErrors() throws IOException {
+        assertTrue(docOf("sum").contains("SUM_OVERFLOW"));
+        assertTrue(docOf("sumDecimal").contains("NULL_CALLBACK_RESULT"));
+        assertTrue(docOf("sumDecimal").contains("SCALE_TOO_SMALL"));
+    }
+
+    @Test
+    void terminalsThatNeedTheEndWarnOfAnEndlessSource() throws IOException {
+        for (String member : List.of("findFirst", "containsWhere", "every", "search")) {
+            assertTrue(docOf(member).contains("endless source never returns"), member);
+        }
+    }
+
+    @Test
+    void searchStatesThePositionInTheViewAndAnOptionalLong() throws IOException {
+        String doc = docOf("search");
+
+        assertTrue(doc.contains("position in the view"));
+        assertTrue(doc.contains("OptionalLong"));
+    }
+
+    @Test
+    void soleStatesTheCountIsTheNumberFoundBeforeTheSearchStopped() throws IOException {
+        assertTrue(docOf("sole").contains("the number found before the search stopped"));
+    }
+
+    @Test
+    void javadocAndCodeUseOnlyTheApi24MembersOfOptionalLong() throws IOException {
+        String text = source();
+
+        assertTrue(!text.contains("orElseThrow()"));
+        assertTrue(!Pattern.compile("[sS]earch\\([^;]*\\)\\.isEmpty\\(\\)").matcher(text).find());
+        assertTrue(docOf("search").contains("getAsLong()"));
     }
 
     @Test

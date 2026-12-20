@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Groups a list into lists of lists; the loops behind the nested members of EnumerableList.
-// outline: chunk, chunkWhile, split, splitIn, sliding
+// outline: requireSize, requireStep, chunk, chunkWhile, split, splitIn, sliding
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -23,6 +23,32 @@ public final class ListChunking {
     }
 
     /**
+     * Checks that a window or chunk size is at least 1.
+     *
+     * @param member the name of the operation that takes the size, used in the error
+     * @param size the requested size
+     * @throws DiwanCollectionsSizeTooSmallException if {@code size} is below 1
+     */
+    public static void requireSize(String member, int size) {
+        if (size < 1) {
+            throw new DiwanCollectionsSizeTooSmallException(member, "size", size);
+        }
+    }
+
+    /**
+     * Checks that a step is at least 1.
+     *
+     * @param member the name of the operation that takes the step, used in the error
+     * @param step the requested step
+     * @throws DiwanCollectionsStepTooSmallException if {@code step} is below 1
+     */
+    public static void requireStep(String member, int step) {
+        if (step < 1) {
+            throw new DiwanCollectionsStepTooSmallException(member, step);
+        }
+    }
+
+    /**
      * Splits a list into lists of a given size, the last one smaller when needed.
      *
      * @param source the list to read
@@ -35,9 +61,7 @@ public final class ListChunking {
      *     {@code null}
      */
     public static <T> EnumerableList<EnumerableList<T>> chunk(List<T> source, int size) {
-        if (size < 1) {
-            throw new DiwanCollectionsSizeTooSmallException("chunk", "size", size);
-        }
+        requireSize("chunk", size);
         return chunked(source, ListReshaping.copyOf(source), size, "chunk");
     }
 
@@ -194,12 +218,8 @@ public final class ListChunking {
      */
     public static <T> EnumerableList<EnumerableList<T>> sliding(
             List<T> source, int size, int step) {
-        if (size < 1) {
-            throw new DiwanCollectionsSizeTooSmallException("sliding", "size", size);
-        }
-        if (step < 1) {
-            throw new DiwanCollectionsStepTooSmallException("sliding", step);
-        }
+        requireSize("sliding", size);
+        requireStep("sliding", step);
         List<T> snapshot = ListReshaping.copyOf(source);
         int count = snapshot.size();
         List<EnumerableList<T>> parts = new ArrayList<>();

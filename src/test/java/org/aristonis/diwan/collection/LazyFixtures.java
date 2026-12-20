@@ -1,8 +1,8 @@
 // --- about start ---
-// desc: Shared lazy test helpers: counting, closing, one-shot, throwing and paged sources,
-//       a retained-sample check and the read-only kit for List, Set and Map.
+// desc: Shared lazy test helpers: counting, closing, one-shot, throwing, failing-pass and
+//       paged sources, a retained-sample check and the read-only kit for List, Set and Map.
 // outline: PullCountingIterable, CloseCountingSource, OneShotSource, ThrowingSource,
-//          PagedSource, weakSamples, liveSamples, assertReadOnly, rethrow
+//          FailingPassSource, PagedSource, weakSamples, liveSamples, assertReadOnly, rethrow
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -46,15 +46,18 @@ public final class LazyFixtures {
         private final MapFixtures.Counter iterators = new MapFixtures.Counter();
         private final MapFixtures.Counter hasNextCalls = new MapFixtures.Counter();
         private final MapFixtures.Counter nextCalls = new MapFixtures.Counter();
+        private final MapFixtures.Counter explicitHasNextCalls = new MapFixtures.Counter();
+        private final MapFixtures.Counter explicitNextCalls = new MapFixtures.Counter();
+        private final List<String> callLog = new ArrayList<>();
         private final List<Integer> pullsPerPass = new ArrayList<>();
 
         /**
-         * Creates an iterable over a copy of the given items.
+         * Creates an iterable over a copy of the given items. The copy may hold null elements.
          *
          * @param items the elements, in iteration order
          */
         public PullCountingIterable(List<T> items) {
-            this.items = List.copyOf(items);
+            this.items = Collections.unmodifiableList(new ArrayList<>(items));
         }
 
         @Override
@@ -100,6 +103,37 @@ public final class LazyFixtures {
             return List.copyOf(pullsPerPass);
         }
 
+        /**
+         * Returns the {@code hasNext()} calls the caller made on the iterators, over all passes.
+         * The {@code hasNext()} that {@code next()} makes internally is not counted here.
+         *
+         * @return the caller's hasNext call count
+         */
+        public int explicitHasNextCalls() {
+            return explicitHasNextCalls.count;
+        }
+
+        /**
+         * Returns the {@code next()} calls the caller made on the iterators, over all passes.
+         *
+         * @return the caller's next call count
+         */
+        public int explicitNextCalls() {
+            return explicitNextCalls.count;
+        }
+
+        /**
+         * Returns the calls the caller made on the iterators, in call order. A
+         * {@code hasNext()} entry is {@code hasNext:true} or {@code hasNext:false} with the
+         * answer given; a {@code next()} entry is {@code next}. The {@code hasNext()} that
+         * {@code next()} makes internally is not logged.
+         *
+         * @return a copy of the call log
+         */
+        public List<String> callLog() {
+            return List.copyOf(callLog);
+        }
+
         /** Iterator of one pass; it adds to the pull count of that pass only. */
         private final class PassIterator implements Iterator<T> {
 
@@ -112,18 +146,28 @@ public final class LazyFixtures {
 
             @Override
             public boolean hasNext() {
-                hasNextCalls.count++;
-                return index < items.size();
+                explicitHasNextCalls.count++;
+                boolean more = hasMore();
+                callLog.add("hasNext:" + more);
+                return more;
             }
 
             @Override
             public T next() {
-                if (!hasNext()) {
+                explicitNextCalls.count++;
+                callLog.add("next");
+                if (!hasMore()) {
                     throw new NoSuchElementException("pass has no more elements");
                 }
                 nextCalls.count++;
                 pullsPerPass.set(pass, pullsPerPass.get(pass) + 1);
                 return items.get(index++);
+            }
+
+            /** Answers hasNext for this pass; counts toward the all-calls hasNext count. */
+            private boolean hasMore() {
+                hasNextCalls.count++;
+                return index < items.size();
             }
         }
     }
@@ -261,12 +305,12 @@ public final class LazyFixtures {
         private boolean read;
 
         /**
-         * Creates a one-shot source.
+         * Creates a one-shot source. The copy may hold null elements.
          *
          * @param items the elements, in iteration order
          */
         public OneShotSource(List<T> items) {
-            this.items = List.copyOf(items);
+            this.items = Collections.unmodifiableList(new ArrayList<>(items));
         }
 
         @Override
@@ -306,6 +350,108 @@ public final class LazyFixtures {
     }
 
     /**
+     * A re-iterable source whose every pass fails after a given number of items. The failure is
+     * thrown by {@code hasNext()} or by {@code next()}, chosen by the factory method. Each pass
+     * starts from the first item, so each pass fails at the same point.
+     *
+     * @param <T> the element type
+     */
+    public static final class FailingPassSource<T> implements Iterable<T> {
+
+        private final List<T> items;
+        private final int failAfter;
+        private final Throwable failure;
+        private final boolean failInHasNext;
+        private int iteratorCalls;
+
+        private FailingPassSource(List<T> items, int failAfter, Throwable failure,
+                boolean failInHasNext) {
+            if (failAfter < 0 || failAfter > items.size()) {
+                throw new IllegalArgumentException(
+                        "failAfter must be between 0 and " + items.size() + ", got " + failAfter);
+            }
+            this.items = Collections.unmodifiableList(new ArrayList<>(items));
+            this.failAfter = failAfter;
+            this.failure = failure;
+            this.failInHasNext = failInHasNext;
+        }
+
+        /**
+         * Creates a source whose {@code hasNext()} throws once {@code failAfter} items have been
+         * returned.
+         *
+         * @param items     the elements, in iteration order; {@code null} elements are allowed
+         * @param failAfter the number of items each pass returns before {@code hasNext()} throws
+         * @param failure   the Throwable that {@code hasNext()} throws
+         * @param <T>       the element type
+         * @return the source
+         * @throws IllegalArgumentException if {@code failAfter} is negative or larger than the
+         *                                  number of items
+         */
+        public static <T> FailingPassSource<T> failingInHasNext(List<T> items, int failAfter,
+                Throwable failure) {
+            return new FailingPassSource<>(items, failAfter, failure, true);
+        }
+
+        /**
+         * Creates a source whose {@code next()} throws once {@code failAfter} items have been
+         * returned.
+         *
+         * @param items     the elements, in iteration order; {@code null} elements are allowed
+         * @param failAfter the number of items each pass returns before {@code next()} throws
+         * @param failure   the Throwable that {@code next()} throws
+         * @param <T>       the element type
+         * @return the source
+         * @throws IllegalArgumentException if {@code failAfter} is negative or larger than the
+         *                                  number of items
+         */
+        public static <T> FailingPassSource<T> failingInNext(List<T> items, int failAfter,
+                Throwable failure) {
+            return new FailingPassSource<>(items, failAfter, failure, false);
+        }
+
+        @Override
+        public Iterator<T> iterator() {
+            iteratorCalls++;
+            return new FailingPassIterator();
+        }
+
+        /**
+         * Returns the number of {@code iterator()} calls so far, over all passes.
+         *
+         * @return the iterator call count
+         */
+        public int iteratorCalls() {
+            return iteratorCalls;
+        }
+
+        /** Iterator of one pass; it fails at the same point on every pass. */
+        private final class FailingPassIterator implements Iterator<T> {
+
+            private int index;
+
+            @Override
+            public boolean hasNext() {
+                if (failInHasNext && index == failAfter) {
+                    LazyFixtures.<RuntimeException>rethrow(failure);
+                }
+                return index < items.size();
+            }
+
+            @Override
+            public T next() {
+                if (!failInHasNext && index == failAfter) {
+                    LazyFixtures.<RuntimeException>rethrow(failure);
+                }
+                if (index >= items.size()) {
+                    throw new NoSuchElementException("pass has no more elements");
+                }
+                return items.get(index++);
+            }
+        }
+    }
+
+    /**
      * A paged source: each page is fetched by one counted query, made when {@code hasNext()}
      * needs the next element and the current page is used up.
      *
@@ -317,12 +463,13 @@ public final class LazyFixtures {
         private int pageQueries;
 
         /**
-         * Creates a paged source over the given pages, in page order.
+         * Creates a paged source over the given pages, in page order. The copy may hold null
+         * elements.
          *
          * @param pages the pages; each page holds its elements in order
          */
         public PagedSource(List<List<T>> pages) {
-            this.pages = List.copyOf(pages);
+            this.pages = Collections.unmodifiableList(new ArrayList<>(pages));
         }
 
         @Override

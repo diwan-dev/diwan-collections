@@ -47,14 +47,15 @@ public final class ListAggregates {
      * Adds the long value of every element in list order.
      *
      * @param <T> the element type
-     * @param source the list to read
+     * @param source the elements to read
      * @param value the function that gives the long value of one element
      * @return the exact total, or 0 for an empty list
      * @throws NullPointerException if {@code value} is null
      * @throws DiwanCollectionsSumOverflowException if the exact total is
      *     outside the long range
      */
-    public static <T> long sum(List<T> source, ToLongFunction<? super T> value) {
+    public static <T> long sum(
+            Iterable<? extends T> source, ToLongFunction<? super T> value) {
         Objects.requireNonNull(value, "value");
         long total = 0;
         long passes = 0;
@@ -78,12 +79,13 @@ public final class ListAggregates {
      * Adds the double value of every element in list order, starting from 0.0.
      *
      * @param <T> the element type
-     * @param source the list to read
+     * @param source the elements to read
      * @param value the function that gives the double value of one element
      * @return the IEEE total, or 0.0 for an empty list
      * @throws NullPointerException if {@code value} is null
      */
-    public static <T> double sumDouble(List<T> source, ToDoubleFunction<? super T> value) {
+    public static <T> double sumDouble(
+            Iterable<? extends T> source, ToDoubleFunction<? super T> value) {
         Objects.requireNonNull(value, "value");
         double total = 0.0;
         for (T element : source) {
@@ -96,7 +98,7 @@ public final class ListAggregates {
      * Adds the exact decimal value of every element, then rounds once to the scale.
      *
      * @param <T> the element type
-     * @param source the list to read
+     * @param source the elements to read
      * @param value the function that gives the decimal value of one element
      * @param scale the number of fraction digits of the result
      * @param mode the rounding mode of the final step
@@ -109,7 +111,7 @@ public final class ListAggregates {
      * @throws ArithmeticException if {@code mode} is {@code UNNECESSARY} and rounding is needed
      */
     public static <T> BigDecimal sumDecimal(
-            List<T> source,
+            Iterable<? extends T> source,
             Function<? super T, ? extends BigDecimal> value,
             int scale,
             RoundingMode mode) {
@@ -133,12 +135,13 @@ public final class ListAggregates {
      * Averages the double value of every element in list order.
      *
      * @param <T> the element type
-     * @param source the list to read
+     * @param source the elements to read
      * @param value the function that gives the double value of one element
      * @return the double sum divided by the element count, or an empty optional for an empty list
      * @throws NullPointerException if {@code value} is null
      */
-    public static <T> OptionalDouble avg(List<T> source, ToDoubleFunction<? super T> value) {
+    public static <T> OptionalDouble avg(
+            Iterable<? extends T> source, ToDoubleFunction<? super T> value) {
         Objects.requireNonNull(value, "value");
         double total = 0.0;
         long count = 0;
@@ -201,13 +204,13 @@ public final class ListAggregates {
      *
      * @param <T> the element type
      * @param <K> the key type
-     * @param source the list to read
+     * @param source the elements to read
      * @param key the function that gives the key of one element
      * @return the smallest key, or an empty optional for an empty list or when every key is null
      * @throws NullPointerException if {@code key} is null
      */
     public static <T, K extends Comparable<? super K>> Optional<K> min(
-            List<T> source, Function<? super T, ? extends K> key) {
+            Iterable<? extends T> source, Function<? super T, ? extends K> key) {
         return extreme(source, key, order -> order < 0);
     }
 
@@ -216,19 +219,20 @@ public final class ListAggregates {
      *
      * @param <T> the element type
      * @param <K> the key type
-     * @param source the list to read
+     * @param source the elements to read
      * @param key the function that gives the key of one element
      * @return the largest key, or an empty optional for an empty list or when every key is null
      * @throws NullPointerException if {@code key} is null
      */
     public static <T, K extends Comparable<? super K>> Optional<K> max(
-            List<T> source, Function<? super T, ? extends K> key) {
+            Iterable<? extends T> source, Function<? super T, ? extends K> key) {
         return extreme(source, key, order -> order > 0);
     }
 
     // The first of equal keys stays, because a candidate replaces the best only on a strict win.
     private static <T, K extends Comparable<? super K>> Optional<K> extreme(
-            List<T> source, Function<? super T, ? extends K> key, IntPredicate replaces) {
+            Iterable<? extends T> source,
+            Function<? super T, ? extends K> key, IntPredicate replaces) {
         Objects.requireNonNull(key, "key");
         K best = null;
         for (T element : source) {
