@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
@@ -72,6 +73,8 @@ class EnumerableListNullArgumentTest {
     private static final BiFunction<String, String, String> NULL_COMBINER = null;
     private static final BiPredicate<String, List<String>> NULL_CHUNK_TEST = null;
     private static final UnaryOperator<EnumerableList<String>> SAME = list -> list;
+    private static final Function<String, Object> NULL_CHUNK_KEY = null;
+    private static final Random NULL_RANDOM = null;
 
     private static final List<NullCase> TRANSFORM_CASES = asList(
             new NullCase("filter(test)", "test", list -> list.filter(NULL_TEST)),
@@ -153,7 +156,15 @@ class EnumerableListNullArgumentTest {
             new NullCase("takeWhile(test)", "test", list -> list.takeWhile(NULL_TEST)),
             new NullCase("skipUntil(test)", "test", list -> list.skipUntil(NULL_TEST)),
             new NullCase("skipWhile(test)", "test", list -> list.skipWhile(NULL_TEST)),
-            new NullCase("chunkWhile(test)", "test", list -> list.chunkWhile(NULL_CHUNK_TEST)));
+            new NullCase("chunkWhile(test)", "test", list -> list.chunkWhile(NULL_CHUNK_TEST)),
+            new NullCase("chunkBy(key)", "key", list -> list.chunkBy(NULL_CHUNK_KEY)),
+            new NullCase("shuffled(random)", "random", list -> list.shuffled(NULL_RANDOM)),
+            new NullCase("applyWhenEmpty(null)", "callback",
+                    list -> list.applyWhenEmpty(NULL_OPERATOR)),
+            new NullCase("applyWhenEmpty(null, otherwise)", "callback",
+                    list -> list.applyWhenEmpty(NULL_OPERATOR, SAME)),
+            new NullCase("applyWhenEmpty(callback, null)", "otherwise",
+                    list -> list.applyWhenEmpty(SAME, NULL_OPERATOR)));
 
     private static final ToLongFunction<String> NULL_TO_LONG = null;
     private static final ToDoubleFunction<String> NULL_TO_DOUBLE = null;

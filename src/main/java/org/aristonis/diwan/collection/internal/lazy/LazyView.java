@@ -4,7 +4,7 @@
 // outline: LazyView(pipe, closeable), from, range, times, empty, drain, abortIfOwn, countAll,
 //   streamOf,
 //   iterator, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil,
-//   skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile
+//   skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile, chunkBy
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
@@ -270,6 +270,12 @@ public final class LazyView<T> implements LazyEnumerable<T> {
             BiPredicate<? super T, ? super List<T>> test) {
         Objects.requireNonNull(test, "test");
         return new LazyView<>(LazyChunkWhile.chunkWhile(pipe, test), closeableOrNull);
+    }
+
+    @Override
+    public LazyEnumerable<EnumerableList<T>> chunkBy(Function<? super T, ?> key) {
+        Objects.requireNonNull(key, "key");
+        return new LazyView<>(LazyChunkBy.chunkBy(pipe, key), closeableOrNull);
     }
 
     @Override

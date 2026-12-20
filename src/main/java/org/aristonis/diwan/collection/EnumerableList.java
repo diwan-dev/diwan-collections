@@ -1,8 +1,9 @@
 // --- about start ---
 // desc: The public list API: factories, lookups and every list operation as default members;
 //   the loops live in the List* helpers.
-// outline: factories, lookups, sort and set, transform, where, whereNull, whereNotNull, whereIn,
-//   whereNotIn, whereBetween, whereNotBetween, whereInstanceOf, text, JSON
+// outline: factories, lookups, sort and set, transform, shuffled, applyWhenEmpty, chunkBy, where,
+//   whereNull, whereNotNull, whereIn, whereNotIn, whereBetween, whereNotBetween,
+//   whereInstanceOf, text, JSON
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Random;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -1260,6 +1262,45 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     }
 
     /**
+     * Applies a callback to this list when it is empty, otherwise returns this list.
+     *
+     * <p>When the list is empty the result is the callback applied to this list, as returned.
+     * When it is not empty the result is this list itself and the callback does not run. The
+     * callback is checked for {@code null} before the list is read, even when it would not run.
+     * A callback that returns {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * @param callback the transformation run when the list is empty
+     * @return the callback result, or this list itself
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if {@code callback}
+     *     returns {@code null}
+     */
+    default EnumerableList<T> applyWhenEmpty(UnaryOperator<EnumerableList<T>> callback) {
+        return ListFlow.applyWhenEmpty(this, callback);
+    }
+
+    /**
+     * Applies a callback to this list when it is empty, otherwise applies a second callback.
+     *
+     * <p>The result is the callback applied to this list when the list is empty, and
+     * {@code otherwise} applied to this list when it is not. Both are checked for {@code null}
+     * before the list is read, even when that branch does not run. A callback that returns
+     * {@code null} is rejected; side effects belong in {@link #tap}.
+     *
+     * @param callback the transformation run when the list is empty
+     * @param otherwise the transformation run when the list is not empty
+     * @return the result of the chosen transformation
+     * @throws NullPointerException if {@code callback} or {@code otherwise} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if the chosen
+     *     transformation returns {@code null}
+     */
+    default EnumerableList<T> applyWhenEmpty(
+            UnaryOperator<EnumerableList<T>> callback,
+            UnaryOperator<EnumerableList<T>> otherwise) {
+        return ListFlow.applyWhenEmpty(this, callback, otherwise);
+    }
+
+    /**
      * Applies a callback to this list when the condition is {@code false}, otherwise returns this
      * list.
      *
@@ -1338,6 +1379,45 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      */
     default EnumerableList<T> reverse() {
         return ListReshaping.reverse(this);
+    }
+
+    /**
+     * Returns a new list with the elements in random order, drawn from the given generator.
+     *
+     * <p>The result is a copy and this list is left unchanged. The given {@link Random} is the
+     * one used, so it advances, and the same seed on the same list gives the same order on the
+     * same Java runtime. Null elements are kept, and an empty list gives an empty list.
+     *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param random the generator that picks the order
+     * @return a new read-only list with the same elements in random order
+     * @throws NullPointerException if {@code random} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> shuffled(Random random) {
+        return ListReshaping.shuffled(this, random);
+    }
+
+    /**
+     * Returns a new list with the elements in random order.
+     *
+     * <p>The result is a copy and this list is left unchanged. The order comes from a new
+     * {@link Random} on each call, so the order is not for security use. For that, pass a
+     * {@link java.security.SecureRandom} to {@link #shuffled(Random)}. Null elements are kept, and
+     * an empty list gives an empty list.
+     *
+     * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @return a new read-only list with the same elements in random order
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> shuffled() {
+        return ListReshaping.shuffled(this, new Random());
     }
 
     /**
@@ -1727,6 +1807,34 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     default EnumerableList<EnumerableList<T>> chunkWhile(
             BiPredicate<? super T, ? super List<T>> test) {
         return ListChunking.chunkWhile(this, test);
+    }
+
+    /**
+     * Groups the list into runs of adjacent elements whose keys are equal.
+     *
+     * <p>The key function is called exactly once per element, in list order. Each key is
+     * compared with the key of the element before it using {@link Objects#equals(Object, Object)}.
+     * So {@code null} keys are equal to each other, {@code NaN} equals {@code NaN}, {@code 0.0}
+     * and {@code -0.0} are different, and {@code BigDecimal} values {@code 1.0} and {@code 1.00}
+     * are different. Arrays compare by identity, so two arrays with equal contents are different
+     * keys; for a composite key, use a List, for example {@code Arrays.asList(a, b)}, and avoid
+     * {@code List.of} when a part can be {@code null}. Equal keys that are not next to each other
+     * start a new run. For example,
+     * with the identity function, {@code [1, 1, 2, 2, 3, 3, 3]} is
+     * {@code [[1, 1], [2, 2], [3, 3, 3]]}. An empty list gives an empty list.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} each inner list is built by
+     * {@link AbstractEnumerableList#newList(List)}; the outer list is a plain list.
+     *
+     * @param key the function that gives the key of an element; it may return {@code null}
+     * @return a new read-only list of read-only lists, one per run
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<EnumerableList<T>> chunkBy(Function<? super T, ?> key) {
+        return ListChunking.chunkBy(this, key);
     }
 
     /**

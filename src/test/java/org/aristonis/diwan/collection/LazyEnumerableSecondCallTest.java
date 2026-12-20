@@ -46,6 +46,8 @@ class LazyEnumerableSecondCallTest {
             new Case("sliding(size, step)", v -> v.sliding(2, 2).toList(),
                     List.of(List.of(1, 2), List.of(3, 4))),
             new Case("chunkWhile", v -> v.chunkWhile((x, run) -> x != 3).toList(),
+                    List.of(List.of(1, 2), List.of(3, 4))),
+            new Case("chunkBy", v -> v.chunkBy(x -> x <= 2).toList(),
                     List.of(List.of(1, 2), List.of(3, 4))));
 
     private static final List<Case> TERMINALS = List.of(
@@ -142,6 +144,6 @@ class LazyEnumerableSecondCallTest {
 
         assertEquals(DECLARED_TERMINALS, declared, "terminal declarations in LazyEnumerable");
         assertEquals(DECLARED_TERMINALS, TERMINALS.size(), "terminal rows in the table");
-        assertEquals(5, STEPS.size(), "step rows in the table");
+        assertEquals(6, STEPS.size(), "step rows in the table");
     }
 }

@@ -21,7 +21,7 @@ class LazyEnumerableJavadocTest {
     private static final String READ_RULE = "Read rule:";
     private static final List<String> STEPS = List.of("filter", "reject", "map", "flatMap",
             "tapEach", "concat", "take", "skip", "takeWhile", "takeUntil", "skipWhile",
-            "skipUntil", "zip", "chunk", "sliding", "chunkWhile", "where", "whereNull",
+            "skipUntil", "zip", "chunk", "sliding", "chunkWhile", "chunkBy", "where", "whereNull",
             "whereNotNull", "whereIn", "whereNotIn", "whereBetween", "whereNotBetween",
             "whereInstanceOf");
     private static final List<String> TERMINALS = List.of("findFirst", "firstOrFail", "sole",
@@ -82,7 +82,7 @@ class LazyEnumerableJavadocTest {
         assertTrue(doc.contains("is not closed does not close the source"));
         assertTrue(doc.contains("reads the whole source before"));
         assertTrue(doc.contains("adds one call level"));
-        assertTrue(doc.contains("eighteen abstract members"));
+        assertTrue(doc.contains("nineteen abstract members"));
     }
 
     @Test

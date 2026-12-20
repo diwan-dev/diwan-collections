@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Pins the names LazyEnumerable does not have, the long and API 24 optional result types, and the absence of isEmpty and orElseThrow on search and avg results in main sources.
-// outline: noFirstMemberOnAnyEnumerableType, lazyEnumerableDeclaresNoContainsOfObject, zipTakesOneOtherAndACombiner, lazyEnumerableHasNoStatisticsOrPagingNames, resultTypesAreWide, noMemberReturnsAnIntAndIntParametersBelongToKnownMethods, mainSourcesCallNoIsEmptyOrOrElseThrowOnSearchOrAvgResults
+// outline: noFirstMemberOnAnyEnumerableType, lazyEnumerableDeclaresNoContainsOfObject, zipTakesOneOtherAndACombiner, chunkByTakesOneKeyFunction, lazyEnumerableHasNoStatisticsOrPagingNames, resultTypesAreWide, noMemberReturnsAnIntAndIntParametersBelongToKnownMethods, mainSourcesCallNoIsEmptyOrOrElseThrowOnSearchOrAvgResults
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -19,6 +19,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -27,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class LazyEnumerableNamesPinTest {
 
     private static final List<String> ABSENT_NAMES = List.of("first", "median", "mode",
-            "percentage", "nth", "pad", "split", "splitIn");
+            "percentage", "nth", "pad", "split", "splitIn", "shuffled", "applyWhenEmpty");
 
     private static final Set<String> INT_PARAMETER_METHODS = Set.of("range", "times", "take",
             "skip", "chunk", "sliding", "sumDecimal");
@@ -77,6 +78,15 @@ class LazyEnumerableNamesPinTest {
         assertEquals(Iterable.class, zip.getParameterTypes()[0]);
         assertEquals(BiFunction.class, zip.getParameterTypes()[1]);
         assertTrue(!zip.isVarArgs(), "zip must not be variadic");
+    }
+
+    @Test
+    void chunkByTakesOneKeyFunction() {
+        Method chunkBy = single("chunkBy");
+
+        assertEquals(1, chunkBy.getParameterCount());
+        assertEquals(Function.class, chunkBy.getParameterTypes()[0]);
+        assertEquals(LazyEnumerable.class, chunkBy.getReturnType());
     }
 
     @Test

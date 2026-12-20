@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Runs caller code over a list and its branches.
-// outline: each, eachWhile, tap, pipe, reduce, every, applyWhen, applyUnless
+// outline: each, eachWhile, tap, pipe, reduce, every, applyWhen, applyUnless, applyWhenEmpty
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -166,6 +166,45 @@ public final class ListFlow {
             UnaryOperator<EnumerableList<T>> callback,
             UnaryOperator<EnumerableList<T>> otherwise) {
         return branch(source, !condition, callback, otherwise, "applyUnless");
+    }
+
+    /**
+     * Applies a callback to the list when it is empty.
+     *
+     * @param source the list to transform
+     * @param callback the transformation run when the list is empty
+     * @param <T> element type
+     * @return the callback result for an empty list, otherwise {@code source}
+     * @throws NullPointerException if {@code callback} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if the callback
+     *     returns {@code null}
+     */
+    public static <T> EnumerableList<T> applyWhenEmpty(
+            EnumerableList<T> source, UnaryOperator<EnumerableList<T>> callback) {
+        Objects.requireNonNull(callback, "callback");
+        return branch(source, source.isEmpty(), callback, UnaryOperator.identity(),
+                "applyWhenEmpty");
+    }
+
+    /**
+     * Applies one callback when the list is empty and another when it is not.
+     *
+     * @param source the list to transform
+     * @param callback the transformation run when the list is empty
+     * @param otherwise the transformation run when the list is not empty
+     * @param <T> element type
+     * @return the result of the chosen transformation
+     * @throws NullPointerException if a callback is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if the chosen
+     *     callback returns {@code null}
+     */
+    public static <T> EnumerableList<T> applyWhenEmpty(
+            EnumerableList<T> source,
+            UnaryOperator<EnumerableList<T>> callback,
+            UnaryOperator<EnumerableList<T>> otherwise) {
+        Objects.requireNonNull(callback, "callback");
+        Objects.requireNonNull(otherwise, "otherwise");
+        return branch(source, source.isEmpty(), callback, otherwise, "applyWhenEmpty");
     }
 
     // A null result throws because a callback that only has side effects belongs in tap.

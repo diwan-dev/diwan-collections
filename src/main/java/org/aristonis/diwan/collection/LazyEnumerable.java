@@ -3,9 +3,9 @@
 // outline: from, range, times, empty, filter, reject, where, whereNull, whereNotNull, whereIn,
 //   whereNotIn, whereBetween, whereNotBetween, whereInstanceOf, map, flatMap, tapEach, concat,
 //   take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, chunk, sliding,
-//   chunkWhile, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty, findFirst,
-//   firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg, min, max,
-//   reduce, implode, join
+//   chunkWhile, chunkBy, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty,
+//   findFirst, firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg,
+//   min, max, reduce, implode, join
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -100,8 +100,8 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * level. Every other step adds one call level to each pull, so a chain of very many
  * other steps can overflow the stack.
  *
- * <p>A class that implements this interface itself must supply the eighteen abstract members
- * ({@link #iterator()} and the seventeen steps), which need the pass state of the hidden
+ * <p>A class that implements this interface itself must supply the nineteen abstract members
+ * ({@link #iterator()} and the eighteen steps), which need the pass state of the hidden
  * implementation; to hand out a lazy view without implementing it, return
  * {@link #from(Iterable)}.
  *
@@ -642,7 +642,9 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
      * <p>Read rule: reads one element, tests it against the run so far, and gives a run only when
      * the test refuses an element or the source ends: one look-ahead and each element read once.
      * The run passed to the test is a live read-only view of the run being built, so the test
-     * must not keep it. An endless source never ends under an always-true test.
+     * must not keep it. A run is held whole until it ends, so memory grows with the longest run,
+     * and a source with an always-true test holds every element. An endless source never ends
+     * under an always-true test.
      *
      * @param test the test of the next element and the run so far; it returns {@code true} to
      *     keep the element in the run
@@ -651,6 +653,28 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
      */
     LazyEnumerable<EnumerableList<T>> chunkWhile(
             BiPredicate<? super T, ? super List<T>> test);
+
+    /**
+     * Splits the view into runs of adjacent elements whose keys are equal.
+     *
+     * <p>Read rule: reads one element, takes its key once, and gives a run only when the key of
+     * the next element differs or the source ends: one look-ahead, the key called once per
+     * element in each pass, and the source closed once. The state of a pass (the key of the
+     * previous element and the element held back) belongs to that pass alone, so two passes over
+     * the same view never share it. Keys are compared with {@link Objects#equals(Object, Object)}:
+     * two {@code null} keys are equal, two {@code NaN} keys are equal, {@code 0.0} and
+     * {@code -0.0} differ, and {@code BigDecimal} values of different scale differ. Arrays compare
+     * by identity, so two arrays with equal contents are different keys; for a composite key, use
+     * a List, for example {@code Arrays.asList(a, b)}, and avoid {@code List.of} when a part can
+     * be {@code null}. A run is held whole until it ends, so memory grows with the longest run,
+     * and a source whose elements all have one key holds every element. An endless source with
+     * one key never ends.
+     *
+     * @param key the function that gives the key of an element; the result may be {@code null}
+     * @return a new lazy view of read-only lists, in source order
+     * @throws NullPointerException if {@code key} is {@code null}, when the step is built
+     */
+    LazyEnumerable<EnumerableList<T>> chunkBy(Function<? super T, ?> key);
 
     /**
      * Returns this view.

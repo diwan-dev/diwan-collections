@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: Tests the shape of LazyEnumerable: only iterator and the seventeen steps are abstract, and
+// desc: Tests the shape of LazyEnumerable: only iterator and the eighteen steps are abstract, and
 //   every default method of Enumerable has a pass-aware override.
-// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden,
+// outline: abstractMembersAreTheIteratorAndTheEighteenSteps, everyEnumerableDefaultIsOverridden,
 //   lazyEnumerableDeclaresBothGroupByOverloads,
 //   whereMembersOnLazyEnumerableAreDefaultAndNotAbstract,
 //   whereMembersOnLazyEnumerableKeepTheirOverloadCounts
@@ -29,7 +29,7 @@ class LazyEnumerableApiShapeTest {
     private static final Set<String> EXPECTED_ABSTRACT = new TreeSet<>(List.of("iterator",
             "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
             "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "zip", "chunk",
-            "sliding", "chunkWhile"));
+            "sliding", "chunkWhile", "chunkBy"));
 
     private static final int WHERE_MEMBER_COUNT = 10;
 
@@ -42,7 +42,7 @@ class LazyEnumerableApiShapeTest {
     }
 
     @Test
-    void abstractMembersAreTheIteratorAndTheSeventeenSteps() {
+    void abstractMembersAreTheIteratorAndTheEighteenSteps() {
         Set<String> abstractNames = Arrays.stream(LazyEnumerable.class.getMethods())
                 .filter(LazyEnumerableApiShapeTest::isReal)
                 .filter(method -> Modifier.isAbstract(method.getModifiers()))

@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the five nested operations: inner lists go through newList, the outer list is plain.
+// desc: Tests the six nested operations: inner lists go through newList, the outer list is plain.
 // outline: Chunking, Plain, cases, error cases, hook tests, plain-list tests, argument error tests
 // --- about end ---
 package org.aristonis.diwan.collection.list;
@@ -108,6 +108,9 @@ class ChunkingHookTest {
                 new Chunking("chunkWhile",
                         list -> list.chunkWhile((element, chunk) -> element == null
                                 || element % 4 != 0),
+                        new int[][] {{1, 2, 3}, {4, 5, 6, 7}, {8, 9, 10}}),
+                new Chunking("chunkBy",
+                        list -> list.chunkBy(element -> element == null ? 0 : element / 4),
                         new int[][] {{1, 2, 3}, {4, 5, 6, 7}, {8, 9, 10}}),
                 new Chunking("split", list -> list.split(3),
                         new int[][] {{1, 2, 3, 4}, {5, 6, 7}, {8, 9, 10}}),

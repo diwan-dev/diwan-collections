@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), pairing two lists into a map (combine), building every combination of lists (crossJoin), finding one or many items, filtering by key or type (where, whereNull, whereIn, whereBetween, whereInstanceOf), handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), pairing two lists into a map (combine), building every combination of lists (crossJoin), finding one or many items, filtering by key or type (where, whereNull, whereIn, whereBetween, whereInstanceOf), handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, chunkBy (runs of equal keys), shuffled (random order), applyWhenEmpty (empty-list branch), summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -50,13 +50,13 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      `whereInstanceOf(Class<?>...)`.
    - Loop and chain: `each(action)`, `eachWhile(test)`, `tap(action)`, `pipe(function)`,
      `applyWhen(condition, callback)`, `applyUnless(condition, callback)` (each also takes an
-     `otherwise` callback).
+     `otherwise` callback), `applyWhenEmpty(callback)` and `applyWhenEmpty(callback, otherwise)` (the callback runs only on an empty list; a non-empty list comes back as it is).
    - Combine: `concat(items)`, `zip(other, combiner)`, `combine(values)` (this list's items as keys,
      the values by position, an `EnumerableMap`; a size mismatch throws `SIZE_MISMATCH`) and
      `crossJoin(lists)` (every combination, one item from each list per row; this list varies
      slowest; the rows are built in memory, so a large product needs gigabytes; too many rows
      throw `PRODUCT_TOO_LARGE`).
-   - Reverse and pad: `reverse()`, `pad(size, value)`.
+   - Reverse, shuffle and pad: `reverse()`, `shuffled()` and `shuffled(Random)` (a new list in random order; the receiver is unchanged; the same seed gives the same order), `pad(size, value)`.
    - Slice by position: `take(count)` (a negative count takes from the end), `skip(count)` (a
      negative count keeps the last elements), `slice(offset)` and `slice(offset, length)` (a
      negative offset counts from the end; a negative length stops that many before the end).
@@ -69,7 +69,7 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      the test returns false), `split(groups)` (at most `groups` lists, the larger ones first),
      `splitIn(groups)` (lists of `ceil(count / groups)` elements, filled from the front, so
      fewer than `groups` lists can come back), `sliding(size)` and `sliding(size, step)`
-     (overlapping windows, full windows only).
+     (overlapping windows, full windows only); `chunkBy(key)` (runs of adjacent elements with equal keys, compared with `equals`, so null keys are equal; the key is called once per element).
    - Aggregates (twelve names, each in the Aggregates section below): `sum(toLong)`,
      `sumDouble(toDouble)`, `sumDecimal(toBigDecimal, scale)` and
      `sumDecimal(toBigDecimal, scale, mode)`, `avg(toDouble)`, `median(toDouble)`, `min(key)`,
@@ -233,7 +233,7 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `PAD_SIZE_TOO_LARGE` | `pad` size cannot be reached | `size` |
 | `NULL_SORT_KEY` | a `sortBy`, `sortKeys()` or `sortKeys(direction)` key is null (`sortKeys(Comparator)` leaves null keys to the comparator) | `index` |
 | `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
-| `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless` callback, a `mapWithKeys` mapper or a `newList` hook returns null | `member`, `argument` |
+| `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless`/`applyWhenEmpty` callback, a `mapWithKeys` mapper or a `newList` hook returns null | `member`, `argument` |
 | `GROUP_COUNT_TOO_SMALL` | `split` or `splitIn` gets a group count below 1 | `groups` |
 | `STEP_TOO_SMALL` | `nth` or `sliding` gets a step below 1 | `step` |
 | `SIZE_TOO_SMALL` | `chunk`, `sliding` or `forPage` gets a size or page size below 1 | `size` |
@@ -256,7 +256,7 @@ class names, never a key, path text or a value.
 
 Match on the code, not the message text.
 
-Lazy views (`lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`, and its `zip`, `chunk`, `sliding`, `chunkWhile`, `findFirst(test)`, `firstOrFail`, `sole`, `search`, `sum`, `reduce`, `implode` members): read `references/lazy.md`.
+Lazy views (`lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`, and its `zip`, `chunk`, `sliding`, `chunkWhile`, `chunkBy`, `findFirst(test)`, `firstOrFail`, `sole`, `search`, `sum`, `reduce`, `implode` members): read `references/lazy.md`.
 
 ## Example
 

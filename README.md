@@ -128,8 +128,8 @@ String sentence = distinct.join(", ", " and ");                                 
 ### Transform and combine
 
 Transforming: `filter`, `reject`, `map` and `flatMap`. Side effects: `each`, `eachWhile` and
-`tap`. Pipelines: `pipe`, `applyWhen` and `applyUnless`. Combining: `concat`, `zip` and `pad`.
-`reverse` returns the items in reverse order. Where filters: `where(key, value)`, `whereNull(key)`,
+`tap`. Pipelines: `pipe`, `applyWhen`, `applyUnless` and `applyWhenEmpty`. Combining: `concat`, `zip` and `pad`.
+`reverse` returns the items in reverse order. `shuffled()` and `shuffled(Random)` return them in random order. Where filters: `where(key, value)`, `whereNull(key)`,
 `whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`,
 `whereBetween(key, from, to)`, `whereNotBetween(key, from, to)`, `whereInstanceOf(Class<R>)` and
 `whereInstanceOf(Class<?>...)`.
@@ -156,8 +156,9 @@ EnumerableList<String> padded = names.pad(-5, "-");
 - Every list result is a new read-only list.
 - `each`, `eachWhile` and `tap` return the same list.
 - A null argument throws `NullPointerException`.
-- A null result of a `flatMap`, `applyWhen` or `applyUnless` callback throws
-  `NullPointerException`.
+- A null result of a `flatMap` callback throws `DiwanCollectionsNullFlatMapResultException`
+  (`NULL_FLAT_MAP_RESULT`); a null result of an `applyWhen`, `applyUnless` or `applyWhenEmpty`
+  callback throws `DiwanCollectionsNullCallbackResultException` (`NULL_CALLBACK_RESULT`).
 - `zip` uses the length of the longer side, and `null` stands in for each missing item on the
   shorter side.
 - `pad` takes a positive size to pad at the end and a negative size to pad at the start.
@@ -166,7 +167,7 @@ EnumerableList<String> padded = names.pad(-5, "-");
 ### Slice, page and chunk
 
 Slicing: `take`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `takeUntil`,
-`takeWhile`, `skipUntil` and `skipWhile`. Chunks and windows: `chunk`, `chunkWhile`, `split`,
+`takeWhile`, `skipUntil` and `skipWhile`. Chunks and windows: `chunk`, `chunkWhile`, `chunkBy`, `split`,
 `splitIn` and `sliding`.
 
 - Every flat result is a new read-only list. A result is never the receiver.
@@ -178,6 +179,7 @@ Slicing: `take`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `tak
   checks its step, and a step below 1 throws `STEP_TOO_SMALL`.
 - `split` and `splitIn` take a group count. A count below 1 throws `GROUP_COUNT_TOO_SMALL`.
 - Each chunk, window or group is a separate read-only list. Windows from `sliding` overlap.
+- `chunkBy(key)` makes a run of adjacent items with equal keys, compared with `equals`, so null keys are equal. The key is called once per item.
 - A null test in `takeUntil`, `takeWhile`, `skipUntil`, `skipWhile` or `chunkWhile` throws
   `NullPointerException`.
 

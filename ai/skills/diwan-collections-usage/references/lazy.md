@@ -25,7 +25,8 @@ static <T> LazyEnumerable<T> empty()
 
 // Enumerable<T>: default LazyEnumerable<T> lazy()   (reads nothing)
 
-// the 16 steps (each returns LazyEnumerable): the 12 below, then zip, chunk, sliding, chunkWhile
+// the 17 steps (each returns LazyEnumerable): the 12 below, then zip, chunk, sliding, chunkWhile,
+// chunkBy
 filter(Predicate)  reject(Predicate)  map(Function)  flatMap(Function)
 tapEach(Consumer)  concat(Iterable)   take(int)      skip(int)
 takeWhile(Predicate)  takeUntil(Predicate)  skipWhile(Predicate)  skipUntil(Predicate)
@@ -35,6 +36,7 @@ LazyEnumerable<EnumerableList<T>> chunk(int size)
 LazyEnumerable<EnumerableList<T>> sliding(int size)                  // step 1
 LazyEnumerable<EnumerableList<T>> sliding(int size, int step)
 LazyEnumerable<EnumerableList<T>> chunkWhile(BiPredicate<? super T, ? super List<T>> test)
+LazyEnumerable<EnumerableList<T>> chunkBy(Function<? super T, ?> key)
 
 LazyEnumerable<T> keepOpen()
 EnumerableList<T> eager()      // one pass to the end, read-only list, keeps null
@@ -145,6 +147,9 @@ in a plain loop.
 - `chunkWhile(test)`: the test gets the next item and the run so far (a live view; do not keep
   it) and returns true to keep the item in the run. An always-true test on an endless source
   never gives a run.
+- `chunkBy(key)`: a run holds adjacent items whose keys are equal by `equals` (two `null` keys
+  are equal); each key is compared with the previous item's key. The key function is called once
+  per element per pass, the step reads one item ahead, and every pass keeps its own state.
 - `findFirst(test)` and `firstOrFail(test)` return a matching `null` as empty and as `null`
   (the `Optional` form cannot hold `null`).
 - `sole()` and `sole(test)` stop at the second match, so the count in

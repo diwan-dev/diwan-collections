@@ -190,6 +190,11 @@ class LazyEnumerableParityTerminalsTest {
                 l -> l.chunkWhile(test), v -> v.chunkWhile(test).toList());
     }
 
+    private static Call chunkBy(String what, Function<Object, ?> key) {
+        return new Call("chunkBy " + what,
+                l -> l.chunkBy(key), v -> v.chunkBy(key).toList());
+    }
+
     private static Call findFirst(String what, Predicate<Object> test) {
         return new Call("findFirst " + what, l -> l.findFirst(test), v -> v.findFirst(test));
     }
@@ -397,6 +402,27 @@ class LazyEnumerableParityTerminalsTest {
                         NullPointerException.class));
     }
 
+    private static List<Row> chunkByRows() {
+        Function<Object, Object> self = x -> x;
+        return List.of(
+                Row.ok(chunkBy("itself", self), "pairs and a triple",
+                        list(1, 1, 2, 2, 3, 3, 3), list(list(1, 1), list(2, 2), list(3, 3, 3))),
+                Row.ok(chunkBy("itself", self), "three", THREE,
+                        list(list(1), list(2), list(3))),
+                Row.ok(chunkBy("always null", x -> null), "null items", NULLS,
+                        list(list(1, null, 3))),
+                Row.ok(chunkBy("is null", x -> x == null), "null items", NULLS,
+                        list(list(1), list((Object) null), list(3))),
+                Row.ok(chunkBy("itself", self), "two nulls", TWO_NULLS,
+                        list(list(null, null))),
+                Row.ok(chunkBy("itself", self), "NaN and signed zeros",
+                        list(Double.NaN, Double.NaN, 0.0, -0.0),
+                        list(list(Double.NaN, Double.NaN), list(0.0), list(-0.0))),
+                Row.none(chunkBy("itself", self), "an empty source", EMPTY, List.of()),
+                Row.failsPlain(chunkBy("null key", null), "three", THREE,
+                        NullPointerException.class));
+    }
+
     private static List<Row> findRows() {
         return List.of(
                 Row.ok(findFirst("above 1", greaterThan(1)), "three", THREE, Optional.of(2)),
@@ -560,6 +586,7 @@ class LazyEnumerableParityTerminalsTest {
         rows.addAll(chunkRows());
         rows.addAll(slidingRows());
         rows.addAll(chunkWhileRows());
+        rows.addAll(chunkByRows());
         rows.addAll(findRows());
         rows.addAll(soleRows());
         rows.addAll(testRows());
@@ -756,8 +783,8 @@ class LazyEnumerableParityTerminalsTest {
     @Test
     void everyMemberNamedInTheBriefHasAtLeastOneRow() {
         List<String> names = allRows().stream().map(row -> row.call().name()).toList();
-        List<String> members = List.of("zip", "chunk(", "sliding(", "chunkWhile", "findFirst",
-                "firstOrFail", "sole", "containsWhere", "every", "sum", "sumDouble",
+        List<String> members = List.of("zip", "chunk(", "sliding(", "chunkWhile", "chunkBy",
+                "findFirst", "firstOrFail", "sole", "containsWhere", "every", "sum", "sumDouble",
                 "sumDecimal", "avg", "min", "max", "reduce", "implode", "join");
 
         for (String member : members) {

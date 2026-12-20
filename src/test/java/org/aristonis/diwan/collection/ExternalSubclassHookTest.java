@@ -6,10 +6,12 @@ package org.aristonis.diwan.collection;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.aristonis.diwan.collection.list.HookedListFixtures;
 import org.aristonis.diwan.collection.list.Partition;
@@ -277,5 +279,55 @@ class ExternalSubclassHookTest {
 
         assertInstanceOf(Tagged.class, result);
         assertEquals(List.of("a", "B"), result);
+    }
+
+    @Test
+    void shuffledReturnsTaggedCallsNewListOnceAndRejectsANullResultNamingShuffled() {
+        Tagged source = new Tagged(List.of("a", "b", "c"));
+        HookedListFixtures.Counting<String> counting =
+                new HookedListFixtures.Counting<>(Arrays.asList("a", "b", "c"));
+        HookedListFixtures.NullNewList<String> broken =
+                new HookedListFixtures.NullNewList<>(Arrays.asList("a", "b", "c"));
+
+        EnumerableList<String> result = source.shuffled(new Random(42));
+        counting.shuffled(new Random(42));
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> broken.shuffled(new Random(42)));
+
+        assertInstanceOf(Tagged.class, result);
+        assertEquals(1, counting.newListCalls());
+        assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, error.errorCode());
+        assertEquals("shuffled", error.context().get("member"));
+    }
+
+    @Test
+    void chunkByGivesTaggedInnerListsAndAPlainOuterListAndNamesChunkByOnANullResult() {
+        Tagged source = new Tagged(List.of("a", "a", "b"));
+        HookedListFixtures.NullNewList<String> broken =
+                new HookedListFixtures.NullNewList<>(Arrays.asList("a", "a", "b"));
+
+        EnumerableList<EnumerableList<String>> result = source.chunkBy(text -> text);
+        DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
+                () -> broken.chunkBy(text -> text));
+
+        assertFalse(Tagged.class.isInstance(result));
+        assertEquals(2, result.size());
+        assertInstanceOf(Tagged.class, result.get(0));
+        assertInstanceOf(Tagged.class, result.get(1));
+        assertEquals(List.of("a", "a"), result.get(0));
+        assertEquals(List.of("b"), result.get(1));
+        assertEquals("chunkBy", error.context().get("member"));
+    }
+
+    @Test
+    void applyWhenEmptyNeverCallsNewListAndReturnsTheCallbackResultAsReturned() {
+        HookedListFixtures.Counting<String> empty =
+                new HookedListFixtures.Counting<>(Arrays.<String>asList());
+        EnumerableList<String> sentinel = EnumerableList.of(Arrays.asList("x"));
+
+        EnumerableList<String> result = empty.applyWhenEmpty(list -> sentinel);
+
+        assertSame(sentinel, result);
+        assertEquals(0, empty.newListCalls());
     }
 }

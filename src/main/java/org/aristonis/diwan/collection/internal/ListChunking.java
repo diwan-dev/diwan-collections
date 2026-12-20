@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Groups a list into lists of lists; the loops behind the nested members of EnumerableList.
-// outline: requireSize, requireStep, chunk, chunkWhile, split, splitIn, sliding
+// outline: requireSize, requireStep, chunk, chunkWhile, chunkBy, split, splitIn, sliding
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiPredicate;
+import java.util.function.Function;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsGroupCountTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
@@ -139,6 +140,45 @@ public final class ListChunking {
             }
         }
         parts.add(ListResults.keep(source, working, "chunkWhile"));
+        return EnumerableList.of(parts);
+    }
+
+    /**
+     * Groups a list into runs of adjacent elements whose keys are equal.
+     *
+     * <p>Keys are compared with {@link Objects#equals(Object, Object)}, each against the key
+     * of the element before it.
+     *
+     * @param source the list to read
+     * @param key the function that gives the key of an element, called once per element
+     * @param <T> the element type
+     * @return the runs in source order, in a plain outer list
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
+     */
+    public static <T> EnumerableList<EnumerableList<T>> chunkBy(
+            List<T> source, Function<? super T, ?> key) {
+        Objects.requireNonNull(key, "key");
+        List<EnumerableList<T>> parts = new ArrayList<>();
+        List<T> run = null;
+        // A null key is a valid key, so "no previous key" is the run being null.
+        Object lastKey = null;
+        for (T element : source) {
+            Object newKey = key.apply(element);
+            if (run != null && Objects.equals(newKey, lastKey)) {
+                run.add(element);
+            } else {
+                if (run != null) {
+                    parts.add(ListResults.keep(source, run, "chunkBy"));
+                }
+                run = new ArrayList<>();
+                run.add(element);
+            }
+            lastKey = newKey;
+        }
+        if (run != null) {
+            parts.add(ListResults.keep(source, run, "chunkBy"));
+        }
         return EnumerableList.of(parts);
     }
 

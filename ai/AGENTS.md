@@ -116,14 +116,14 @@ Always:
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
-  `applyUnless`, `concat`, `zip`, and the `where` filters (`where`, `whereNull`, `whereNotNull(key)`,
+  `applyUnless`, `applyWhenEmpty`, `shuffled(Random)`, `concat`, `zip`, `chunkBy`, and the `where` filters (`where`, `whereNull`, `whereNotNull(key)`,
   `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`, `whereInstanceOf`).
 - Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
   new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
-  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip`, `pad` and the `where` filters
+  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `shuffled`, `zip`, `pad` and the `where` filters
   also return new read-only lists (`whereInstanceOf(Class<R>)` returns a plain list of `R`); `each`,
   `eachWhile` and `tap` return the receiver itself.
-- `applyWhen` and `applyUnless` callbacks must not return null: it throws
+- `applyWhen`, `applyUnless` and `applyWhenEmpty` callbacks must not return null: it throws
   `DiwanCollectionsException` with `NULL_CALLBACK_RESULT` (use `tap` for side effects). The
   names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT` and
   the context key `index` when the function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
@@ -132,7 +132,7 @@ Always:
   `RANGE_TOO_LARGE`.
 - Slice and group with `take`, `skip`, `slice(offset)`, `slice(offset, length)`, `nth(step)`,
   `nth(step, offset)`, `forPage(page, perPage)`, `takeUntil`, `takeWhile`, `skipUntil`,
-  `skipWhile`, `chunk(size)`, `chunkWhile(test)`, `split(groups)`, `splitIn(groups)`,
+  `skipWhile`, `chunk(size)`, `chunkWhile(test)`, `chunkBy(key)`, `split(groups)`, `splitIn(groups)`,
   `sliding(size)` and `sliding(size, step)`. A negative count or offset counts from the end and
   does not throw, so a computed negative number reads from the end. `forPage` pages start at 1.
   `split` and `splitIn` give at most `groups` lists and never an empty one. Each returns a new
@@ -201,7 +201,8 @@ Always:
   and `duplicates(function)` never call them. Both hooks exist only on the abstract class, not on
   the `EnumerableList` interface.
 - For a large, slow or cursor source, call `lazy()` first, then add steps (`filter`, `map`, `take`
-  and the rest of the 16 steps, including `zip`, `chunk`, `sliding` and `chunkWhile`) and end with
+  and the rest of the steps, including `zip`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`)
+  and end with
   `eager()`, `toList()`, `findFirst(test)`, `firstOrFail`, `sole`, `search` or a one-pass fold
   (`sum`, `avg`, `min`, `max`, `reduce`, `implode`, `join`). `filter`, `map` and
   `take` on a plain `Enumerable` are eager. `LazyEnumerable.times` is 1-based.

@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests when the new lazy members close an AutoCloseable source: one close at an early
 //       stop or at the end, a throwing callback or source, close failures of each type and
-//       keepOpen, for zip, chunk, sliding, chunkWhile and every new terminal.
+//       keepOpen, for zip, chunk, sliding, chunkWhile, chunkBy and every new terminal.
 // outline: closeTiming, plainSource, keepOpen*, callbackFailure*, stepIteratorAfterFailure,
 //          sourceFailure*, closeFailure*, groupingStepsClose
 // --- about end ---
@@ -110,6 +110,9 @@ class LazyEnumerableTerminalCloseTest {
                 ok("chunkWhile.take", TWENTY, 6,
                         v -> v.chunkWhile((x, run) -> n(x) % 3 != 0).take(2).toList(),
                         List.of(List.of("1", "2"), List.of("3", "4", "5"))),
+                ok("chunkBy.take", TWENTY, 6,
+                        v -> v.chunkBy(x -> n(x) / 3).take(2).toList(),
+                        List.of(List.of("1", "2"), List.of("3", "4", "5"))),
                 ok("chunk.findFirst", TWENTY, 3, v -> v.chunk(3).findFirst(),
                         Optional.of(List.of("1", "2", "3"))));
     }
@@ -151,6 +154,9 @@ class LazyEnumerableTerminalCloseTest {
                         List.of(List.of("1", "2"), List.of("2", "3"))),
                 ok("chunkWhile", THREE, 3,
                         v -> v.chunkWhile((x, run) -> !x.equals("2")).toList(),
+                        List.of(List.of("1"), List.of("2", "3"))),
+                ok("chunkBy", THREE, 3,
+                        v -> v.chunkBy(x -> x.equals("1")).toList(),
                         List.of(List.of("1"), List.of("2", "3"))));
     }
 
@@ -180,7 +186,9 @@ class LazyEnumerableTerminalCloseTest {
                 new CallbackCase("implode", (v, f, c) -> v.implode(x -> boom(c, f), "-")),
                 new CallbackCase("zip", (v, f, c) -> v.zip(THREE, (x, y) -> boom(c, f)).toList()),
                 new CallbackCase("chunkWhile",
-                        (v, f, c) -> v.chunkWhile((x, run) -> boom(c, f)).toList()));
+                        (v, f, c) -> v.chunkWhile((x, run) -> boom(c, f)).toList()),
+                new CallbackCase("chunkBy",
+                        (v, f, c) -> v.chunkBy(x -> boom(c, f)).toList()));
     }
 
     private static List<Throwable> failures() {
@@ -269,6 +277,7 @@ class LazyEnumerableTerminalCloseTest {
         List<Function<LazyEnumerable<String>, Object>> steps = List.of(
                 v -> v.chunk(2).toList(), v -> v.sliding(2).toList(),
                 v -> v.chunkWhile((x, run) -> true).toList(),
+                v -> v.chunkBy(x -> x).toList(),
                 v -> v.zip(List.<String>of(), (x, y) -> x).toList());
 
         for (Function<LazyEnumerable<String>, Object> step : steps) {
@@ -305,7 +314,8 @@ class LazyEnumerableTerminalCloseTest {
     void keepOpenSurvivesZipChunkSlidingAndChunkWhileBuiltAfterIt() {
         List<Function<LazyEnumerable<String>, Object>> steps = List.of(
                 v -> v.zip(THREE, (x, y) -> x + y).toList(), v -> v.chunk(2).toList(),
-                v -> v.sliding(2).toList(), v -> v.chunkWhile((x, run) -> true).toList());
+                v -> v.sliding(2).toList(), v -> v.chunkWhile((x, run) -> true).toList(),
+                v -> v.chunkBy(x -> x).toList());
 
         for (Function<LazyEnumerable<String>, Object> step : steps) {
             CloseCountingSource<String> source = new CloseCountingSource<>(THREE);
@@ -389,7 +399,8 @@ class LazyEnumerableTerminalCloseTest {
     @TestFactory
     Stream<DynamicTest> stepIteratorStaysFinishedAfterACallbackFailure() {
         List<CallbackCase> steps = callbackCases().stream()
-                .filter(c -> c.name().equals("zip") || c.name().equals("chunkWhile")).toList();
+                .filter(c -> c.name().equals("zip") || c.name().equals("chunkWhile")
+                        || c.name().equals("chunkBy")).toList();
         return steps.stream().flatMap(member -> failures().stream()
                 .map(failure -> dynamicTest(label(member.name(), failure),
                         () -> {
@@ -413,6 +424,9 @@ class LazyEnumerableTerminalCloseTest {
         LazyEnumerable<String> view = LazyEnumerable.from(source);
         if (name.equals("zip")) {
             return view.zip(THREE, (x, y) -> boom(calls, failure)).iterator();
+        }
+        if (name.equals("chunkBy")) {
+            return view.chunkBy(x -> boom(calls, failure)).iterator();
         }
         return view.chunkWhile((x, run) -> boom(calls, failure)).iterator();
     }

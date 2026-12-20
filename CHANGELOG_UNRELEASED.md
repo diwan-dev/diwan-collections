@@ -143,6 +143,14 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - `whereInstanceOf(type)` and `whereInstanceOf(types...)` on `EnumerableList` and `LazyEnumerable`:
   keep the elements that are instances of the class, or of any of the given classes; the single-class
   form returns them typed as that class.
+- `shuffled(Random)` and `shuffled()` on `EnumerableList`: return a new read-only list with the
+  same items in random order. The receiver is unchanged. With a fixed seed the order is repeatable.
+- `applyWhenEmpty(callback)` and `applyWhenEmpty(callback, otherwise)` on `EnumerableList`: apply
+  `callback` when the list is empty, and, in the two-argument form, `otherwise` when it is not. The
+  one-argument form returns the receiver itself when the list is not empty.
+- `chunkBy(key)` on `EnumerableList` and `LazyEnumerable`: splits the items into runs of adjacent
+  items with equal keys, compared with `equals`, so `null` keys are equal to each other. The key
+  function is called once per item. The lazy form reads one item ahead before it gives a run.
 
 ### Changed
 - `Enumerable` gained the default method `lazy()`. Existing implementations and callers need no

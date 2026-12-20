@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Reshapes a list into a new one.
-// outline: filter, reject, ofType, map, flatMap, pluck, partition, reverse, pad
+// outline: filter, reject, ofType, map, flatMap, pluck, partition, reverse, shuffled, pad
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.aristonis.diwan.collection.EnumerableList;
@@ -16,7 +17,7 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsNullFlatMapResul
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPadSizeTooLargeException;
 import org.aristonis.diwan.collection.list.Partition;
 
-/** The loops that split, filter, map, flatten, reverse and pad a list. */
+/** The loops that split, filter, map, flatten, reverse, shuffle and pad a list. */
 public final class ListReshaping {
 
     /** The one list ceiling of {@code internal}: the most elements a list is built with. */
@@ -192,6 +193,23 @@ public final class ListReshaping {
         List<T> copy = copyOf(source);
         Collections.reverse(copy);
         return ListResults.keep(source, copy, "reverse");
+    }
+
+    /**
+     * Builds a list of the elements in random order.
+     *
+     * @param source the list to read
+     * @param random the generator that picks the order
+     * @param <T> the element type
+     * @return the elements, shuffled by {@code random}
+     * @throws NullPointerException if {@code random} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
+     */
+    public static <T> EnumerableList<T> shuffled(List<T> source, Random random) {
+        Objects.requireNonNull(random, "random");
+        List<T> copy = copyOf(source);
+        Collections.shuffle(copy, random);
+        return ListResults.keep(source, copy, "shuffled");
     }
 
     /**

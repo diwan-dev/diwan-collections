@@ -54,14 +54,14 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      *
      * <p>The library calls this method from the thread that runs the operation, once per result
      * list (twice for {@code partition}), once per inner list for {@code chunk},
-     * {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding}, and not at all
-     * for an empty result of those. {@code mode()} calls it once per call, also for an empty
-     * result, and its result is never this list. The argument is a working list that nothing
-     * else holds and the library no longer changes. The argument holds exactly the result
-     * elements in order, and it may include {@code null}. The default keeps it as the storage of
-     * the result, without a copy. An override may do the same; it must not keep another reference
-     * that changes the list later, and an override that passes a list to {@code super.newList}
-     * must pass one that nothing else changes.
+     * {@code chunkWhile}, {@code chunkBy}, {@code split}, {@code splitIn} and {@code sliding},
+     * and not at all for an empty result of those. {@code mode()} calls it once per call, also
+     * for an empty result, and its result is never this list. The argument is a working list
+     * that nothing else holds and the library no longer changes. The argument holds exactly the
+     * result elements in order, and it may include {@code null}. The default keeps it as the
+     * storage of the result, without a copy. An override may do the same; it must not keep
+     * another reference that changes the list later, and an override that passes a list to
+     * {@code super.newList} must pass one that nothing else changes.
      *
      * <p>The return value must be a read-only list that holds exactly those elements in that
      * order, and it must not be this list. The default returns a plain read-only list. The method
@@ -70,14 +70,15 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      *
      * <p>The operations that call it are {@code sortBy}, {@code sortUsing}, {@code unique} (both
      * forms), {@code duplicates()}, {@code diff}, {@code intersection}, {@code filter},
-     * {@code reject}, {@code concat}, {@code reverse}, {@code partition}, {@code take},
-     * {@code skip}, {@code slice}, {@code nth}, {@code forPage}, {@code takeUntil},
-     * {@code takeWhile}, {@code skipUntil}, {@code skipWhile}, {@code chunk}, {@code chunkWhile},
-     * {@code split}, {@code splitIn}, {@code sliding}, {@code mode()} and {@code groupBy}, which
-     * calls it once per group in key order. The outer list of
-     * {@code chunk}, {@code chunkWhile}, {@code split}, {@code splitIn} and {@code sliding} is a
-     * plain list and does not call this method. The outer map of {@code groupBy} is a plain map
-     * and does not call it. {@code pad}, {@code map}, {@code pluck},
+     * {@code reject}, {@code concat}, {@code reverse}, {@code shuffled},
+     * {@code partition}, {@code take}, {@code skip}, {@code slice}, {@code nth},
+     * {@code forPage}, {@code takeUntil}, {@code takeWhile}, {@code skipUntil},
+     * {@code skipWhile}, {@code chunk}, {@code chunkWhile}, {@code chunkBy}, {@code split},
+     * {@code splitIn}, {@code sliding}, {@code mode()} and {@code groupBy}, which calls it
+     * once per group in key order. The outer list of {@code chunk}, {@code chunkWhile},
+     * {@code chunkBy}, {@code split}, {@code splitIn} and {@code sliding} is a plain list and
+     * does not call this method. The outer map of {@code groupBy} is a plain map
+     * and does not call it. {@code pad}, {@code applyWhenEmpty}, {@code map}, {@code pluck},
      * {@code flatMap}, {@code zip} and {@code duplicates(function)} never call it. The scalar
      * aggregates {@code sum}, {@code sumDouble}, {@code sumDecimal}, {@code avg}, {@code median},
      * {@code min}, {@code max}, {@code percentage}, {@code percentageDecimal}, {@code reduce} and

@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
@@ -22,6 +23,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.aristonis.diwan.collection.list.AbstractEnumerableList;
@@ -35,7 +37,8 @@ class EnumerableListApiGrowthTest {
 
     private static final List<String> NEW_NAMES = Stream.concat(
             Stream.of("sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
-                    "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin"),
+                    "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin",
+                    "shuffled", "applyWhenEmpty", "chunkBy"),
             WHERE_NAMES.stream()).collect(Collectors.toUnmodifiableList());
 
     private static final List<String> SLICING_NAMES = Arrays.asList(
@@ -53,12 +56,13 @@ class EnumerableListApiGrowthTest {
             "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
 
     private static final List<String> TWO_OVERLOAD_NAMES = Arrays.asList(
-            "sumDecimal", "mode", "percentageDecimal", "whereNotNull", "whereInstanceOf");
+            "sumDecimal", "mode", "percentageDecimal", "whereNotNull", "whereInstanceOf",
+            "shuffled", "applyWhenEmpty");
 
     private static final List<String> SLICING_TWO_OVERLOAD_NAMES = Arrays.asList(
             "slice", "nth", "sliding");
 
-    private static final int NEW_DECLARATION_COUNT = 27;
+    private static final int NEW_DECLARATION_COUNT = 32;
 
     private static final List<String> KEYED_NAMES = Arrays.asList(
             "flip", "mapWithKeys", "keyBy", "groupBy", "countBy");
@@ -73,7 +77,7 @@ class EnumerableListApiGrowthTest {
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
             "intersect", "diffUsing", "diffAssoc", "intersectUsing",
-            "when", "unless", "reversed", "chunkBy", "takeLast",
+            "when", "unless", "reversed", "takeLast",
             "average", "avgDecimal", "sumOrFail", "avgOrFail", "minOrFail", "maxOrFail",
             "minUsing", "maxUsing", "reduceWithKeys", "reduceSpread", "reduceInto",
             "sumInt", "summarize", "some", "whereStrict", "whereInStrict", "whereNotInStrict");
@@ -349,6 +353,20 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
+    void chunkByTakesAFunctionAndReturnsAListOfLists() {
+        assertSignature(EnumerableList.class, "chunkBy", Function.class);
+    }
+
+    @Test
+    void shuffledAndApplyWhenEmptyHaveTheirOverloadSignatures() {
+        assertSignature(EnumerableList.class, "shuffled");
+        assertSignature(EnumerableList.class, "shuffled", Random.class);
+        assertSignature(EnumerableList.class, "applyWhenEmpty", UnaryOperator.class);
+        assertSignature(EnumerableList.class, "applyWhenEmpty",
+                UnaryOperator.class, UnaryOperator.class);
+    }
+
+    @Test
     void slidingHasNoZeroParameterOverload() {
         for (Method method : declaredNamed(EnumerableList.class, "sliding")) {
             assertTrue(method.getParameterCount() > 0, method + " takes no arguments");
@@ -503,6 +521,14 @@ class EnumerableListApiGrowthTest {
     void enumerableDeclaresNoneOfTheNewNames() {
         for (String name : NEW_NAMES) {
             assertTrue(declaredNamed(Enumerable.class, name).isEmpty(), name + " is declared on Enumerable");
+        }
+    }
+
+    @Test
+    void enumerableMapDeclaresNoneOfShuffledApplyWhenEmptyAndChunkBy() {
+        for (String name : Arrays.asList("shuffled", "applyWhenEmpty", "chunkBy")) {
+            assertTrue(declaredNamed(EnumerableMap.class, name).isEmpty(),
+                    name + " is declared on EnumerableMap");
         }
     }
 

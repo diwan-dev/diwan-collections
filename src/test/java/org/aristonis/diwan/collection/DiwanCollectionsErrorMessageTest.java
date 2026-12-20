@@ -148,6 +148,43 @@ class DiwanCollectionsErrorMessageTest {
     }
 
     @Test
+    void applyWhenEmptyNullResultNamesApplyWhenEmptyAndHidesElements() {
+        EnumerableList<String> empty = EnumerableList.of(Arrays.<String>asList());
+        EnumerableList<String> list = secrets();
+
+        DiwanCollectionsException error = thrownBy(() -> empty.applyWhenEmpty(items -> null));
+        DiwanCollectionsException other =
+                thrownBy(() -> list.applyWhenEmpty(items -> items, items -> null));
+
+        assertPrefixed(error, "NULL_CALLBACK_RESULT");
+        assertEquals("applyWhenEmpty", error.context().get("member"));
+        assertEquals("callback", error.context().get("argument"));
+        assertPrefixed(other, "NULL_CALLBACK_RESULT");
+        assertNoSecret(other);
+        assertEquals("applyWhenEmpty", other.context().get("member"));
+        assertEquals("otherwise", other.context().get("argument"));
+    }
+
+    @Test
+    void shuffledAndChunkByNullNewListResultNameTheirMemberAndHideElements() {
+        HookedListFixtures.NullNewList<String> shuffling =
+                new HookedListFixtures.NullNewList<>(Arrays.asList(SECRET, "SECRET-2"));
+        HookedListFixtures.NullNewList<String> chunking =
+                new HookedListFixtures.NullNewList<>(Arrays.asList(SECRET, "SECRET-2"));
+
+        DiwanCollectionsException shuffled = thrownBy(() -> shuffling.shuffled());
+        DiwanCollectionsException chunked = thrownBy(() -> chunking.chunkBy(text -> text));
+
+        assertPrefixed(shuffled, "NULL_CALLBACK_RESULT");
+        assertNoSecret(shuffled);
+        assertEquals("shuffled", shuffled.context().get("member"));
+        assertEquals("newList", shuffled.context().get("argument"));
+        assertPrefixed(chunked, "NULL_CALLBACK_RESULT");
+        assertNoSecret(chunked);
+        assertEquals("chunkBy", chunked.context().get("member"));
+    }
+
+    @Test
     void collectionsErrorsAreDiwanExceptions() {
         EnumerableList<String> list = secrets();
 
