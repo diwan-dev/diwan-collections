@@ -238,7 +238,7 @@ Every error the package throws on purpose is a `DiwanCollectionsException`, so o
 them all. Its message starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
 
-The nineteen codes are in `DiwanCollectionsErrorCode`:
+The twenty-one codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
@@ -269,6 +269,10 @@ The nineteen codes are in `DiwanCollectionsErrorCode`:
 - `PATH_CYCLE`: `Arr.dot` finds a cycle in the tree (context keys `member` and `depth`).
 - `SOURCE_CLOSE_FAILED`: a source that a lazy chain owns fails to close with a checked exception
   (kind `ENVIRONMENT`; no context keys, the checked exception is the cause).
+- `SIZE_MISMATCH`: `combine` got a values list whose size differs from the key list (context keys
+  `keyCount` and `valueCount`).
+- `PRODUCT_TOO_LARGE`: `crossJoin` would produce more rows than a list can hold (context key
+  `sizes`, the size of every input list, this list first).
 
 Every `Arr` error carries only the member name, positions or depths and class names. It never
 carries a key, path text or a value.

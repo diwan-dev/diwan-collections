@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), pairing two lists into a map (combine), building every combination of lists (crossJoin), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -34,7 +34,9 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    - Checks: `containsWhere`, `doesntContainWhere`, `isNotEmpty`, `search` (index or `-1`).
    - Conversions: `toList`, `toSet`, `toMap` (JDK conversions), `stream`, `count`.
    - Keyed forms, each returning an `EnumerableMap` (see the next step): `flip()`, `keyBy(key)`,
-     `countBy()`, `countBy(key)`, `mapWithKeys(mapper)`, `groupBy(key)` (a map of `EnumerableList`).
+     `countBy()`, `countBy(key)`, `mapWithKeys(mapper)`, `groupBy(key)` and `groupBy(key, value)`
+     (each a map of `EnumerableList`; the two-function form maps each element to a value first,
+     keys in first-seen order).
    - Sort: `sortBy(key)`, `sortBy(key, SortDirection.DESC)` and `sortUsing(comparator)`.
    - Sets: `unique()`, `unique(key)`, `duplicates()`, `duplicates(value)`, `diff(others)`,
      `intersection(others)`.
@@ -45,7 +47,11 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
    - Loop and chain: `each(action)`, `eachWhile(test)`, `tap(action)`, `pipe(function)`,
      `applyWhen(condition, callback)`, `applyUnless(condition, callback)` (each also takes an
      `otherwise` callback).
-   - Combine: `concat(items)`, `zip(other, combiner)`.
+   - Combine: `concat(items)`, `zip(other, combiner)`, `combine(values)` (this list's items as keys,
+     the values by position, an `EnumerableMap`; a size mismatch throws `SIZE_MISMATCH`) and
+     `crossJoin(lists)` (every combination, one item from each list per row; this list varies
+     slowest; the rows are built in memory, so a large product needs gigabytes; too many rows
+     throw `PRODUCT_TOO_LARGE`).
    - Reverse and pad: `reverse()`, `pad(size, value)`.
    - Slice by position: `take(count)` (a negative count takes from the end), `skip(count)` (a
      negative count keeps the last elements), `slice(offset)` and `slice(offset, length)` (a
@@ -236,8 +242,10 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `PATH_KEY_NOT_SEGMENT` | `Arr.dot` or `Arr.undot` meets a map key that is null, not a String, empty or holds a dot | `member`, `depth` |
 | `PATH_CYCLE` | `Arr.dot` finds a cycle in the tree | `member`, `depth` |
 | `SOURCE_CLOSE_FAILED` | a lazy view's source `close()` throws a checked exception | none |
+| `SIZE_MISMATCH` | `combine` gets a values list with a different size than the list | `keyCount`, `valueCount` |
+| `PRODUCT_TOO_LARGE` | `crossJoin` would make more rows than `Integer.MAX_VALUE - 8` | `sizes` |
 
-All nineteen codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
+All twenty-one codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
 is the segment index and `depth` the nesting level; `actual` is the class name of the value found
 (`null` for a null value). Every `Arr` error carries only the member name, positions or depths and
 class names, never a key, path text or a value.
@@ -666,5 +674,9 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   `PATH_SET_CONFLICT`.
 - Folding many maps with repeated `mergeWith` or `union` copies the whole map on each call. To combine many maps, fill one `LinkedHashMap` and call `EnumerableMap.adopt` once, and do not change that map afterwards.
 - `mergeWith` and `union` read the other map once, but not at one instant: a plain map that another thread changes during the call may throw `ConcurrentModificationException`. Lock or copy it first.
+- `combine` and `crossJoin` are members of `EnumerableList` only; a lazy view has neither, so call
+  `eager()` first. `groupBy` on a lazy view reads the source to the end before it returns.
+- To pair two lists into a map, use `combine`, not `zip` (it pads the short side with `null`) and
+  not `Collectors.toMap` (it throws on a duplicate key).
 
 Docs: pages under `docs/en/collections/` in https://github.com/diwan-dev/diwan-docs

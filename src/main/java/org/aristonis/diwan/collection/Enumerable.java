@@ -135,6 +135,32 @@ public interface Enumerable<T> extends Iterable<T> {
     }
 
     /**
+     * Groups the values a function gives for each element by the key another function gives.
+     *
+     * <p>Keys come in first-seen order and each group holds its values in iteration order. A
+     * {@code null} key and a {@code null} value are kept. For each element the key function runs
+     * first and the value function second.
+     *
+     * <p>The groups are read-only lists. A Kotlin call with two positional lambdas binds to this
+     * member; a call with named arguments ({@code keySelector =}, {@code valueTransform =}) binds
+     * to Kotlin's own {@code groupBy}, which gives mutable lists, because Kotlin cannot name the
+     * parameters of a Java method.
+     *
+     * @param key the function that yields the group key of an element; it may return {@code null}
+     * @param value the function that yields the value stored for an element; it may return
+     *     {@code null}
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new read-only {@link EnumerableMap} in first-seen key order, each key holding a
+     *     read-only {@link EnumerableList} of its values in iteration order
+     * @throws NullPointerException if {@code key} or {@code value} is {@code null}
+     */
+    default <K, V> EnumerableMap<K, EnumerableList<V>> groupBy(
+            Function<? super T, ? extends K> key, Function<? super T, ? extends V> value) {
+        return ListKeying.groupByValue(this, key, value);
+    }
+
+    /**
      * Counts the elements.
      *
      * @apiNote The default implementation iterates the whole sequence; an implementation that

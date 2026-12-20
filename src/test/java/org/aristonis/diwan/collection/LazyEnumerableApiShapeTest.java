@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests the shape of LazyEnumerable: only iterator and the seventeen steps are abstract, and every default method of Enumerable has a pass-aware override.
-// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden
+// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden, lazyEnumerableDeclaresBothGroupByOverloads
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +52,20 @@ class LazyEnumerableApiShapeTest {
 
         assertTrue(missing.isEmpty(),
                 () -> "add a pass-aware override to LazyEnumerable for " + missing);
+    }
+
+    @Test
+    void lazyEnumerableDeclaresBothGroupByOverloads() {
+        List<List<Class<?>>> overloads = Arrays.stream(LazyEnumerable.class.getDeclaredMethods())
+                .filter(LazyEnumerableApiShapeTest::isReal)
+                .filter(method -> method.getName().equals("groupBy"))
+                .map(method -> List.of(method.getParameterTypes()))
+                .collect(Collectors.toList());
+
+        assertTrue(overloads.contains(List.of(Function.class)),
+                "groupBy(Function) is not declared");
+        assertTrue(overloads.contains(List.of(Function.class, Function.class)),
+                "groupBy(Function, Function) is not declared");
     }
 
     private static boolean isOverridden(Method method) {

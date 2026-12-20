@@ -5,12 +5,16 @@ package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -452,5 +456,67 @@ class DiwanCollectionsErrorMessageTest {
 
         assertPrefixed(error, "SOURCE_CLOSE_FAILED");
         assertNoSecret(error);
+    }
+
+    @Test
+    void combineSizeMismatchShowsOnlyTheSizesInMessageContextAndTrace() {
+        EnumerableList<String> keys = secrets();
+        List<String> values = Arrays.asList("SECRET-3", "SECRET-4", "SECRET-5");
+
+        DiwanCollectionsException error = thrownBy(() -> keys.combine(values));
+
+        assertEquals("diwan.collections.SIZE_MISMATCH: 2 keys but 3 values", error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.SIZE_MISMATCH, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals(2, error.context().size());
+        assertEquals(2, error.context().get("keyCount"));
+        assertEquals(3, error.context().get("valueCount"));
+        assertNoSecret(error);
+        StringWriter trace = new StringWriter();
+        error.printStackTrace(new PrintWriter(trace));
+        assertFalse(trace.toString().contains("SECRET"), trace.toString());
+        assertNull(error.getCause());
+        assertEquals(0, error.getSuppressed().length);
+    }
+
+    /** A list of secret items that reports a size larger than it holds. */
+    private static final class SecretHugeList extends AbstractList<String> {
+
+        private final int declaredSize;
+
+        SecretHugeList(int declaredSize) {
+            this.declaredSize = declaredSize;
+        }
+
+        @Override
+        public String get(int index) {
+            return "SECRET-" + index;
+        }
+
+        @Override
+        public int size() {
+            return declaredSize;
+        }
+    }
+
+    @Test
+    void crossJoinTooLargeShowsOnlyTheSizesInMessageContextAndTrace() {
+        EnumerableList<String> source = secrets();
+        List<String> huge = new SecretHugeList(Integer.MAX_VALUE / 2 + 1);
+
+        DiwanCollectionsException error = thrownBy(() -> source.crossJoin(List.of(huge)));
+
+        assertEquals("diwan.collections.PRODUCT_TOO_LARGE: cross join of sizes [2, 1073741824]"
+                + " is too large", error.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.PRODUCT_TOO_LARGE, error.errorCode());
+        assertEquals(ErrorKind.USAGE, error.errorCode().kind());
+        assertEquals(1, error.context().size());
+        assertEquals(Arrays.asList(2, 1073741824), error.context().get("sizes"));
+        assertNoSecret(error);
+        StringWriter trace = new StringWriter();
+        error.printStackTrace(new PrintWriter(trace));
+        assertFalse(trace.toString().contains("SECRET"), trace.toString());
+        assertNull(error.getCause());
+        assertEquals(0, error.getSuppressed().length);
     }
 }

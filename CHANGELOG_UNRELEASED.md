@@ -117,6 +117,16 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   up to the element that decides the answer; `sum`, `sumDouble`, `sumDecimal`, `avg`, `min`, `max`,
   `reduce`, `implode` and `join` read to the end. Each one closes an `AutoCloseable` source once. A
   coded error wins over a close failure, which is added to it as a suppressed exception.
+- `Enumerable.groupBy(key, value)`, which groups the values that a function gives by a key. Keys keep
+  their first-seen order, and the groups are read-only. A lazy view reads its source to the end first.
+- `EnumerableList.combine(values)`, which pairs each item of the list (as a key) with the value at the
+  same position, into a read-only map. A size mismatch throws `DiwanCollectionsSizeMismatchException`.
+  A later duplicate key keeps its first position and takes the later value.
+- `EnumerableList.crossJoin(lists)`, which returns every combination as a read-only row, with this list
+  varying slowest. An empty input gives an empty result. A result larger than a list can hold throws
+  `DiwanCollectionsProductTooLargeException`.
+- Two error codes: `SIZE_MISMATCH` (context `keyCount` and `valueCount`) and `PRODUCT_TOO_LARGE`
+  (context `sizes`), both of kind `USAGE`.
 
 ### Changed
 - `Enumerable` gained the default method `lazy()`. Existing implementations and callers need no

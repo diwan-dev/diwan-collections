@@ -42,6 +42,8 @@ EnumerableList<String> shout = names.filter(n -> n.length() > 3).map(String::toU
 EnumerableList<String> shown = names.applyWhen(true, l -> l.concat(List.of("Linus")));
 EnumerableList<String> tagged = names.zip(List.of(1, 2, 3), (n, i) -> i + ":" + n);  // 1:Ada ...
 EnumerableList<String> padded = names.pad(5, "-");                     // Ada, Grace, Alan, -, -
+EnumerableMap<String, Integer> ages = names.combine(List.of(36, 85, 40));   // Ada=36, Grace=85, Alan=40
+EnumerableList<EnumerableList<String>> rows = names.crossJoin(List.of(colors));   // colors: another EnumerableList<String>
 ```
 
 Nested data is read with `Arr` by dot path, and every `Arr` write returns a new read-only result:
@@ -80,8 +82,14 @@ EnumerableMap<String, Integer> pairs = names.mapWithKeys(n -> Collections.single
 Map<Integer, String> plain = names.toMap(String::length);               // a Map copy, not an EnumerableMap
 ```
 
+`EnumerableList` only (a lazy view calls `eager()` first): `combine(List values)` returns an
+`EnumerableMap` of this list as keys to values by position, and a size mismatch throws
+`DiwanCollectionsSizeMismatchException` (`SIZE_MISMATCH`); `crossJoin(List<List> lists)` returns the
+rows (built in memory, so the product of the sizes can need gigabytes), this list slowest, empty when any input is empty, and throws
+`DiwanCollectionsProductTooLargeException` (`PRODUCT_TOO_LARGE`) above `Integer.MAX_VALUE - 8` rows.
+
 `Enumerable<T>` is the smaller contract: implement `iterator()` and you get `stream`, `toList`,
-`toSet`, `toMap`, `groupBy` (an `EnumerableMap` of `EnumerableList` values), `count`, `isEmpty` and `findFirst`. For your own list, extend
+`toSet`, `toMap`, `groupBy(key)` and `groupBy(key, value)` (an `EnumerableMap` of read-only `EnumerableList` values), `count`, `isEmpty` and `findFirst`. For your own list, extend
 `AbstractEnumerableList<T>` and supply `get(int)` and `size()`.
 
 ## Rules
@@ -181,7 +189,7 @@ Always:
 - To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
   hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
   `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`
-  (twice) and each group of `groupBy` when the hook source is this list; return a read-only list with exactly those elements in order, never `this`. The
+  (twice) and each group of the one-function `groupBy(key)` when the hook source is this list (`groupBy(key, value)` never calls it: its groups hold the mapped values); return a read-only list with exactly those elements in order, never `this`. The
   default keeps the argument as the storage of the result, so do not keep another reference that
   changes it, and pass `super.newList` only a list nothing else changes. A null return throws
   `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
@@ -226,6 +234,7 @@ Never:
   null element, while `firstOrFail` and `sole` return it as `null`.
 - Call `Map.merge` (or `put`, `putAll`, `putIfAbsent`) on an `EnumerableMap` to combine maps. It is
   read-only and throws; use `mergeWith` (the other map wins) or `union` (this map wins).
+- Never pair two lists into a map with `zip` or `Collectors.toMap`; use `combine` (`zip` pads with null, `toMap` throws on a duplicate key).
 - Put secrets or personal data in an issue or a report.
 
 ## Docs

@@ -35,8 +35,10 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResu
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullFlatMapResultException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullSortKeyException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPadSizeTooLargeException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsProductTooLargeException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsRangeTooLargeException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsScaleTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeMismatchException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowException;
@@ -1109,6 +1111,57 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     default <U, R> EnumerableList<R> zip(
             Iterable<? extends U> other, BiFunction<? super T, ? super U, ? extends R> combiner) {
         return ListCombining.zip(this, other, combiner);
+    }
+
+    /**
+     * Returns a new map that pairs each item of this list, as the key, with the value at the same
+     * position in another list.
+     *
+     * <p>Only the position counts. The sizes must be equal: a size mismatch throws before any entry
+     * is built, with code {@code SIZE_MISMATCH}. A later
+     * duplicate key keeps its first position and takes the later value. A {@code null} key and a
+     * {@code null} value are ordinary entries. This list and the values are read once, at call
+     * time, so a later change to either does not change the result. This list is never changed.
+     *
+     * <p>The result is a new read-only {@link EnumerableMap}.
+     *
+     * @param values the list that gives the value at each position, read once
+     * @param <V> the value type of the result
+     * @return a new map from each item to the value at its position
+     * @throws NullPointerException if {@code values} is {@code null}
+     * @throws DiwanCollectionsSizeMismatchException if {@code values} has a different size
+     */
+    default <V> EnumerableMap<T, V> combine(List<? extends V> values) {
+        return ListKeying.combine(this, values);
+    }
+
+    /**
+     * Returns every combination of one item from this list and one item from each given list.
+     *
+     * <p>Each combination is one row. This list varies slowest, the first given list next and
+     * the last given list fastest, so {@code [1, 2]} with {@code [a, b]} gives {@code [1, a]},
+     * {@code [1, b]}, {@code [2, a]}, {@code [2, b]}. With no lists, each item makes a row of
+     * one item. If this list or any given list is empty, the result is empty; that is decided
+     * before the size check.
+     *
+     * <p>The number of rows must not be above {@code Integer.MAX_VALUE - 8}. The sizes are
+     * checked before any item is read; a larger result throws
+     * {@link DiwanCollectionsProductTooLargeException} with code {@code PRODUCT_TOO_LARGE},
+     * and its message and context hold the sizes only. Each given list is read once, at call
+     * time, so a later change to it does not change the result. This list is never changed.
+     * The result is built in memory, one list per row, and the row count is the product of the
+     * sizes, so a few lists of a few thousand items already need gigabytes; the ceiling is the
+     * largest list Java can hold, not a memory budget.
+     *
+     * <p>The result and every row are new read-only lists.
+     *
+     * @param lists the lists that give the other items of each row, each read once
+     * @return a new list of rows, empty if any input is empty
+     * @throws NullPointerException if {@code lists} or one of its elements is {@code null}
+     * @throws DiwanCollectionsProductTooLargeException if the number of rows is too large
+     */
+    default EnumerableList<EnumerableList<T>> crossJoin(List<? extends List<? extends T>> lists) {
+        return ListCombining.crossJoin(this, lists);
     }
 
     /**

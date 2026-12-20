@@ -1,6 +1,7 @@
 // --- about start ---
 // desc: Tests that every change method and every view of a read-only EnumerableMap throws,
-//       on maps from of and adopt and on the results of sortKeys(Comparator), mergeWith, union.
+//       on maps from of and adopt and on the results of sortKeys(Comparator), mergeWith, union
+//       and combine.
 // outline: Subject; subjectsOf; resultSubjectsOf; assertResultContent; one test per change
 //   method and view
 // --- about end ---
@@ -45,8 +46,8 @@ class EnumerableMapReadOnlyTest {
     }
 
     /**
-     * The results of sortKeys(Comparator), mergeWith and union, each built so that it holds
-     * exactly {@code data}, in the order of {@code data}.
+     * The results of sortKeys(Comparator), mergeWith, union and combine, each built so that it
+     * holds exactly {@code data}, in the order of {@code data}.
      */
     private static List<Subject> resultSubjectsOf(Map<String, Integer> data) {
         LinkedHashMap<String, Integer> reversed = new LinkedHashMap<>();
@@ -65,10 +66,15 @@ class EnumerableMapReadOnlyTest {
                 EnumerableMap.of(shifted).mergeWith(new LinkedHashMap<>(data));
         EnumerableMap<String, Integer> united =
                 EnumerableMap.of(new LinkedHashMap<>(data)).union(new LinkedHashMap<>(shifted));
+        List<String> keyList = new ArrayList<>(data.keySet());
+        List<Integer> valueList = new ArrayList<>(data.values());
+        EnumerableMap<String, Integer> combined =
+                EnumerableList.of(keyList).combine(valueList);
         List<Subject> subjects = Arrays.asList(
                 new Subject("sortKeys(Comparator)", new LinkedHashMap<>(data), sorted),
                 new Subject("mergeWith", new LinkedHashMap<>(data), merged),
-                new Subject("union", new LinkedHashMap<>(data), united));
+                new Subject("union", new LinkedHashMap<>(data), united),
+                new Subject("combine", new LinkedHashMap<>(data), combined));
         for (Subject subject : subjects) {
             assertResultContent(subject, data);
         }

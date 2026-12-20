@@ -32,7 +32,6 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowExcep
 public final class ListAggregates {
 
     private static final int INITIAL_CAPACITY = 16;
-    private static final int MAX_ARRAY_LENGTH = Integer.MAX_VALUE - 8;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     // For 100 * m / n with n below 2^31, the exact quotient is never closer to a midpoint between
@@ -168,10 +167,10 @@ public final class ListAggregates {
         int count = 0;
         for (T element : source) {
             if (count == values.length) {
-                // A JVM array cannot exceed MAX_ARRAY_LENGTH, so growth stops there; a list that
+                // A JVM array cannot exceed MAX_LIST_SIZE, so growth stops there; a list that
                 // long cannot be sorted in memory anyway.
-                int next = values.length > MAX_ARRAY_LENGTH / 2
-                        ? MAX_ARRAY_LENGTH : values.length * 2;
+                int next = values.length > ListReshaping.MAX_LIST_SIZE / 2
+                        ? ListReshaping.MAX_LIST_SIZE : values.length * 2;
                 values = Arrays.copyOf(values, next);
             }
             values[count++] = value.applyAsDouble(element);

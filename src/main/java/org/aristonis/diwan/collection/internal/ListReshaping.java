@@ -19,7 +19,8 @@ import org.aristonis.diwan.collection.list.Partition;
 /** The loops that split, filter, map, flatten, reverse and pad a list. */
 public final class ListReshaping {
 
-    private static final int MAX_LIST_SIZE = Integer.MAX_VALUE - 8;
+    /** The one list ceiling of {@code internal}: the most elements a list is built with. */
+    static final int MAX_LIST_SIZE = Integer.MAX_VALUE - 8;
 
     private ListReshaping() {
     }

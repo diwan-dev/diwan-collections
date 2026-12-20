@@ -49,6 +49,43 @@ class ListErrorExceptionsTest {
     }
 
     @Test
+    void sizeMismatchCarriesCodeMessageAndContext() {
+        DiwanCollectionsSizeMismatchException error =
+                new DiwanCollectionsSizeMismatchException(3, 2);
+
+        check(error, DiwanCollectionsErrorCode.SIZE_MISMATCH, "3 keys but 2 values",
+                context("keyCount", 3, "valueCount", 2));
+    }
+
+    @Test
+    void productTooLargeShortensTheMessageButKeepsEverySizeInContext() {
+        List<Integer> sizes = Collections.nCopies(40, 2);
+
+        DiwanCollectionsProductTooLargeException error =
+                new DiwanCollectionsProductTooLargeException(sizes);
+
+        check(error, DiwanCollectionsErrorCode.PRODUCT_TOO_LARGE,
+                "cross join of sizes [" + "2, ".repeat(15) + "2, ... (40 lists)] is too large",
+                context("sizes", sizes));
+    }
+
+    @Test
+    void productTooLargeCarriesCodeMessageAndContext() {
+        DiwanCollectionsProductTooLargeException error =
+                new DiwanCollectionsProductTooLargeException(Arrays.asList(50000, 50000));
+
+        check(error, DiwanCollectionsErrorCode.PRODUCT_TOO_LARGE,
+                "cross join of sizes [50000, 50000] is too large",
+                context("sizes", List.of(50000, 50000)));
+    }
+
+    @Test
+    void productTooLargeRejectsNullSizes() {
+        assertThrows(NullPointerException.class,
+                () -> new DiwanCollectionsProductTooLargeException(null));
+    }
+
+    @Test
     void nullSortKeyCarriesCodeMessageAndContext() {
         DiwanCollectionsNullSortKeyException error =
                 new DiwanCollectionsNullSortKeyException("sortBy", 2);

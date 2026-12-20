@@ -14,6 +14,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class EnumerableApiPinTest {
@@ -45,6 +47,19 @@ class EnumerableApiPinTest {
     @Test
     void enumerableDeclaresExactlyTheKnownPublicNames() {
         assertEquals(new TreeSet<>(EXPECTED_NAMES), publicNames(Enumerable.class));
+    }
+
+    @Test
+    void enumerableDeclaresExactlyTwoGroupByOverloads() {
+        List<List<Class<?>>> overloads = Arrays.stream(Enumerable.class.getDeclaredMethods())
+                .filter(method -> method.getName().equals("groupBy"))
+                .map(method -> List.of(method.getParameterTypes()))
+                .collect(Collectors.toList());
+
+        assertEquals(2, overloads.size(), "groupBy overload count");
+        assertTrue(overloads.contains(List.of(Function.class)), "groupBy(Function)");
+        assertTrue(overloads.contains(List.of(Function.class, Function.class)),
+                "groupBy(Function, Function)");
     }
 
     @Test

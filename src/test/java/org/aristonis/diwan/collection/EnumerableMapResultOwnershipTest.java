@@ -1,9 +1,10 @@
 // --- about start ---
 // desc: Tests that every keyed result is the library's own read-only map, on maps and lists.
 // outline: assertOwnedResult; assertMapResultOwned (with optional expected content);
-//   assertListResultOwned; one test per result
+//   assertListResultOwned (with optional receiver and expected content); one test per result
 //   (map: flip, sortKeys, sortKeys(Comparator), mergeWith, union, only, except, mapWithKeys,
-//   keyBy, groupBy, countBy; list: flip, mapWithKeys, keyBy, groupBy, countBy)
+//   keyBy, groupBy, countBy; list: flip, mapWithKeys, keyBy, groupBy, countBy, groupBy(key,
+//   value), combine)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -72,6 +74,15 @@ class EnumerableMapResultOwnershipTest {
         EnumerableList<String> receiver = listReceiver();
         assertOwnedResult(receiver, () -> new ArrayList<>(receiver),
                 () -> op.apply(receiver));
+    }
+
+    private static void assertListResultOwned(EnumerableList<String> receiver,
+            java.util.function.Function<EnumerableList<String>, EnumerableMap<?, ?>> op,
+            Map<?, ?> expected) {
+        EnumerableMap<?, ?> result = op.apply(receiver);
+        assertEquals(expected, result);
+        assertEquals(new ArrayList<>(expected.keySet()), new ArrayList<>(result.keySet()));
+        assertOwnedResult(receiver, () -> new ArrayList<>(receiver), () -> op.apply(receiver));
     }
 
     @Test
@@ -162,6 +173,21 @@ class EnumerableMapResultOwnershipTest {
     @Test
     void listCountByWithFunctionReturnsTheLibrarysReadOnlyCopy() {
         assertListResultOwned(l -> l.countBy(String::length));
+    }
+
+    @Test
+    void listGroupByWithValueReturnsTheLibrarysReadOnlyCopy() {
+        Map<Character, List<Integer>> expected = new LinkedHashMap<>();
+        expected.put('a', asList(2, 2));
+        expected.put('b', asList(2, 2));
+        assertListResultOwned(EnumerableList.make("ab", "ac", "bd", "be"),
+                l -> l.groupBy(s -> s.charAt(0), String::length), expected);
+    }
+
+    @Test
+    void listCombineReturnsTheLibrarysReadOnlyCopy() {
+        assertListResultOwned(EnumerableList.make("a", "b", "c"),
+                l -> l.combine(asList(1, 2, 3)), mapOf("a", 1, "b", 2, "c", 3));
     }
 
     @Test

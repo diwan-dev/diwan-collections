@@ -1,5 +1,6 @@
 // --- about start ---
 // desc: The list-side keyed operations behind EnumerableList and the Enumerable groupBy.
+// outline: flip, mapWithKeys, keyBy, countBy, groupBy, groupByValue, combine
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeMismatchException;
 
 /**
  * Holds the keyed operations that start from a list. The class has no state and is never
@@ -162,10 +164,93 @@ public final class ListKeying {
             List<T> hookSource, Function<? super T, ? extends K> key) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(key, "key");
-        LinkedHashMap<K, ArrayList<T>> working = new LinkedHashMap<>();
-        for (T element : source) {
-            MapKeying.addToGroup(working, key.apply(element), element);
+        return MapKeying.groupsOf(collect(source, key, Function.identity()), hookSource);
+    }
+
+    /**
+     * Groups the values a function gives for each element by the key another function gives, in
+     * first-seen key order.
+     *
+     * <p>Each group keeps the source order of its values. A {@code null} key and a {@code null}
+     * value are kept as they are. For each element the key function runs first and the value
+     * function second, once each, in iteration order, before any group is built. The groups are
+     * plain read-only lists and the {@code newList} hook is never called, because the value type
+     * differs from the element type. The source is read and never changed.
+     *
+     * @param <T> the element type
+     * @param <K> the key type of the result
+     * @param <V> the value type of the groups
+     * @param source the sequence to group
+     * @param key the function that gives the group key of an element
+     * @param value the function that gives the value stored for an element
+     * @return a new read-only map from each key to its read-only group of values
+     * @throws NullPointerException if {@code source}, {@code key} or {@code value} is
+     *     {@code null}
+     */
+    public static <T, K, V> EnumerableMap<K, EnumerableList<V>> groupByValue(
+            Iterable<T> source, Function<? super T, ? extends K> key,
+            Function<? super T, ? extends V> value) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(value, "value");
+        return MapKeying.groupsOf(collect(source, key, value), null);
+    }
+
+    /**
+     * Pairs each key with the value at the same position, in key order.
+     *
+     * <p>This class builds the map because the result is a map built from the list, while
+     * {@code ListCombining} builds lists. The sizes are compared before any element is read.
+     * This list and the values are then each copied once, and the sizes of the copies are
+     * compared again, so a list whose {@code size()} differs from what it yields never reaches
+     * an index error. A later duplicate key keeps its first position and takes the later value.
+     * A {@code null} key and a {@code null} value are ordinary entries. Both lists are read once
+     * and never changed.
+     *
+     * @param <T> the key type
+     * @param <V> the value type
+     * @param keys the list whose elements become the keys
+     * @param values the list that gives the value at each key position, read once
+     * @return a new read-only map from each key to its value
+     * @throws NullPointerException if {@code keys} or {@code values} is {@code null}
+     * @throws DiwanCollectionsSizeMismatchException if the sizes differ
+     */
+    public static <T, V> EnumerableMap<T, V> combine(List<T> keys, List<? extends V> values) {
+        Objects.requireNonNull(keys, "keys");
+        Objects.requireNonNull(values, "values");
+        if (values.size() != keys.size()) {
+            throw new DiwanCollectionsSizeMismatchException(keys.size(), values.size());
         }
-        return MapKeying.groupsOf(working, hookSource);
+        List<T> keyCopy = ListReshaping.copyOf(keys);
+        List<? extends V> valueCopy = ListReshaping.copyOf(values);
+        if (valueCopy.size() != keyCopy.size()) {
+            throw new DiwanCollectionsSizeMismatchException(keyCopy.size(), valueCopy.size());
+        }
+        LinkedHashMap<T, V> fresh = new LinkedHashMap<>((int) Math.ceil(keyCopy.size() / 0.75));
+        for (int index = 0; index < keyCopy.size(); index++) {
+            fresh.put(keyCopy.get(index), valueCopy.get(index));
+        }
+        return MapKeying.result(fresh);
+    }
+
+    /**
+     * Collects the values of a sequence into working groups, in first-seen key order.
+     *
+     * @param source the sequence to read once
+     * @param key the function that gives the group key of an element
+     * @param value the function that gives the value stored for an element
+     * @param <T> the element type
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return the working groups, for the caller to wrap and drop
+     */
+    private static <T, K, V> LinkedHashMap<K, ArrayList<V>> collect(Iterable<T> source,
+            Function<? super T, ? extends K> key, Function<? super T, ? extends V> value) {
+        LinkedHashMap<K, ArrayList<V>> working = new LinkedHashMap<>();
+        for (T element : source) {
+            K group = key.apply(element);
+            MapKeying.addToGroup(working, group, value.apply(element));
+        }
+        return working;
     }
 }

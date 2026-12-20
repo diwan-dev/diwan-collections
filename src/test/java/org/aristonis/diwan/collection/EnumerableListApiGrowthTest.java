@@ -30,7 +30,7 @@ class EnumerableListApiGrowthTest {
 
     private static final List<String> NEW_NAMES = Arrays.asList(
             "sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
-            "percentage", "percentageDecimal", "reduce", "every");
+            "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin");
 
     private static final List<String> SLICING_NAMES = Arrays.asList(
             "take", "skip", "slice", "nth", "forPage", "takeUntil", "takeWhile",
@@ -52,7 +52,7 @@ class EnumerableListApiGrowthTest {
     private static final List<String> SLICING_TWO_OVERLOAD_NAMES = Arrays.asList(
             "slice", "nth", "sliding");
 
-    private static final int NEW_DECLARATION_COUNT = 15;
+    private static final int NEW_DECLARATION_COUNT = 17;
 
     private static final List<String> KEYED_NAMES = Arrays.asList(
             "flip", "mapWithKeys", "keyBy", "groupBy", "countBy");
@@ -200,7 +200,7 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
-    void newNamesDeclareFifteenMembersInTotal() {
+    void newNamesDeclareSeventeenMembersInTotal() {
         int total = 0;
         for (String name : NEW_NAMES) {
             total += declaredNamed(EnumerableList.class, name).size();
@@ -333,6 +333,16 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
+    void combineTakesAListAndReturnsEnumerableMap() {
+        assertSignature(EnumerableMap.class, "combine", List.class);
+    }
+
+    @Test
+    void crossJoinTakesAListOfListsAndReturnsEnumerableList() {
+        assertSignature(EnumerableList.class, "crossJoin", List.class);
+    }
+
+    @Test
     void slidingHasNoZeroParameterOverload() {
         for (Method method : declaredNamed(EnumerableList.class, "sliding")) {
             assertTrue(method.getParameterCount() > 0, method + " takes no arguments");
@@ -420,6 +430,15 @@ class EnumerableListApiGrowthTest {
     @Test
     void groupByTakesAFunctionAndReturnsEnumerableMap() {
         assertSignature(EnumerableMap.class, "groupBy", Function.class);
+    }
+
+    @Test
+    void enumerableListDeclaresNoGroupByWithAKeyAndValueFunction() {
+        Class<?>[] keyAndValue = {Function.class, Function.class};
+
+        assertTrue(declaredNamed(EnumerableList.class, "groupBy").stream()
+                .noneMatch(method -> Arrays.equals(method.getParameterTypes(), keyAndValue)),
+                "groupBy(Function, Function) is declared on EnumerableList");
     }
 
     @Test

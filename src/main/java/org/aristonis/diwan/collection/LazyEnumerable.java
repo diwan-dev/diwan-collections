@@ -478,7 +478,8 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     /**
      * Reads the view to its end into an unmodifiable map of values by key.
      *
-     * <p>The source is closed before the key and value functions run.
+     * <p>A {@code null} function is refused before the source opens. The source is closed before
+     * the key and value functions run.
      *
      * @param key the function that gives the key of an element
      * @param value the function that gives the value of an element
@@ -496,7 +497,8 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     /**
      * Reads the view to its end and groups the elements by a function of each element.
      *
-     * <p>The source is closed before the key function runs.
+     * <p>A {@code null} function is refused before the source opens. The source is closed before
+     * the key function runs.
      *
      * @param key the function that gives the group key of an element; it may return {@code null}
      * @param <K> the key type
@@ -506,7 +508,30 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     @Override
     default <K> EnumerableMap<K, EnumerableList<T>> groupBy(
             Function<? super T, ? extends K> key) {
+        Objects.requireNonNull(key, "key");
         return eager().groupBy(key);
+    }
+
+    /**
+     * Reads the view to its end and groups the values a function gives for each element by the
+     * key another function gives.
+     *
+     * <p>The source is closed before the key and value functions run.
+     *
+     * @param key the function that gives the group key of an element; it may return {@code null}
+     * @param value the function that gives the value stored for an element; it may return
+     *     {@code null}
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new read-only map of read-only lists, in first-seen key order
+     * @throws NullPointerException if {@code key} or {@code value} is {@code null}
+     */
+    @Override
+    default <K, V> EnumerableMap<K, EnumerableList<V>> groupBy(
+            Function<? super T, ? extends K> key, Function<? super T, ? extends V> value) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(value, "value");
+        return eager().groupBy(key, value);
     }
 
     /**

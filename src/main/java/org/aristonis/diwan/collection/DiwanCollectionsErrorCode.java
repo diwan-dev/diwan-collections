@@ -163,7 +163,23 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      *
      * <p>Kind {@link ErrorKind#ENVIRONMENT}; no context keys. The checked exception is the cause.
      */
-    SOURCE_CLOSE_FAILED(ErrorKind.ENVIRONMENT);
+    SOURCE_CLOSE_FAILED(ErrorKind.ENVIRONMENT),
+
+    /**
+     * A {@code combine} call whose values list has a different size than the key list.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context keys {@code keyCount} and {@code valueCount} hold
+     * the two sizes.
+     */
+    SIZE_MISMATCH(ErrorKind.USAGE, "keyCount", "valueCount"),
+
+    /**
+     * A {@code crossJoin} whose result would have more rows than a list can hold.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code sizes} holds the size of every input
+     * list, this list first.
+     */
+    PRODUCT_TOO_LARGE(ErrorKind.USAGE, "sizes");
 
     private static final String NAMESPACE = "diwan.collections";
 

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
+import java.util.List;
 import java.util.Locale;
 import org.aristonis.diwan.collection.DiwanCollectionsErrorCode;
 import org.aristonis.diwan.collection.DiwanCollectionsException;
@@ -32,6 +33,9 @@ class ErrorCodeClassTest {
         }
         if (type == String.class) {
             return "x";
+        }
+        if (type == List.class) {
+            return List.of(1, 2);
         }
         if (type == Class.class) {
             return Object.class;
