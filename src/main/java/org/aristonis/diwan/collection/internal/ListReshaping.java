@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Reshapes a list into a new one.
-// outline: filter, reject, map, flatMap, pluck, partition, reverse, pad
+// outline: filter, reject, ofType, map, flatMap, pluck, partition, reverse, pad
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -49,6 +49,31 @@ public final class ListReshaping {
         return new Partition<>(
                 ListResults.keep(source, passed, "partition"),
                 ListResults.keep(source, failed, "partition"));
+    }
+
+    /**
+     * Keeps the elements that are instances of a class, as a list of that class.
+     *
+     * <p>The result is always a plain read-only list; the {@code newList} hook of the source is
+     * never called, because the element type changes. A {@code null} element is dropped, and a
+     * primitive class matches nothing.
+     *
+     * @param source the list to read
+     * @param type the class an element must be an instance of
+     * @param <T> the element type
+     * @param <R> the result element type
+     * @return the matching elements, in source order
+     * @throws NullPointerException if {@code type} is {@code null}
+     */
+    public static <T, R> EnumerableList<R> ofType(List<T> source, Class<R> type) {
+        Objects.requireNonNull(type, "type");
+        List<R> out = new ArrayList<>();
+        for (T element : source) {
+            if (type.isInstance(element)) {
+                out.add(type.cast(element));
+            }
+        }
+        return EnumerableList.of(out);
     }
 
     /**

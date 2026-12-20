@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), pairing two lists into a map (combine), building every combination of lists (crossJoin), finding one or many items, handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
+description: Use Diwan Collections in a Java, Kotlin or Android project. Use when adding the diwan-collections dependency, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (keyed form, groupBy, keyBy, countBy, flip, sortKeys, sortKeys(Comparator), mergeWith, union), pairing two lists into a map (combine), building every combination of lists (crossJoin), finding one or many items, filtering by key or type (where, whereNull, whereIn, whereBetween, whereInstanceOf), handling DiwanCollectionsException (DiwanCollectionsItemNotFoundException, DiwanCollectionsMultipleItemsFoundException) and its error codes, slicing, paging, chunking and windowing a list, summing, averaging and counting shares (sum, avg, median, min, max, mode, percentage, reduce, every), reading and writing nested maps and lists by dot path (Arr get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), shaping results with the newList and sameness hooks, writing a list or map as JSON (toJson, toPrettyJson, StrictJsonEncoder), writing a custom Enumerable, reading large or cursor sources lazily (lazy, LazyEnumerable, eager, keepOpen, SOURCE_CLOSE_FAILED), or calling the library from Kotlin.
 ---
 
 # Diwan Collections usage
@@ -44,6 +44,10 @@ description: Use Diwan Collections in a Java, Kotlin or Android project. Use whe
      `pluck(property)`.
    - Text: `implode(glue)`, `implode(text, glue)`, `join(glue, finalGlue)`.
    - Filter and map: `filter(test)`, `reject(test)`, `map(function)`, `flatMap(function)`.
+   - Where filters: `where(key, value)`, `whereNull(key)`, `whereNotNull()`, `whereNotNull(key)`,
+     `whereIn(key, values)`, `whereNotIn(key, values)`, `whereBetween(key, from, to)`,
+     `whereNotBetween(key, from, to)`, `whereInstanceOf(Class<R>)` (a plain list of `R`) and
+     `whereInstanceOf(Class<?>...)`.
    - Loop and chain: `each(action)`, `eachWhile(test)`, `tap(action)`, `pipe(function)`,
      `applyWhen(condition, callback)`, `applyUnless(condition, callback)` (each also takes an
      `otherwise` callback).
@@ -457,7 +461,8 @@ Rules:
 
 `AbstractEnumerableList` has two protected hooks. `newList(List<T>)` builds the result of `sortBy`,
 `sortUsing`, `unique`, `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`,
-`reverse` and `partition`; return a read-only list with exactly those elements, not `this`.
+`reverse`, `partition` and the `where` filters except `whereInstanceOf(Class<R>)`, which builds a
+plain list; return a read-only list with exactly those elements, not `this`.
 `sameness(Object)` returns the key that `unique()`, `duplicates()`, `diff` and `intersection`
 compare; it must be pure and accept null. Defaults: a plain read-only list, and the element itself.
 The default `newList` keeps the list it receives as the storage of the result, without a copy. The
@@ -605,9 +610,11 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   read-only lists, and the two parts of a `Partition` are read-only lists. On a subtype of
   `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the subtype's extra
   members.
-- `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` return new read-only
-  lists; `each`, `eachWhile` and `tap` return the receiver itself, not a copy. A null `concat`
-  argument, `zip` list or combiner, callback or `otherwise` throws `NullPointerException`.
+- `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip`, `pad` and the `where` filters
+  return new read-only lists (`whereInstanceOf(Class<R>)` returns a plain list of `R`); `each`,
+  `eachWhile` and `tap` return the receiver itself, not a copy. A null `concat` argument, `zip`
+  list or combiner, callback or `otherwise` throws `NullPointerException`, and so does a null key
+  function, bound, `values` collection or class in a `where` filter.
 - `applyWhen` and `applyUnless` callbacks must not return null; it throws
   `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`. Use `tap` for side
   effects. The names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with
@@ -644,6 +651,8 @@ String pretty = scores.toPrettyJson(new StrictJsonEncoder());
   `distinct` stay the stdlib extensions: call `intersection` and `unique` for the library.
 - Kotlin: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
   members and return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
+- Kotlin: pass `Int::class.javaObjectType` to `whereInstanceOf`, which matches `Integer` elements.
+  `Int::class.java` is the primitive `int` and matches nothing.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library; `groupBy` returns an `EnumerableMap`, the others unmodifiable results. `size` is a property in Kotlin.
 - Slicing: a negative `take`, `skip`, `slice` offset or `nth` offset counts from the end and does

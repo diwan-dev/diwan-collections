@@ -127,6 +127,22 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `DiwanCollectionsProductTooLargeException`.
 - Two error codes: `SIZE_MISMATCH` (context `keyCount` and `valueCount`) and `PRODUCT_TOO_LARGE`
   (context `sizes`), both of kind `USAGE`.
+- `where(key, value)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose key equals
+  the value; a `null` value keeps the elements whose key is `null`.
+- `whereNull(key)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose key is `null`.
+- `whereNotNull()` and `whereNotNull(key)` on `EnumerableList` and `LazyEnumerable`: drop the `null`
+  elements, or the elements whose key is `null`.
+- `whereIn(key, values)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose key is one
+  of the values; the values are copied when called.
+- `whereNotIn(key, values)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose key is
+  not one of the values; the values are copied when called.
+- `whereBetween(key, from, to)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose key
+  lies between `from` and `to`, both included.
+- `whereNotBetween(key, from, to)` on `EnumerableList` and `LazyEnumerable`: keeps the elements whose
+  key does not lie between `from` and `to`, both included; an element whose key is `null` is kept.
+- `whereInstanceOf(type)` and `whereInstanceOf(types...)` on `EnumerableList` and `LazyEnumerable`:
+  keep the elements that are instances of the class, or of any of the given classes; the single-class
+  form returns them typed as that class.
 
 ### Changed
 - `Enumerable` gained the default method `lazy()`. Existing implementations and callers need no

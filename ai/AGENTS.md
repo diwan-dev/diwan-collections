@@ -116,11 +116,13 @@ Always:
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
   argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
-  `applyUnless`, `concat` and `zip`.
+  `applyUnless`, `concat`, `zip`, and the `where` filters (`where`, `whereNull`, `whereNotNull(key)`,
+  `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`, `whereInstanceOf`).
 - Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
   new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
-  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip` and `pad` also return new
-  read-only lists; `each`, `eachWhile` and `tap` return the receiver itself.
+  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip`, `pad` and the `where` filters
+  also return new read-only lists (`whereInstanceOf(Class<R>)` returns a plain list of `R`); `each`,
+  `eachWhile` and `tap` return the receiver itself.
 - `applyWhen` and `applyUnless` callbacks must not return null: it throws
   `DiwanCollectionsException` with `NULL_CALLBACK_RESULT` (use `tap` for side effects). The
   names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT` and

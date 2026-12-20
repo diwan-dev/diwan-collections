@@ -1,11 +1,17 @@
 // --- about start ---
 // desc: Opt-in lazy sequence: steps run during one pass over the source, which the pass closes.
-// outline: from, range, times, empty, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty, findFirst, firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg, min, max, reduce, implode, join
+// outline: from, range, times, empty, filter, reject, where, whereNull, whereNotNull, whereIn,
+//   whereNotIn, whereBetween, whereNotBetween, whereInstanceOf, map, flatMap, tapEach, concat,
+//   take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, chunk, sliding,
+//   chunkWhile, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty, findFirst,
+//   firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg, min, max,
+//   reduce, implode, join
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -31,6 +37,7 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsScaleTooSmallExc
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowException;
+import org.aristonis.diwan.collection.internal.KeyPredicates;
 import org.aristonis.diwan.collection.internal.lazy.LazyFinders;
 import org.aristonis.diwan.collection.internal.lazy.LazyFolds;
 import org.aristonis.diwan.collection.internal.lazy.LazyView;
@@ -179,6 +186,236 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
      * @throws NullPointerException if {@code test} is {@code null}
      */
     LazyEnumerable<T> reject(Predicate<? super T> test);
+
+    /**
+     * Keeps the elements whose key equals a value.
+     *
+     * <p>The key of each element is compared with the value by {@link Objects#equals(Object,
+     * Object)}, so values of different types never match: an {@link Integer} {@code 5} does not
+     * equal a {@link Long} {@code 5L}. A {@code null} value keeps the elements whose key is
+     * {@code null}.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @param value the value the key must equal, or {@code null} to match a {@code null} key
+     * @return a new lazy view of the matching elements
+     * @throws NullPointerException if {@code key} is {@code null}; the check runs when this is
+     *     called, before any element is read
+     */
+    default LazyEnumerable<T> where(Function<? super T, ?> key, Object value) {
+        return filter(KeyPredicates.<T>equalTo(key, value));
+    }
+
+    /**
+     * Keeps the elements whose key is {@code null}.
+     *
+     * <p>Only {@code null} counts: {@code 0}, an empty text, {@code false} and an empty list are
+     * not {@code null}.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @return a new lazy view of the elements with a {@code null} key
+     * @throws NullPointerException if {@code key} is {@code null}; the check runs when this is
+     *     called, before any element is read
+     */
+    default LazyEnumerable<T> whereNull(Function<? super T, ?> key) {
+        return filter(KeyPredicates.<T>isNull(key));
+    }
+
+    /**
+     * Drops the {@code null} elements.
+     *
+     * <p>Only {@code null} counts: {@code 0}, an empty text, {@code false} and an empty list are
+     * kept.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; nothing is read before the first
+     * element is asked for.
+     *
+     * @return a new lazy view of the elements that are not {@code null}
+     */
+    default LazyEnumerable<T> whereNotNull() {
+        return filter(Objects::nonNull);
+    }
+
+    /**
+     * Keeps the elements whose key is not {@code null}.
+     *
+     * <p>This is the exact complement of {@link #whereNull(Function)} for the same key function.
+     * {@code 0}, an empty text, {@code false} and an empty list are not {@code null}, so they are
+     * kept.
+     *
+     * <p>Read rule: the same as {@link #reject(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @return a new lazy view of the elements with a key that is not {@code null}
+     * @throws NullPointerException if {@code key} is {@code null}; the check runs when this is
+     *     called, before any element is read
+     */
+    default LazyEnumerable<T> whereNotNull(Function<? super T, ?> key) {
+        return reject(KeyPredicates.<T>isNull(key));
+    }
+
+    /**
+     * Keeps the elements whose key is one of the given values.
+     *
+     * <p>The key of each element is compared with the values by {@code equals}, so values of
+     * different types never match. A {@code null} in the values matches an element whose key is
+     * {@code null}. The values are copied when this method is called, not when the view is first
+     * read, so a later change to the caller's collection does not change the result; a values
+     * element whose {@code hashCode} changes after the call gives an unspecified result. The
+     * copy is made once, when this is called, and the view keeps it for as long as the view is
+     * kept. Matching uses only {@code equals} and {@code hashCode}; the rule of the given
+     * collection, such as a sorted set's comparator or an identity set, is not used.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @param values the values the key may equal; may hold {@code null}
+     * @return a new lazy view of the matching elements
+     * @throws NullPointerException if {@code key} or {@code values} is {@code null}; the check
+     *     runs when this is called, before any element is read
+     */
+    default LazyEnumerable<T> whereIn(Function<? super T, ?> key, Collection<?> values) {
+        return filter(KeyPredicates.<T>in(key, values));
+    }
+
+    /**
+     * Keeps the elements whose key is not one of the given values.
+     *
+     * <p>This is the exact complement of {@link #whereIn(Function, Collection)} for the same key
+     * function and values, so an element whose key is {@code null} is kept unless the values hold
+     * {@code null}. The values are compared by {@code equals} and copied when this method is
+     * called, not when the view is first read; a values element whose {@code hashCode} changes
+     * after the call gives an unspecified result. The copy is made once, when this is called, and
+     * the view keeps it for as long as the view is kept. Matching uses only {@code equals} and
+     * {@code hashCode}; the rule of the given collection, such as a sorted set's comparator or an
+     * identity set, is not used.
+     *
+     * <p>Read rule: the same as {@link #reject(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @param values the values the key must not equal; may hold {@code null}
+     * @return a new lazy view of the other elements
+     * @throws NullPointerException if {@code key} or {@code values} is {@code null}; the check
+     *     runs when this is called, before any element is read
+     */
+    default LazyEnumerable<T> whereNotIn(Function<? super T, ?> key, Collection<?> values) {
+        return reject(KeyPredicates.<T>in(key, values));
+    }
+
+    /**
+     * Keeps the elements whose key lies between two bounds, both included.
+     *
+     * <p>The key result {@code r} is between when {@code r.compareTo(from) >= 0} and
+     * {@code r.compareTo(to) <= 0}; the range is inclusive and compared with
+     * {@code compareTo} of the key result, never of a bound, and {@code to} is not compared when
+     * {@code r} is below {@code from}. An element whose key is {@code null} is never between, so
+     * it is dropped. If {@code from} is greater than {@code to} nothing is between. A
+     * {@link String} key compares by {@link String#compareTo(String)}. An exception from
+     * {@code compareTo}, such as a {@link ClassCastException} from a key of another type than the
+     * bounds, reaches the caller unchanged and the pass closes the source. The {@code compareTo}
+     * of the key must be a consistent order, or the result is unspecified.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @param from the lowest key that is kept, included
+     * @param to the highest key that is kept, included
+     * @param <C> the key type, comparable with itself or a supertype
+     * @return a new lazy view of the elements whose key is between
+     * @throws NullPointerException if {@code key}, {@code from} or {@code to} is {@code null};
+     *     the message names the first of them in that order, and the check runs when this is
+     *     called, before any element is read
+     */
+    default <C extends Comparable<? super C>> LazyEnumerable<T> whereBetween(
+            Function<? super T, ? extends C> key, C from, C to) {
+        return filter(KeyPredicates.<T, C>between(key, from, to));
+    }
+
+    /**
+     * Keeps the elements whose key does not lie between two bounds.
+     *
+     * <p>This keeps exactly the elements that {@link #whereBetween(Function, Comparable,
+     * Comparable)} drops for the same key function and bounds, so an element whose key is
+     * {@code null} is kept, and if {@code from} is greater than {@code to} every element is
+     * kept. The bounds are included in the range, so a key equal to {@code from} or to
+     * {@code to} is dropped. Only the key result is asked to compare, and its {@code compareTo}
+     * must be a consistent order, or the result is unspecified.
+     *
+     * <p>Read rule: the same as {@link #reject(Predicate)}; the key function runs once per
+     * element, in order, and nothing is read before the first element is asked for. A
+     * {@code null} element is passed to the key function like any other.
+     *
+     * @param key the function that gives the key of an element
+     * @param from the lowest key that is dropped, included
+     * @param to the highest key that is dropped, included
+     * @param <C> the key type, comparable with itself or a supertype
+     * @return a new lazy view of the other elements
+     * @throws NullPointerException if {@code key}, {@code from} or {@code to} is {@code null};
+     *     the message names the first of them in that order, and the check runs when this is
+     *     called, before any element is read
+     */
+    default <C extends Comparable<? super C>> LazyEnumerable<T> whereNotBetween(
+            Function<? super T, ? extends C> key, C from, C to) {
+        return reject(KeyPredicates.<T, C>between(key, from, to));
+    }
+
+    /**
+     * Keeps the elements that are instances of a class, as a view of that class.
+     *
+     * <p>A subclass or an implementation of the class matches. A {@code null} element is
+     * dropped, and a primitive class such as {@code int.class} matches nothing; use
+     * {@code Integer.class}. A {@code Class<?>} variable binds to this form, not to
+     * {@link #whereInstanceOf(Class[])}. A bare {@code null} argument matches both overloads and
+     * does not compile; cast it to choose one.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; each element is tested once, in
+     * order, and nothing is read before the first element is asked for.
+     *
+     * @param type the class an element must be an instance of
+     * @param <R> the new element type
+     * @return a new lazy view of the matching elements as {@code R}
+     * @throws NullPointerException if {@code type} is {@code null}; the message is
+     *     {@code type}, and the check runs when this is called, before any element is read
+     */
+    default <R> LazyEnumerable<R> whereInstanceOf(Class<R> type) {
+        Objects.requireNonNull(type, "type");
+        return filter(type::isInstance).map(type::cast);
+    }
+
+    /**
+     * Keeps the elements that are instances of any of the given classes.
+     *
+     * <p>The view keeps the element type {@code T}. A call with no classes gives an empty view.
+     * A {@code null} element is dropped, and a primitive class such as {@code int.class}
+     * matches nothing. The array is copied when this is called.
+     *
+     * <p>Read rule: the same as {@link #filter(Predicate)}; each element is tested once, in
+     * order, and nothing is read before the first element is asked for.
+     *
+     * @param types the classes an element may be an instance of
+     * @return a new lazy view of the matching elements
+     * @throws NullPointerException if {@code types} or one of its elements is {@code null}; the
+     *     message is {@code types}, and the check runs when this is called, before any element
+     *     is read
+     */
+    default LazyEnumerable<T> whereInstanceOf(Class<?>... types) {
+        return filter(KeyPredicates.<T>instanceOfAny(types));
+    }
 
     /**
      * Transforms every element.

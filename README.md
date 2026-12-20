@@ -129,7 +129,10 @@ String sentence = distinct.join(", ", " and ");                                 
 
 Transforming: `filter`, `reject`, `map` and `flatMap`. Side effects: `each`, `eachWhile` and
 `tap`. Pipelines: `pipe`, `applyWhen` and `applyUnless`. Combining: `concat`, `zip` and `pad`.
-`reverse` returns the items in reverse order.
+`reverse` returns the items in reverse order. Where filters: `where(key, value)`, `whereNull(key)`,
+`whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`,
+`whereBetween(key, from, to)`, `whereNotBetween(key, from, to)`, `whereInstanceOf(Class<R>)` and
+`whereInstanceOf(Class<?>...)`.
 
 ```java
 import java.util.List;

@@ -1,10 +1,15 @@
 // --- about start ---
-// desc: Tests the shape of LazyEnumerable: only iterator and the seventeen steps are abstract, and every default method of Enumerable has a pass-aware override.
-// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden, lazyEnumerableDeclaresBothGroupByOverloads
+// desc: Tests the shape of LazyEnumerable: only iterator and the seventeen steps are abstract, and
+//   every default method of Enumerable has a pass-aware override.
+// outline: abstractMembersAreTheIteratorAndTheSeventeenSteps, everyEnumerableDefaultIsOverridden,
+//   lazyEnumerableDeclaresBothGroupByOverloads,
+//   whereMembersOnLazyEnumerableAreDefaultAndNotAbstract,
+//   whereMembersOnLazyEnumerableKeepTheirOverloadCounts
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -12,6 +17,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -24,6 +30,12 @@ class LazyEnumerableApiShapeTest {
             "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
             "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "zip", "chunk",
             "sliding", "chunkWhile"));
+
+    private static final int WHERE_MEMBER_COUNT = 10;
+
+    private static final Map<String, Long> WHERE_OVERLOADS = Map.of(
+            "where", 1L, "whereNull", 1L, "whereNotNull", 2L, "whereIn", 1L, "whereNotIn", 1L,
+            "whereBetween", 1L, "whereNotBetween", 1L, "whereInstanceOf", 2L);
 
     private static boolean isReal(Method method) {
         return !method.isSynthetic() && !method.isBridge();
@@ -66,6 +78,32 @@ class LazyEnumerableApiShapeTest {
                 "groupBy(Function) is not declared");
         assertTrue(overloads.contains(List.of(Function.class, Function.class)),
                 "groupBy(Function, Function) is not declared");
+    }
+
+    @Test
+    void whereMembersOnLazyEnumerableAreDefaultAndNotAbstract() {
+        List<Method> members = whereMembers();
+
+        assertEquals(WHERE_MEMBER_COUNT, members.size(), "where members on LazyEnumerable");
+        for (Method method : members) {
+            assertTrue(method.isDefault(), method + " is not a default method");
+            assertFalse(Modifier.isAbstract(method.getModifiers()), method + " is abstract");
+        }
+    }
+
+    @Test
+    void whereMembersOnLazyEnumerableKeepTheirOverloadCounts() {
+        Map<String, Long> counts = whereMembers().stream()
+                .collect(Collectors.groupingBy(Method::getName, Collectors.counting()));
+
+        assertEquals(WHERE_OVERLOADS, counts);
+    }
+
+    private static List<Method> whereMembers() {
+        return Arrays.stream(LazyEnumerable.class.getDeclaredMethods())
+                .filter(LazyEnumerableApiShapeTest::isReal)
+                .filter(method -> WHERE_OVERLOADS.containsKey(method.getName()))
+                .collect(Collectors.toList());
     }
 
     private static boolean isOverridden(Method method) {

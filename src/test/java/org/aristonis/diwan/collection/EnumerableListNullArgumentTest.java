@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,6 +32,11 @@ class EnumerableListNullArgumentTest {
     private record NullCase(String member, String parameter, Consumer<EnumerableList<String>> call) {}
 
     private static final Function<String, String> NULL_KEY = null;
+    private static final Collection<String> NULL_VALUES = null;
+    private static final Function<String, Integer> NULL_NUMBER_KEY = null;
+    private static final Integer NULL_BOUND = null;
+    private static final Class<String> NULL_TYPE = null;
+    private static final Class<?>[] NULL_TYPES = null;
     private static final Function<String, CharSequence> NULL_TEXT = null;
     private static final Comparator<String> NULL_ORDER = null;
     private static final Predicate<String> NULL_TEST = null;
@@ -70,6 +76,44 @@ class EnumerableListNullArgumentTest {
     private static final List<NullCase> TRANSFORM_CASES = asList(
             new NullCase("filter(test)", "test", list -> list.filter(NULL_TEST)),
             new NullCase("reject(test)", "test", list -> list.reject(NULL_TEST)),
+            new NullCase("where(key, value)", "key", list -> list.where(NULL_KEY, "a")),
+            new NullCase("where(key, null)", "key", list -> list.where(NULL_KEY, null)),
+            new NullCase("whereNull(key)", "key", list -> list.whereNull(NULL_KEY)),
+            new NullCase("whereNotNull(key)", "key", list -> list.whereNotNull(NULL_KEY)),
+            new NullCase("whereIn(key, values)", "key",
+                    list -> list.whereIn(NULL_KEY, asList("a"))),
+            new NullCase("whereIn(key, null)", "values",
+                    list -> list.whereIn(s -> s, NULL_VALUES)),
+            new NullCase("whereNotIn(key, values)", "key",
+                    list -> list.whereNotIn(NULL_KEY, asList("a"))),
+            new NullCase("whereNotIn(key, null)", "values",
+                    list -> list.whereNotIn(s -> s, NULL_VALUES)),
+            new NullCase("whereBetween(null, from, to)", "key",
+                    list -> list.whereBetween(NULL_NUMBER_KEY, 1, 2)),
+            new NullCase("whereBetween(null, null, to)", "key",
+                    list -> list.whereBetween(NULL_NUMBER_KEY, NULL_BOUND, 2)),
+            new NullCase("whereBetween(key, null, to)", "from",
+                    list -> list.whereBetween(String::length, NULL_BOUND, 2)),
+            new NullCase("whereBetween(key, null, null)", "from",
+                    list -> list.whereBetween(String::length, NULL_BOUND, NULL_BOUND)),
+            new NullCase("whereBetween(key, from, null)", "to",
+                    list -> list.whereBetween(String::length, 1, NULL_BOUND)),
+            new NullCase("whereNotBetween(null, from, to)", "key",
+                    list -> list.whereNotBetween(NULL_NUMBER_KEY, 1, 2)),
+            new NullCase("whereNotBetween(null, null, to)", "key",
+                    list -> list.whereNotBetween(NULL_NUMBER_KEY, NULL_BOUND, 2)),
+            new NullCase("whereNotBetween(key, null, to)", "from",
+                    list -> list.whereNotBetween(String::length, NULL_BOUND, 2)),
+            new NullCase("whereNotBetween(key, null, null)", "from",
+                    list -> list.whereNotBetween(String::length, NULL_BOUND, NULL_BOUND)),
+            new NullCase("whereNotBetween(key, from, null)", "to",
+                    list -> list.whereNotBetween(String::length, 1, NULL_BOUND)),
+            new NullCase("whereInstanceOf(null type)", "type",
+                    list -> list.whereInstanceOf(NULL_TYPE)),
+            new NullCase("whereInstanceOf(null types)", "types",
+                    list -> list.whereInstanceOf(NULL_TYPES)),
+            new NullCase("whereInstanceOf(types with a null)", "types",
+                    list -> list.whereInstanceOf(String.class, null)),
             new NullCase("map(mapper)", "mapper", list -> list.map(NULL_MAPPER)),
             new NullCase("flatMap(mapper)", "mapper", list -> list.flatMap(NULL_EXPANDER)),
             new NullCase("each(action)", "action", list -> list.each(NULL_ACTION)),

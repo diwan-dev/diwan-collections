@@ -23,14 +23,20 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListApiGrowthTest {
 
-    private static final List<String> NEW_NAMES = Arrays.asList(
-            "sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
-            "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin");
+    private static final List<String> WHERE_NAMES = Arrays.asList(
+            "where", "whereNull", "whereNotNull", "whereIn", "whereNotIn",
+            "whereBetween", "whereNotBetween", "whereInstanceOf");
+
+    private static final List<String> NEW_NAMES = Stream.concat(
+            Stream.of("sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
+                    "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin"),
+            WHERE_NAMES.stream()).collect(Collectors.toUnmodifiableList());
 
     private static final List<String> SLICING_NAMES = Arrays.asList(
             "take", "skip", "slice", "nth", "forPage", "takeUntil", "takeWhile",
@@ -47,12 +53,12 @@ class EnumerableListApiGrowthTest {
             "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
 
     private static final List<String> TWO_OVERLOAD_NAMES = Arrays.asList(
-            "sumDecimal", "mode", "percentageDecimal");
+            "sumDecimal", "mode", "percentageDecimal", "whereNotNull", "whereInstanceOf");
 
     private static final List<String> SLICING_TWO_OVERLOAD_NAMES = Arrays.asList(
             "slice", "nth", "sliding");
 
-    private static final int NEW_DECLARATION_COUNT = 17;
+    private static final int NEW_DECLARATION_COUNT = 27;
 
     private static final List<String> KEYED_NAMES = Arrays.asList(
             "flip", "mapWithKeys", "keyBy", "groupBy", "countBy");
@@ -70,7 +76,7 @@ class EnumerableListApiGrowthTest {
             "when", "unless", "reversed", "chunkBy", "takeLast",
             "average", "avgDecimal", "sumOrFail", "avgOrFail", "minOrFail", "maxOrFail",
             "minUsing", "maxUsing", "reduceWithKeys", "reduceSpread", "reduceInto",
-            "sumInt", "summarize", "some");
+            "sumInt", "summarize", "some", "whereStrict", "whereInStrict", "whereNotInStrict");
 
     private static final Set<String> STATIC_FACTORY_NAMES = new TreeSet<>(Arrays.asList(
             "of", "empty", "make", "times", "range", "adopt", "wrap"));
@@ -200,7 +206,7 @@ class EnumerableListApiGrowthTest {
     }
 
     @Test
-    void newNamesDeclareSeventeenMembersInTotal() {
+    void newNamesDeclareEveryOverloadInTotal() {
         int total = 0;
         for (String name : NEW_NAMES) {
             total += declaredNamed(EnumerableList.class, name).size();
@@ -505,6 +511,14 @@ class EnumerableListApiGrowthTest {
         for (String name : KEYED_NAMES_NEW_TO_ENUMERABLE) {
             assertTrue(declaredNamed(Enumerable.class, name).isEmpty(),
                     name + " is declared on Enumerable");
+        }
+    }
+
+    @Test
+    void enumerableMapDeclaresNoneOfTheWhereNames() {
+        for (String name : WHERE_NAMES) {
+            assertTrue(declaredNamed(EnumerableMap.class, name).isEmpty(),
+                    name + " is declared on EnumerableMap");
         }
     }
 

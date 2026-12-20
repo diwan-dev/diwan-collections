@@ -1,13 +1,15 @@
 // --- about start ---
 // desc: The public list API: factories, lookups and every list operation as default members;
 //   the loops live in the List* helpers.
-// outline: factories, lookups, sort and set, transform, text, JSON
+// outline: factories, lookups, sort and set, transform, where, whereNull, whereNotNull, whereIn,
+//   whereNotIn, whereBetween, whereNotBetween, whereInstanceOf, text, JSON
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.ConcurrentModificationException;
@@ -43,6 +45,7 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallExce
 import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSumOverflowException;
 import org.aristonis.diwan.collection.internal.CollectionJson;
+import org.aristonis.diwan.collection.internal.KeyPredicates;
 import org.aristonis.diwan.collection.internal.ListAggregates;
 import org.aristonis.diwan.collection.internal.ListChunking;
 import org.aristonis.diwan.collection.internal.ListCombining;
@@ -863,6 +866,255 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      */
     default EnumerableList<T> reject(Predicate<? super T> test) {
         return ListReshaping.reject(this, test);
+    }
+
+    /**
+     * Keeps the elements whose key equals a value.
+     *
+     * <p>The key of each element is compared with the value by {@link Objects#equals(Object,
+     * Object)}, so values of different types never match: an {@link Integer} {@code 5} does not
+     * equal a {@link Long} {@code 5L}. A {@code null} value keeps the elements whose key is
+     * {@code null}. The elements stay in their original order, and a {@code null} element is
+     * passed to the key function like any other.
+     *
+     * <p>This is {@link #filter(Predicate)} with the test built from the key and the value, so on
+     * a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @param value the value the key must equal, or {@code null} to match a {@code null} key
+     * @return a new read-only list of the matching elements, in the original order
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> where(Function<? super T, ?> key, Object value) {
+        return filter(KeyPredicates.<T>equalTo(key, value));
+    }
+
+    /**
+     * Keeps the elements whose key is {@code null}.
+     *
+     * <p>Only {@code null} counts: {@code 0}, an empty text, {@code false} and an empty list are
+     * not {@code null}. The elements stay in their original order, and a {@code null} element is
+     * passed to the key function like any other.
+     *
+     * <p>This is {@link #filter(Predicate)} with the test built from the key, so on a subclass of
+     * {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @return a new read-only list of the elements with a {@code null} key, in the original order
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereNull(Function<? super T, ?> key) {
+        return filter(KeyPredicates.<T>isNull(key));
+    }
+
+    /**
+     * Drops the {@code null} elements.
+     *
+     * <p>Only {@code null} counts: {@code 0}, an empty text, {@code false} and an empty list are
+     * kept. The elements stay in their original order.
+     *
+     * <p>This is {@link #filter(Predicate)}, so on a subclass of
+     * {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @return a new read-only list of the elements that are not {@code null}, in the original
+     *     order
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereNotNull() {
+        return filter(Objects::nonNull);
+    }
+
+    /**
+     * Keeps the elements whose key is not {@code null}.
+     *
+     * <p>This is the exact complement of {@link #whereNull(Function)} for the same key function:
+     * every element lands in one of the two. {@code 0}, an empty text, {@code false} and an empty
+     * list are not {@code null}, so they are kept. A {@code null} element is passed to the key
+     * function like any other.
+     *
+     * <p>This is {@link #reject(Predicate)} with the test of {@link #whereNull(Function)}, so on a
+     * subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @return a new read-only list of the elements with a key that is not {@code null}, in the
+     *     original order
+     * @throws NullPointerException if {@code key} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereNotNull(Function<? super T, ?> key) {
+        return reject(KeyPredicates.<T>isNull(key));
+    }
+
+    /**
+     * Keeps the elements whose key is one of the given values.
+     *
+     * <p>The key of each element is compared with the values by {@code equals}, so values of
+     * different types never match: an {@link Integer} {@code 5} is not in {@code [5L]}. A
+     * {@code null} in the values matches an element whose key is {@code null}. The values are
+     * copied when this method is called, so a later change to the caller's collection does not
+     * change the result; a values element whose {@code hashCode} changes after the call gives an
+     * unspecified result. Matching uses only {@code equals} and {@code hashCode}; the rule of the
+     * given collection, such as a sorted set's comparator or an identity set, is not used. The
+     * elements stay in their original order, and a {@code null} element
+     * is passed to the key function like any other.
+     *
+     * <p>This is {@link #filter(Predicate)} with the test built from the key and the values, so
+     * on a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @param values the values the key may equal; may hold {@code null}
+     * @return a new read-only list of the matching elements, in the original order
+     * @throws NullPointerException if {@code key} or {@code values} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereIn(Function<? super T, ?> key, Collection<?> values) {
+        return filter(KeyPredicates.<T>in(key, values));
+    }
+
+    /**
+     * Keeps the elements whose key is not one of the given values.
+     *
+     * <p>This is the exact complement of {@link #whereIn(Function, Collection)} for the same key
+     * function and values: every element lands in one of the two, so an element whose key is
+     * {@code null} is kept unless the values hold {@code null}. The values are compared by
+     * {@code equals} and copied when this method is called, so a later change to the caller's
+     * collection does not change the result; a values element whose {@code hashCode} changes after
+     * the call gives an unspecified result. Matching uses only {@code equals} and
+     * {@code hashCode}; the rule of the given collection, such as a sorted set's comparator or an
+     * identity set, is not used.
+     *
+     * <p>This is {@link #reject(Predicate)} with the test of
+     * {@link #whereIn(Function, Collection)}, so on a subclass of
+     * {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @param values the values the key must not equal; may hold {@code null}
+     * @return a new read-only list of the other elements, in the original order
+     * @throws NullPointerException if {@code key} or {@code values} is {@code null}
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereNotIn(Function<? super T, ?> key, Collection<?> values) {
+        return reject(KeyPredicates.<T>in(key, values));
+    }
+
+    /**
+     * Keeps the elements whose key lies between two bounds, both included.
+     *
+     * <p>The key result {@code r} is between when {@code r.compareTo(from) >= 0} and
+     * {@code r.compareTo(to) <= 0}; the range is inclusive and compared with
+     * {@code compareTo} of the key result, never of a bound, and {@code to} is not compared when
+     * {@code r} is below {@code from}. An element whose key is {@code null} is never between, so
+     * it is dropped. If {@code from} is greater than {@code to} nothing is between. A
+     * {@link String} key compares by {@link String#compareTo(String)}, so {@code "10"} is between
+     * {@code "1"} and {@code "5"} and {@code "9"} is not. An exception from {@code compareTo},
+     * such as a {@link ClassCastException} from a key of another type than the bounds, reaches
+     * the caller unchanged. The {@code compareTo} of the key must be a consistent order, or the
+     * result is unspecified. The elements stay in their original order, and a {@code null}
+     * element is passed to the key function like any other.
+     *
+     * <p>This is {@link #filter(Predicate)} with the test built from the key and the bounds, so
+     * on a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @param from the lowest key that is kept, included
+     * @param to the highest key that is kept, included
+     * @param <C> the key type, comparable with itself or a supertype
+     * @return a new read-only list of the elements whose key is between, in the original order
+     * @throws NullPointerException if {@code key}, {@code from} or {@code to} is {@code null};
+     *     the message names the first of them in that order, checked before any element is read
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default <C extends Comparable<? super C>> EnumerableList<T> whereBetween(
+            Function<? super T, ? extends C> key, C from, C to) {
+        return filter(KeyPredicates.<T, C>between(key, from, to));
+    }
+
+    /**
+     * Keeps the elements whose key does not lie between two bounds.
+     *
+     * <p>This keeps exactly the elements that {@link #whereBetween(Function, Comparable,
+     * Comparable)} drops for the same key function and bounds, so an element whose key is
+     * {@code null} is kept, and if {@code from} is greater than {@code to} every element is
+     * kept. The bounds are included in the range, so a key equal to {@code from} or to
+     * {@code to} is dropped. Only the key result is asked to compare, and its {@code compareTo}
+     * must be a consistent order, or the result is unspecified.
+     *
+     * <p>This is {@link #reject(Predicate)} with the test of
+     * {@link #whereBetween(Function, Comparable, Comparable)}, so on a subclass of
+     * {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param key the function that gives the key of an element
+     * @param from the lowest key that is dropped, included
+     * @param to the highest key that is dropped, included
+     * @param <C> the key type, comparable with itself or a supertype
+     * @return a new read-only list of the other elements, in the original order
+     * @throws NullPointerException if {@code key}, {@code from} or {@code to} is {@code null};
+     *     the message names the first of them in that order, checked before any element is read
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default <C extends Comparable<? super C>> EnumerableList<T> whereNotBetween(
+            Function<? super T, ? extends C> key, C from, C to) {
+        return reject(KeyPredicates.<T, C>between(key, from, to));
+    }
+
+    /**
+     * Keeps the elements that are instances of a class, as a list of that class.
+     *
+     * <p>The result is a plain read-only {@link EnumerableList} of {@code R}, whatever the
+     * subclass: {@link AbstractEnumerableList#newList(List)} is not called, because the element
+     * type changes. The elements are the same instances, in the original order. A {@code null}
+     * element is dropped, and a primitive class such as {@code int.class} matches nothing; use
+     * {@code Integer.class}. A subclass or an implementation of the class matches. A
+     * {@code Class<?>} variable binds to this form, not to
+     * {@link #whereInstanceOf(Class[])}. A bare {@code null} argument matches both overloads and
+     * does not compile; cast it to choose one.
+     *
+     * @param type the class an element must be an instance of
+     * @param <R> the result element type
+     * @return a new read-only list of the matching elements as {@code R}, in the original order
+     * @throws NullPointerException if {@code type} is {@code null}; the message is {@code type}
+     */
+    default <R> EnumerableList<R> whereInstanceOf(Class<R> type) {
+        return ListReshaping.ofType(this, type);
+    }
+
+    /**
+     * Keeps the elements that are instances of any of the given classes.
+     *
+     * <p>The elements are the same instances, in the original order, with no duplicates for
+     * overlapping classes. The result keeps the element type {@code T} and, on a subclass of
+     * {@link AbstractEnumerableList}, is built by {@link AbstractEnumerableList#newList(List)}
+     * like {@link #filter(Predicate)}. A call with no classes gives an empty result. A
+     * {@code null} element is dropped, and a primitive class such as {@code int.class} matches
+     * nothing. The array is copied when this is called.
+     *
+     * @param types the classes an element may be an instance of
+     * @return a new read-only list of the matching elements, in the original order
+     * @throws NullPointerException if {@code types} or one of its elements is {@code null}; the
+     *     message is {@code types}, and the check runs before any element is read
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> whereInstanceOf(Class<?>... types) {
+        return filter(KeyPredicates.<T>instanceOfAny(types));
     }
 
     /**

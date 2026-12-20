@@ -21,7 +21,9 @@ class LazyEnumerableJavadocTest {
     private static final String READ_RULE = "Read rule:";
     private static final List<String> STEPS = List.of("filter", "reject", "map", "flatMap",
             "tapEach", "concat", "take", "skip", "takeWhile", "takeUntil", "skipWhile",
-            "skipUntil", "zip", "chunk", "sliding", "chunkWhile");
+            "skipUntil", "zip", "chunk", "sliding", "chunkWhile", "where", "whereNull",
+            "whereNotNull", "whereIn", "whereNotIn", "whereBetween", "whereNotBetween",
+            "whereInstanceOf");
     private static final List<String> TERMINALS = List.of("findFirst", "firstOrFail", "sole",
             "containsWhere", "every", "search");
     private static final List<String> FOLDS = List.of("sum", "sumDouble", "sumDecimal", "avg",
