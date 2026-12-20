@@ -7,8 +7,8 @@ diwan-contracts.
 The public types sit in five packages:
 
 - `org.aristonis.diwan.collection`: `Enumerable<T>`, a read-only sequence; `EnumerableList<T>`, a
-  read-only `List` that is also an `Enumerable`; `EnumerableMap<K, V>`; `SortDirection`; and
-  `DiwanCollectionsException`, the abstract base of the library's errors, with its code enum
+  read-only `List` that is also an `Enumerable`; `EnumerableMap<K, V>`; `LazyEnumerable<T>`, a lazy
+  view of an `Enumerable`; `SortDirection`; and `DiwanCollectionsException`, the abstract base of the library's errors, with its code enum
   `DiwanCollectionsErrorCode`.
 - `org.aristonis.diwan.collection.exception`: one exception class for each error code, such as
   `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsRangeTooLargeException`.
@@ -64,27 +64,100 @@ Rules for `Enumerable`:
 
 ### EnumerableMap
 
-`EnumerableMap<K, V>` is a read-only `Map`. `groupBy` and `mapWithKeys` return one, and its keys
-keep the order in which they were first seen.
+`EnumerableMap<K, V>` is a read-only `Map` that keeps the order of its entries. `groupBy` and
+`mapWithKeys` return one, and its keys keep the order in which they were first seen.
 
 ```java
+import java.util.List;
+import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.EnumerableMap;
+
+EnumerableList<String> names = EnumerableList.of(List.of("Ada", "Grace", "Alan"));
 EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::length);
 EnumerableList<String> fiveLetters = byLength.get(5); // [Grace]
 ```
 
+Factories: `EnumerableMap.of(map)` copies a map, `EnumerableMap.adopt(map)` reads from a map you hand
+over without copying it, and `EnumerableMap.empty()` makes an empty map. `values()` returns a new
+`EnumerableList` snapshot on each call, not a live view.
+
+Operations, each returning a new read-only map: `flip`, `sortKeys()`, `sortKeys(SortDirection)` and
+`sortKeys(Comparator)`, `only(keys)`, `except(keys)`, `mapWithKeys`, `keyBy`, `countBy`, `groupBy`,
+`mergeWith(other)` and `union(other)`.
+
+```java
+import java.util.Map;
+import org.aristonis.diwan.collection.EnumerableMap;
+
+EnumerableMap<String, Integer> a = EnumerableMap.of(Map.of("x", 1));
+EnumerableMap<String, Integer> b = EnumerableMap.of(Map.of("x", 2, "y", 3));
+EnumerableMap<String, Integer> other = a.mergeWith(b); // x=2, y=3: the other map wins
+EnumerableMap<String, Integer> mine = a.union(b);      // x=1, y=3: this map wins
+```
+
+- `mergeWith`: on a shared key the other map's value wins. It is not called `merge`, because
+  `Map.merge` is the JDK method that changes a map in place and throws on a read-only map.
+- `union`: on a shared key this map's value wins, and a stored `null` stays.
+- `sortKeys()` and `sortKeys(SortDirection)` throw `NULL_SORT_KEY` for a null key; with a
+  `Comparator` the comparator decides how a null key sorts.
+- A bare `sortKeys(null)` does not compile, because two overloads match; cast to the intended type.
+
 ### Lazy
 
 `lazy()` on any `Enumerable` returns a `LazyEnumerable`, a view that reads its source one element
-at a time. `eager()` reads it into an `EnumerableList`.
+at a time. Each step is recorded when you call it and runs only while a terminal operation reads
+the sequence. `eager()` reads the view into an `EnumerableList`.
+
+- Factories: `LazyEnumerable.from(Iterable)`, `range(from, to)`, `times(count, factory)` and
+  `empty()`.
+- Steps: `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `skip`, `takeWhile`,
+  `takeUntil`, `skipWhile`, `skipUntil`, `zip`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`, and
+  the `where` filters of the list. A negative count in `take` and `skip` gives the last `n` elements.
+- Terminals that stop early, at the element that decides the answer: `findFirst(test)`,
+  `firstOrFail`, `sole` (stops at the second match), `containsWhere`, `every` and `search`.
+- Terminals that read to the end: `sum`, `sumDouble`, `sumDecimal`, `avg`, `min`, `max`, `reduce`,
+  `implode` and `join`.
+
+```java
+import java.util.List;
+import org.aristonis.diwan.collection.LazyEnumerable;
+
+List<Integer> source = List.of(1, 2, 3, 4, 5, 6);
+List<Integer> firstTwoEven = LazyEnumerable.from(source)
+        .filter(n -> n % 2 == 0)
+        .map(n -> n * 10)
+        .take(2)
+        .eager();                                  // [20, 40]
+boolean found = LazyEnumerable.from(source).containsWhere(n -> n > 3); // true, stops at 4
+```
+
+- When the source is an `AutoCloseable` (a cursor, for example), the chain closes it once, when
+  the pass ends: at the end of the source, at an early stop, or when the source or a callback
+  throws. `keepOpen()` turns the automatic closing off for that chain.
+- A checked exception from `close()` becomes `SOURCE_CLOSE_FAILED`
+  (`DiwanCollectionsSourceCloseFailedException`) with the checked exception as its cause. When
+  another error is already in flight, the close failure is added to it as a suppressed exception.
+- The source is closed when the last needed element is pulled, so an element must not be a live
+  view over the source, such as a row object that reads from an open cursor. Copy what you need
+  inside a `map` step.
+- A view is not thread safe. It is as re-iterable as its source: each pass starts again over the
+  source, so a one-shot source fails on a second pass. A closed source needs `keepOpen()` or an
+  `eager()` copy for a second pass.
+- Building a view and adding steps read nothing. A null argument fails at once with
+  `NullPointerException`.
 
 ### Factories and access
 
-Factories: `empty`, `make`, `times`, `range`.
+Factories: `empty`, `make`, `times`, `range`, `of`, `adopt` and `wrap`. `of(list)` copies a list,
+`adopt(list)` reads from a list you hand over, and `wrap(value)` makes a one-element list, or an
+empty list for null.
 
 Access methods: `findFirst(Predicate)`, `findLast`, `lastWhere`, `firstOrFail`, `sole`,
 `containsWhere`, `doesntContainWhere`, `isNotEmpty`, `search`.
 
 ```java
+import org.aristonis.diwan.collection.EnumerableList;
+
 EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 String grace = names.sole(n -> n.startsWith("G"));          // "Grace"
 String first = names.firstOrFail(n -> n.length() > 3);      // "Grace"
@@ -129,6 +202,7 @@ String sentence = distinct.join(", ", " and ");                                 
 
 Transforming: `filter`, `reject`, `map` and `flatMap`. Side effects: `each`, `eachWhile` and
 `tap`. Pipelines: `pipe`, `applyWhen`, `applyUnless` and `applyWhenEmpty`. Combining: `concat`, `zip` and `pad`.
+Keyed results: `groupBy(key, value)`, `combine(values)` and `crossJoin(lists)`.
 `reverse` returns the items in reverse order. `shuffled()` and `shuffled(Random)` return them in random order. Where filters: `where(key, value)`, `whereNull(key)`,
 `whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`,
 `whereBetween(key, from, to)`, `whereNotBetween(key, from, to)`, `whereInstanceOf(Class<R>)` and
@@ -163,6 +237,15 @@ EnumerableList<String> padded = names.pad(-5, "-");
   shorter side.
 - `pad` takes a positive size to pad at the end and a negative size to pad at the start.
 - `map` and `pluck` are the same operation.
+- `groupBy(key, value)` groups the values that the `value` function gives by the `key` function.
+  Keys keep their first-seen order, and each group is a read-only list.
+- `combine(List<? extends V> values)` pairs each item of the list, as a key, with the value at the
+  same position, into a read-only map. A different size throws `SIZE_MISMATCH`. A later duplicate
+  key keeps its first position and takes the later value.
+- `crossJoin(List<? extends List<? extends T>> lists)` returns every combination as a read-only
+  row, with this list varying slowest. If any input is empty, the result is empty. A result of more
+  rows than a list can hold throws `PRODUCT_TOO_LARGE`. The rows are built in memory, so a few lists
+  of a few thousand items already need gigabytes.
 
 ### Slice, page and chunk
 
@@ -203,17 +286,42 @@ tests: `reduce` and `every`.
 - `reduce` needs an initial value. It returns the initial value unchanged for an empty list.
 - `every` is `true` when all elements pass, and `true` for an empty list.
 
+## JSON
+
+`EnumerableList` and `EnumerableMap` implement `Jsonable` from diwan-contracts. Each has
+`toJson()`, `toJson(JsonEncoder)`, `toPrettyJson()` and `toPrettyJson(JsonEncoder)`; a subclass of
+`AbstractEnumerableList` gets the same methods.
+
+```java
+import org.aristonis.diwan.collection.EnumerableList;
+
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace");
+String compact = names.toJson();        // ["Ada","Grace"]
+String pretty = names.toPrettyJson();   // two-space indentation
+```
+
+- `StrictJsonEncoder`, in `org.aristonis.diwan.collection.json`, is the encoder used when you pass
+  none. It writes only a closed set of values: `null`, `Jsonable`, `Arrayable`, a `Map` with
+  `String` keys, a `List`, `String`, `Boolean` and the number types `Byte`, `Short`, `Integer`,
+  `Long`, `BigInteger`, `BigDecimal`, `Float` and `Double`. Any other type fails.
+- It limits nesting depth to 512, and one instance is thread-safe and can be shared.
+- The slash is not escaped, so the text is not safe to place inside HTML or a script block without
+  more escaping.
+
 ## Path helpers
 
 `Arr` reads, writes and removes values in nested maps and lists by dot path. `Arr.get(root, path,
 fallback)` returns the value at the path, or the fallback when a segment is missing, and `Arr.set`
 returns a new tree with the value changed. `Arr.dataGet` reads with a `*` wildcard, which collects
 the value of the path from every item of a list. `Arr.dataFill` writes a value only where the path
-is missing, and `Arr.dataForget` removes the value at the path.
+is missing, and `Arr.dataForget` removes the value at the path. `Arr.has` tells whether a path (or
+every path of an `Iterable`) exists, `Arr.forget` returns a new tree without the value at a path,
+`Arr.dot` flattens a nested map into one level of dot-path keys, and `Arr.undot` does the reverse.
 
 ```java
 import java.util.List;
 import java.util.Map;
+import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.collection.path.Arr;
 
 Map<String, Object> config = Map.of("app", Map.of("name", "Diwan", "port", 8080));
@@ -239,9 +347,16 @@ Object names = Arr.dataGet(users, "*.name", null);        // [Ada, Grace]
 
 ## Errors
 
-Every error the package throws on purpose is a `DiwanCollectionsException`, so one catch covers
-them all. Its message starts with the code, for example
+Every error the package throws on purpose, except the JSON errors, is a
+`DiwanCollectionsException`, so one catch covers them all. The JSON writer throws the classes of
+diwan-contracts (`DiwanContractsJsonUnsupportedTypeException`, `DiwanContractsJsonKeyNotStringException`,
+`DiwanContractsJsonTooDeepException` and the like), all extending
+`DiwanContractsJsonEncodingException`; catch that class for them. The message of a package error starts with the code, for example
 `diwan.collections.ITEM_NOT_FOUND: No item was found.`
+
+A null argument throws `NullPointerException`, a change to a read-only list or map throws
+`UnsupportedOperationException`, and an index out of range throws `IndexOutOfBoundsException`.
+These stay plain JDK exceptions with no Diwan code.
 
 The twenty-one codes are in `DiwanCollectionsErrorCode`:
 
@@ -283,6 +398,10 @@ Every `Arr` error carries only the member name, positions or depths and class na
 carries a key, path text or a value.
 
 ```java
+import org.aristonis.diwan.collection.DiwanCollectionsException;
+import org.aristonis.diwan.collection.EnumerableList;
+
+EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 try {
     names.sole(n -> n.startsWith("A"));
 } catch (DiwanCollectionsException e) {
