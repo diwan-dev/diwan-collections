@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-report-issue
-description: Prepare and file a bug report against Diwan Collections. Use when a Diwan Collections call fails or behaves differently from the docs or the Javadoc, or the user asks to report an issue.
+description: Prepares and files a bug report against Diwan Collections. Use when a Diwan Collections call fails or behaves differently from the docs or the Javadoc, or the user asks to report an issue.
 ---
 
 # Report a Diwan Collections issue

@@ -3,6 +3,20 @@
 Read this when the task names `lazy()`, `LazyEnumerable`, `eager()`, `keepOpen()`, a database
 cursor, a very large or slow source, or `SOURCE_CLOSE_FAILED`.
 
+## Contents
+
+- Steps
+- The real API
+- Example
+- Re-reading
+- Closing rules
+- New steps and terminals: read rules
+- Negative counts
+- Throwable ends the pass
+- Not thread safe
+- Error codes
+- Pitfalls
+
 ## Steps
 
 1. Decide if you need a lazy view. Use one when the source is large, slow or endless, or when it
@@ -25,11 +39,16 @@ static <T> LazyEnumerable<T> empty()
 
 // Enumerable<T>: default LazyEnumerable<T> lazy()   (reads nothing)
 
-// the 17 steps (each returns LazyEnumerable): the 12 below, then zip, chunk, sliding, chunkWhile,
-// chunkBy
+// the steps (each returns LazyEnumerable): the 12 below, the where filters, then zip, chunk,
+// sliding, chunkWhile, chunkBy
 filter(Predicate)  reject(Predicate)  map(Function)  flatMap(Function)
 tapEach(Consumer)  concat(Iterable)   take(int)      skip(int)
 takeWhile(Predicate)  takeUntil(Predicate)  skipWhile(Predicate)  skipUntil(Predicate)
+// where filters, the same rules as on EnumerableList
+where(Function key, Object value)   whereNull(Function key)   whereNotNull()   whereNotNull(Function key)
+whereIn(Function key, Collection<?> values)   whereNotIn(Function key, Collection<?> values)
+whereBetween(Function key, C from, C to)   whereNotBetween(Function key, C from, C to)
+<R> LazyEnumerable<R> whereInstanceOf(Class<R> type)   whereInstanceOf(Class<?>... types)
 <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
         BiFunction<? super T, ? super U, ? extends R> combiner)      // pads the short side with null
 LazyEnumerable<EnumerableList<T>> chunk(int size)
