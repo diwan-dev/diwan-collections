@@ -1,6 +1,6 @@
 # Path helpers (Arr)
 
-Read this when the task reads or writes nested maps and lists by dot path: `Arr.get`, `getAs`, `has`, `set`, `forget`, `dot`, `undot`, `dataGet`, `dataSet`, `dataFill`, `dataForget` and `EnumerableList.wrap`.
+Read this when the task reads or writes nested maps and lists by dot path, or copies or guards a whole tree: `Arr.get`, `getAs`, `has`, `set`, `forget`, `dot`, `undot`, `dataGet`, `dataSet`, `dataFill`, `dataForget`, `deepCopy`, `deepUnmodifiable` and `EnumerableList.wrap`.
 
 ## Contents
 
@@ -50,6 +50,7 @@ empty segment (`a..b`, `.a`, `a.`) throws `PATH_MALFORMED`.
   library copied, or a read-only copy for a plain JDK map or list; a `null` root with nothing to write stays `null`.
 - `EnumerableList.wrap(value)` gives a one-element list, an empty list for `null`, and holds a
   `List` argument as one element (call `of` to spread it).
+- Whole tree: `Arr.deepCopy(map)` and `Arr.deepCopy(list)` return a new changeable tree (every map a `LinkedHashMap`, every list an `ArrayList`); `Arr.deepUnmodifiable(map)` and `Arr.deepUnmodifiable(list)` return a read-only cover over the source and copy nothing, so a later change to the source shows through. A read-only snapshot is `Arr.deepUnmodifiable(Arr.deepCopy(data))`.
 - Not offered: reading by getter, by array or by `Set`.
 
 Null versus missing: a stored `null` is a present value. `get` returns it (not the fallback) and
@@ -77,6 +78,15 @@ Arr.has(config, List.of("app.name", "tags.0"));     // true
 EnumerableMap<String, Object> updated = Arr.set(config, "app.port", 9090);
 Arr.get(config, "app.port", null);                  // 8080, the input is unchanged
 Arr.dataGet(users, "*.name", null);                 // [Ada, Grace]
+```
+
+Whole tree, with `config` from the example above:
+
+```java
+Map<String, Object> draft = Arr.deepCopy(config);     // changeable at every level
+draft.put("title", "Edited");
+Map<String, Object> snapshot = Arr.deepUnmodifiable(Arr.deepCopy(config));  // read-only
+snapshot.put("title", "Edited");                      // throws UnsupportedOperationException
 ```
 
 Kotlin (`get` returns `Any?`; pass the boxed class to `getAs`; do not pass a bare `null` as the
@@ -115,3 +125,10 @@ The full table, with context keys, is in SKILL.md.
   `PATH_VALUE_TYPE_MISMATCH`; an empty path or empty segment throws `PATH_MALFORMED`; an empty
   segment list throws `EMPTY_PATH`; a write through a scalar or stored `null` throws
   `PATH_SET_CONFLICT`.
+- Whole tree: `deepCopy` and `deepUnmodifiable` throw only `NullPointerException` for a null root. `Set`s
+  and arrays inside the tree are neither copied nor guarded, so they stay changeable. Keys are the
+  same objects and are not guarded either.
+- `deepUnmodifiable` copies nothing: do not change the source afterwards. Take a `deepCopy` first
+  when the snapshot must not follow later changes.
+- `EnumerableMap.of` and `EnumerableList.of` copy one level only; use `deepCopy` for nested maps and lists.
+- Nested reads of a cover give equal covers, not the same instance: compare them with `equals`, not `==`.

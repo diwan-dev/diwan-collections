@@ -317,6 +317,9 @@ the value of the path from every item of a list. `Arr.dataFill` writes a value o
 is missing, and `Arr.dataForget` removes the value at the path. `Arr.has` tells whether a path (or
 every path of an `Iterable`) exists, `Arr.forget` returns a new tree without the value at a path,
 `Arr.dot` flattens a nested map into one level of dot-path keys, and `Arr.undot` does the reverse.
+`Arr.deepCopy` copies a whole tree of maps and lists into changeable ones, and `Arr.deepUnmodifiable`
+puts a read-only cover over a tree without copying it; `Arr.deepUnmodifiable(Arr.deepCopy(data))` gives
+a read-only snapshot.
 
 ```java
 import java.util.List;

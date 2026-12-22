@@ -12,7 +12,7 @@ Skills:
 
 | Skill | Use it when |
 |---|---|
-| `diwan-collections-usage` | Adding the dependency, making a read-only list or keyed map, finding items, slicing and chunking, aggregates, dot paths (`Arr`), JSON, lazy views, custom lists, handling the library's error codes, using it from Kotlin. |
+| `diwan-collections-usage` | Adding the dependency, making a read-only list or keyed map, finding items, slicing and chunking, aggregates, dot paths and whole-tree copies (`Arr`), JSON, lazy views, custom lists, handling the library's error codes, using it from Kotlin. |
 | `diwan-collections-report-issue` | Filing a bug against Diwan Collections. |
 
 The skill names start with `diwan-collections-` so they sit next to the skills of other Diwan

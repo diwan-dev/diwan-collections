@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the public surface of Arr (sixteen static members), the non-public path helper
+// desc: Tests the public surface of Arr (twenty static members), the non-public path helper
 //   classes and the wrap member of EnumerableList.
 // outline: Arr shape, Arr members, helper classes, EnumerableList.wrap, path package types
 // --- about end ---
@@ -39,10 +39,11 @@ class ArrApiTest {
     private static final Pattern PUBLIC_TYPE = Pattern.compile(
             "^public\\s+(final\\s+|abstract\\s+)?(class|interface|enum)\\s+(\\w+)");
 
-    private static final int ARR_METHOD_COUNT = 16;
+    private static final int ARR_METHOD_COUNT = 20;
 
     private static final List<String> HELPER_NAMES = Arrays.asList(
-            "PathWalk", "PathWriting", "PathFlattening", "PathRemoval");
+            "PathWalk", "PathWriting", "PathFlattening", "PathRemoval",
+            "TreeCopying");
 
     private static List<Method> declaredMethods(Class<?> type) {
         return Arrays.stream(type.getDeclaredMethods())
@@ -115,7 +116,7 @@ class ArrApiTest {
     // Members
 
     @Test
-    void arrDeclaresExactlySixteenMethodsAndAllArePublicStatic() {
+    void arrDeclaresExactlyTwentyMethodsAndAllArePublicStatic() {
         List<Method> methods = declaredMethods(Arr.class);
 
         assertEquals(ARR_METHOD_COUNT, methods.size());
@@ -131,13 +132,14 @@ class ArrApiTest {
                 .map(Method::getName).collect(Collectors.toCollection(TreeSet::new));
 
         assertEquals(new TreeSet<>(Arrays.asList("get", "getAs", "has", "set", "forget", "dot",
-                "undot", "dataGet", "dataSet", "dataForget", "dataFill")), names);
+                "undot", "dataGet", "dataSet", "dataForget", "dataFill", "deepCopy",
+                "deepUnmodifiable")), names);
     }
 
     @Test
-    void hasAndEveryDataMemberEachHaveTwoOverloads() {
+    void hasDataAndWholeTreeMembersEachHaveTwoOverloads() {
         for (String name : Arrays.asList("has", "dataGet", "dataSet", "dataForget",
-                "dataFill")) {
+                "dataFill", "deepCopy", "deepUnmodifiable")) {
             assertEquals(2, declaredNamed(name).size(), name);
         }
     }
@@ -265,6 +267,19 @@ class ArrApiTest {
                 dataGet.getGenericParameterTypes()[1].getTypeName());
         assertEquals("java.util.List<java.lang.String>",
                 dataSet.getGenericParameterTypes()[1].getTypeName());
+    }
+
+    @Test
+    void deepCopyHasMapAndListOverloads() throws NoSuchMethodException {
+        assertSignature(declared("deepCopy", Map.class), Map.class, Map.class);
+        assertSignature(declared("deepCopy", List.class), List.class, List.class);
+    }
+
+    @Test
+    void deepUnmodifiableHasMapAndListOverloads() throws NoSuchMethodException {
+        assertSignature(declared("deepUnmodifiable", Map.class), EnumerableMap.class, Map.class);
+        assertSignature(declared("deepUnmodifiable", List.class), EnumerableList.class,
+                List.class);
     }
 
     @Test

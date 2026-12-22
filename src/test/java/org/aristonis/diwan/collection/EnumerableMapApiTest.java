@@ -306,7 +306,7 @@ class EnumerableMapApiTest {
     @Test
     void noMapClassImplementsSerializable() throws ClassNotFoundException {
         for (String name : Arrays.asList("ReadOnlyEnumerableMap", "CopiedEnumerableMap",
-                "AdoptedEnumerableMap")) {
+                "AdoptedEnumerableMap", "CoveredEnumerableMap")) {
             assertFalse(Serializable.class.isAssignableFrom(load(name)), name);
         }
     }

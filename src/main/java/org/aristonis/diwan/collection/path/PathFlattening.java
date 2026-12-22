@@ -19,6 +19,7 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsPathCycleExcepti
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathKeyNotSegmentException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathMalformedException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathSetConflictException;
+import org.aristonis.diwan.collection.internal.Covers;
 import org.aristonis.diwan.collection.internal.MapKeying;
 
 /** Flattens a nested map into dot keys and expands dot keys into a nested map. */
@@ -27,7 +28,10 @@ final class PathFlattening {
     private PathFlattening() {
     }
 
-    /** One node being flattened: its entries, its depth and the length of its key prefix. */
+    /**
+     * One node being flattened: the node under any cover, its entries, its depth and the length
+     * of its key prefix.
+     */
     private static final class Frame {
         private final Object node;
         private final Iterator<? extends Map.Entry<?, ?>> entries;
@@ -81,7 +85,7 @@ final class PathFlattening {
                 flat.put(key.toString(), value);
                 continue;
             }
-            if (onBranch.contains(value)) {
+            if (onBranch.contains(Covers.unwrap(value))) {
                 throw new DiwanCollectionsPathCycleException(PathGrammar.MEMBER_DOT, frame.depth);
             }
             key.append(PathGrammar.SEPARATOR);
@@ -123,9 +127,12 @@ final class PathFlattening {
 
     private static void push(Deque<Frame> stack, Set<Object> onBranch, Object node, int depth,
             int prefixLength) {
-        onBranch.add(node);
+        // Identity is the node under a cover; entries are read from the node as given, so an
+        // empty nested map or list kept as a leaf stays covered.
+        Object identity = Covers.unwrap(node);
+        onBranch.add(identity);
         stack.push(new Frame(
-                node, PathWalk.entriesOf(node).entrySet().iterator(), depth, prefixLength));
+                identity, PathWalk.entriesOf(node).entrySet().iterator(), depth, prefixLength));
     }
 
     private static String segmentOf(Map.Entry<?, ?> entry, int depth) {

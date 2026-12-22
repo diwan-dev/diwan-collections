@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Uses Diwan Collections in a Java, Kotlin or Android project. Use when adding org.aristonis:diwan-collections, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (groupBy, keyBy, countBy, flip, sortKeys, mergeWith, union), finding items (findFirst, firstOrFail, sole, where, whereIn, whereInstanceOf), slicing, chunking and paging (take, skip, chunk, sliding, forPage, chunkBy), combine and crossJoin, aggregates (sum, avg, median, min, max, mode, percentage, reduce), nested maps by dot path (Arr get, set, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), custom lists (newList, sameness, AbstractEnumerableList), JSON (toJson, toPrettyJson, StrictJsonEncoder), lazy views (lazy, LazyEnumerable, eager, keepOpen), or handling DiwanCollectionsException and its error codes.
+description: Uses Diwan Collections in a Java, Kotlin or Android project. Use when adding org.aristonis:diwan-collections, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (groupBy, keyBy, countBy, flip, sortKeys, mergeWith, union), finding items (findFirst, firstOrFail, sole, where, whereIn, whereInstanceOf), slicing, chunking and paging (take, skip, chunk, sliding, forPage, chunkBy), combine and crossJoin, aggregates (sum, avg, median, min, max, mode, percentage, reduce), nested maps by dot path (Arr get, set, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), copying or guarding a whole tree (Arr deepCopy, deepUnmodifiable), custom lists (newList, sameness, AbstractEnumerableList), JSON (toJson, toPrettyJson, StrictJsonEncoder), lazy views (lazy, LazyEnumerable, eager, keepOpen), or handling DiwanCollectionsException and its error codes.
 ---
 
 # Diwan Collections usage
@@ -12,7 +12,7 @@ Read this file first. Open a reference file only when the task matches its row.
 | File | Read it when |
 |---|---|
 | [`references/maps.md`](references/maps.md) | Making or using an `EnumerableMap` (`of`, `adopt`, `groupBy`, `keyBy`, `countBy`, `flip`, `sortKeys`, `mergeWith`, `union`, `only`, `except`), including from Kotlin. |
-| [`references/path.md`](references/path.md) | Reading or writing nested maps and lists by dot path (`Arr` get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, `EnumerableList.wrap`). |
+| [`references/path.md`](references/path.md) | Reading or writing nested maps and lists by dot path (`Arr` get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, `deepCopy`, `deepUnmodifiable`, `EnumerableList.wrap`), or copying or guarding a whole tree. |
 | [`references/aggregates.md`](references/aggregates.md) | Summing, averaging, counting shares or folding a list (`sum`, `sumDouble`, `sumDecimal`, `avg`, `median`, `min`, `max`, `mode`, `percentage`, `percentageDecimal`, `reduce`, `every`). |
 | [`references/hooks.md`](references/hooks.md) | Writing a custom `Enumerable` or `AbstractEnumerableList`, or shaping results with the `newList` and `sameness` hooks. |
 | [`references/json.md`](references/json.md) | Writing a list or map as JSON (`toJson`, `toPrettyJson`, `StrictJsonEncoder`) and its errors. |
@@ -94,7 +94,7 @@ Read this file first. Open a reference file only when the task matches its row.
 7. Need your own type? Implement `Enumerable<T>` (give it `iterator()`), or extend
    `AbstractEnumerableList<T>` and supply `get(int)` and `size()`. To change what its operations
    return or how they compare elements, override `newList` and `sameness`: read `references/hooks.md`.
-8. Nested maps and lists by dot path (`Arr`): read `references/path.md`.
+8. Nested maps and lists by dot path, or a whole tree copied or guarded (`Arr`): read `references/path.md`.
 9. JSON text from a list or map: read `references/json.md`.
 10. Large or cursor sources, read lazily: read `references/lazy.md`.
 

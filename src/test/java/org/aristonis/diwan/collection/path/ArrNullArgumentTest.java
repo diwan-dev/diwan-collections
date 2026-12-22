@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.aristonis.diwan.collection.DiwanCollectionsErrorCode;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathKeyNotSegmentException;
 import org.junit.jupiter.api.Test;
@@ -137,6 +138,26 @@ final class ArrNullArgumentTest {
                         DiwanCollectionsPathKeyNotSegmentException.class, () -> Arr.undot(root));
         assertEquals(DiwanCollectionsErrorCode.PATH_KEY_NOT_SEGMENT, error.errorCode());
         assertEquals("undot", error.context().get("member"));
+    }
+
+    @Test
+    void deepCopyRejectsNullMapRootByName() {
+        assertNullArgument(() -> Arr.deepCopy((Map<String, Object>) null), ROOT);
+    }
+
+    @Test
+    void deepCopyRejectsNullListRootByName() {
+        assertNullArgument(() -> Arr.deepCopy((List<Object>) null), ROOT);
+    }
+
+    @Test
+    void deepUnmodifiableRejectsNullMapRootByName() {
+        assertNullArgument(() -> Arr.deepUnmodifiable((Map<String, Object>) null), ROOT);
+    }
+
+    @Test
+    void deepUnmodifiableRejectsNullListRootByName() {
+        assertNullArgument(() -> Arr.deepUnmodifiable((List<Object>) null), ROOT);
     }
 
     @Test

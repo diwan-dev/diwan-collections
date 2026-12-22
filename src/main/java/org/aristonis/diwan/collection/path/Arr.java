@@ -1,8 +1,10 @@
 // --- about start ---
 // desc: The path helpers: read, write, remove, flatten and expand nested maps and lists by path,
-//     with one walk rule, strict path errors and writes that never change their input.
+//     with one walk rule, strict path errors and writes that never change their input; also
+//     copy or guard a whole tree.
 // outline: get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill (string path and
-//     segment list), dataForget (string path and segment list)
+//     segment list), dataForget (string path and segment list), deepCopy (map and list),
+//     deepUnmodifiable (map and list)
 // --- about end ---
 package org.aristonis.diwan.collection.path;
 
@@ -19,9 +21,11 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsPathKeyNotSegmen
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathMalformedException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathSetConflictException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsPathValueTypeMismatchException;
+import org.aristonis.diwan.collection.internal.Covers;
 
 /**
- * Reads, writes, removes, flattens and expands nested maps and lists by dot path.
+ * Reads, writes, removes, flattens and expands nested maps and lists by dot path, and copies or
+ * guards a whole tree of them.
  *
  * <p>The rules below hold for every member of this class.
  *
@@ -81,9 +85,20 @@ import org.aristonis.diwan.collection.exception.DiwanCollectionsPathValueTypeMis
  * of a result built from one is unspecified too.
  *
  * <p><b>Errors.</b> Every error that names a path carries the member name, positions or depths
- * and class names only, never a key or a value. Only {@link #dot} reads the whole tree: it
- * throws {@code PATH_KEY_NOT_SEGMENT} for a key that is null, not a String, empty or holds a
- * dot and {@code PATH_CYCLE} for a cycle, and deep nesting does not overflow the stack.
+ * and class names only, never a key or a value. {@link #dot} and {@code deepCopy} read the
+ * whole tree without overflowing the stack on deep nesting. {@code dot} also throws
+ * {@code PATH_KEY_NOT_SEGMENT} for a key that is null, not a String, empty or holds a dot and
+ * {@code PATH_CYCLE} for a cycle.
+ *
+ * <p><b>Whole tree.</b> {@code deepCopy} and {@code deepUnmodifiable} work on every map and list
+ * of a tree. Only a {@link Map} and a {@link List} are nodes; every other value, a
+ * {@link java.util.Set} and an array included, is a leaf that stays the same object and is
+ * neither copied nor guarded. Keys are the same objects too and are not guarded.
+ * {@code deepCopy} only copies and its result can be changed. {@code deepUnmodifiable} only
+ * guards: it copies no map or list. For a changeable tree that later changes to the data must
+ * not reach, copy it; for a read-only one, pass the copy to {@code deepUnmodifiable}. A tree
+ * that contains itself may overflow the stack in {@code hashCode}, {@code equals} and
+ * {@code toString}, as with the JDK collections.
  *
  * <p><b>Null arguments.</b> A {@code null} argument throws a {@link NullPointerException} named
  * by the parameter.
@@ -557,5 +572,80 @@ public final class Arr {
     public static Object dataForget(Object root, List<String> segments) {
         return PathRemoval.dataForget(
                 root, PathWalk.checked(segments, PathGrammar.MEMBER_DATA_FORGET));
+    }
+
+    /**
+     * Copies a map and every map and list below it.
+     *
+     * <p>Every map becomes a new {@link java.util.LinkedHashMap} and every list a new
+     * {@link java.util.ArrayList}, also a read-only one, so the result can be changed at every
+     * level. Keys are the same objects, and the iteration order, {@code null} values and empty
+     * maps and lists are kept. A map or list reached twice is one map or list in the copy, and
+     * one that contains itself gives a copy that contains itself. Each map and list is read once,
+     * with no recursion.
+     *
+     * <p>The copy compares keys by {@code equals}. A map keyed by identity, or by a comparator
+     * inconsistent with {@code equals}, is not supported: keys that are equal become one entry.
+     *
+     * @param <K> the key type
+     * @param root the map to copy, left unchanged
+     * @return a new changeable copy
+     * @throws NullPointerException if {@code root} is {@code null}
+     */
+    @SuppressWarnings("unchecked")
+    public static <K> Map<K, Object> deepCopy(Map<K, ?> root) {
+        Objects.requireNonNull(root, "root");
+        return (Map<K, Object>) TreeCopying.copy(root);
+    }
+
+    /**
+     * Copies a list and every map and list below it, by the rules of {@link #deepCopy(Map)}.
+     *
+     * @param root the list to copy, left unchanged
+     * @return a new changeable copy
+     * @throws NullPointerException if {@code root} is {@code null}
+     */
+    @SuppressWarnings("unchecked")
+    public static List<Object> deepCopy(List<?> root) {
+        Objects.requireNonNull(root, "root");
+        return (List<Object>) TreeCopying.copy(root);
+    }
+
+    /**
+     * Puts a read-only cover over a map that also guards every map and list value below it.
+     *
+     * <p>No map or list is copied and nothing is read by this call. A nested map or list is
+     * covered when it is read, so two reads of one key give equal covers that need not be the
+     * same instance. A later change to the source shows through, so do not change it afterwards.
+     * A result of this method, given again or met as a nested value, comes back as the same
+     * instance. A read-only map or list made by {@code of} or {@code adopt} is still covered,
+     * because it may hold changeable values.
+     *
+     * <p>A nested cover is a nested {@link EnumerableMap} or {@link EnumerableList}, so
+     * {@code toPrettyJson} writes it compact.
+     *
+     * @param <K> the key type
+     * @param root the map to guard, left unchanged
+     * @return a read-only map over {@code root}
+     * @throws NullPointerException if {@code root} is {@code null}
+     */
+    @SuppressWarnings("unchecked")
+    public static <K> EnumerableMap<K, Object> deepUnmodifiable(Map<K, ?> root) {
+        Objects.requireNonNull(root, "root");
+        return (EnumerableMap<K, Object>) Covers.cover(root);
+    }
+
+    /**
+     * Puts a read-only cover over a list that also guards every map and list value below it, by
+     * the rules of {@link #deepUnmodifiable(Map)}.
+     *
+     * @param root the list to guard, left unchanged
+     * @return a read-only list over {@code root}
+     * @throws NullPointerException if {@code root} is {@code null}
+     */
+    @SuppressWarnings("unchecked")
+    public static EnumerableList<Object> deepUnmodifiable(List<?> root) {
+        Objects.requireNonNull(root, "root");
+        return (EnumerableList<Object>) Covers.cover(root);
     }
 }

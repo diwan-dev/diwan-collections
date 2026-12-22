@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -64,7 +66,8 @@ final class ArrDotTest {
 
     @Test
     void dotFlattensListOfListsToDoubleIndexKeys() {
-        Map<String, Object> root = PathFixtures.map("a", PathFixtures.list(PathFixtures.list("x")));
+        Map<String, Object> root = PathFixtures.map(
+                "a", PathFixtures.list(PathFixtures.list("x")));
 
         Map<String, Object> result = Arr.dot(root);
 
@@ -255,6 +258,20 @@ final class ArrDotTest {
         assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
         assertEquals(ErrorKind.DATA, error.errorCode().kind());
         assertEquals("dot", error.context().get("member"));
+    }
+
+    @Test
+    void dotRejectsACycleSeenThroughAReadOnlyCover() {
+        Map<String, Object> root = PathFixtures.map();
+        root.put("self", root);
+        Map<String, Object> cover = Arr.deepUnmodifiable(root);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            DiwanCollectionsException error =
+                    assertThrows(DiwanCollectionsException.class, () -> Arr.dot(cover));
+
+            assertEquals(DiwanCollectionsErrorCode.PATH_CYCLE, error.errorCode());
+        });
     }
 
     @Test

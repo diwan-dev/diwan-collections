@@ -58,6 +58,8 @@ Map<String, ?> trimmed = Arr.forget(config, "db.port");           // a missing p
 Map<String, ?> flat = Arr.dot(config);                            // keys such as "db.host"
 Map<String, ?> nested = Arr.undot(flat);                          // splits every dot
 Object hosts = Arr.dataGet(servers, "*.host", null);              // * reads every element
+Map<String, Object> draft = Arr.deepCopy(config);                 // changeable copy of the whole tree
+Map<String, Object> snapshot = Arr.deepUnmodifiable(Arr.deepCopy(config));  // read-only snapshot
 EnumerableList<String> wrapped = EnumerableList.wrap(value);      // one element; null gives empty
 ```
 
@@ -173,6 +175,8 @@ Always:
   `PATH_SET_CONFLICT`.
 - Expect `Arr.dataForget` to remove the value at the last segment, and a later list element to
   shift down by one. A `*` in the middle removes from every entry; a `*` at the end removes nothing.
+- Do not change the source after `Arr.deepUnmodifiable`: the cover copies nothing, so a later change
+  shows through. Pass it an `Arr.deepCopy` when the source may change.
 - Expect a fill or a removal that changes nothing to return the root itself for a node the library
   copied, and a read-only copy for a plain JDK map or list.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the

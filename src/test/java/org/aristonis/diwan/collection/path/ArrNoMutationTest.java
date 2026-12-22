@@ -380,7 +380,7 @@ class ArrNoMutationTest {
     void utilityClassesDeclareNoNonFinalStaticField() {
         for (Class<?> type : new Class<?>[] {
             Arr.class, PathGrammar.class, PathWalk.class, PathWriting.class,
-            PathFlattening.class}) {
+            PathFlattening.class, TreeCopying.class}) {
             for (Field field : type.getDeclaredFields()) {
                 if (field.isSynthetic() || !Modifier.isStatic(field.getModifiers())) {
                     continue;
@@ -397,5 +397,6 @@ class ArrNoMutationTest {
         assertFalse(Modifier.isPublic(PathWalk.class.getModifiers()));
         assertFalse(Modifier.isPublic(PathWriting.class.getModifiers()));
         assertFalse(Modifier.isPublic(PathFlattening.class.getModifiers()));
+        assertFalse(Modifier.isPublic(TreeCopying.class.getModifiers()));
     }
 }

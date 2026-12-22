@@ -87,6 +87,9 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - For Kotlin callers: `Arr.dataGet(root, null, null)` does not compile (the two forms are
   ambiguous); pass a typed path. A lambda passed as a fallback is returned as it is and is never
   called.
+- `Arr.deepCopy` (a map or a list) returns a changeable copy of every map and list of a tree, and
+  `Arr.deepUnmodifiable` (a map or a list) puts a read-only cover over the tree without copying it,
+  so later source changes show through. Pass a copy to `deepUnmodifiable` to get both.
 
 - `StrictJsonEncoder`, in package `org.aristonis.diwan.collection.json`, a strict `JsonEncoder` from
   `diwan-contracts`. It has a closed value model, reports each failure with its own exception class
