@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 import org.aristonis.diwan.collection.EnumerableList;
 import org.aristonis.diwan.collection.EnumerableMap;
 import org.aristonis.diwan.collection.SortDirection;
@@ -147,7 +147,7 @@ public final class MapKeying {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(keys, "keys");
         HashSet<Object> listed = listedKeys(keys);
-        return select(source, listed::contains);
+        return select(source, (key, value) -> listed.contains(key));
     }
 
     /**
@@ -167,14 +167,34 @@ public final class MapKeying {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(keys, "keys");
         HashSet<Object> listed = listedKeys(keys);
-        return select(source, key -> !listed.contains(key));
+        return select(source, (key, value) -> !listed.contains(key));
+    }
+
+    /**
+     * Builds the read-only map of the source entries the test accepts.
+     *
+     * <p>The test runs once per entry, in source order, with the key first and the value
+     * second. The kept entries hold the same value objects as the source.
+     *
+     * @param source the map to filter
+     * @param test the condition on a key and its value
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new read-only map of the kept entries
+     * @throws NullPointerException if {@code source} or {@code test} is {@code null}
+     */
+    public static <K, V> EnumerableMap<K, V> filter(
+            Map<K, V> source, BiPredicate<? super K, ? super V> test) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(test, "test");
+        return select(source, test);
     }
 
     /**
      * Builds the read-only map of the pairs the mapper returns for each source entry.
      *
      * @param source the map to read
-     * @param mapper the function from a value and its key to the pairs to add
+     * @param mapper the function from a key and its value to the pairs to add
      * @param <K> the key type of the source
      * @param <V> the value type of the source
      * @param <K2> the key type of the result
@@ -185,12 +205,12 @@ public final class MapKeying {
      *     returns {@code null}
      */
     public static <K, V, K2, V2> EnumerableMap<K2, V2> mapWithKeys(Map<K, V> source,
-            BiFunction<? super V, ? super K, ? extends Map<? extends K2, ? extends V2>> mapper) {
+            BiFunction<? super K, ? super V, ? extends Map<? extends K2, ? extends V2>> mapper) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(mapper, "mapper");
         LinkedHashMap<K2, V2> fresh = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : source.entrySet()) {
-            writePairs(fresh, mapper.apply(entry.getValue(), entry.getKey()));
+            writePairs(fresh, mapper.apply(entry.getKey(), entry.getValue()));
         }
         return result(fresh);
     }
@@ -201,7 +221,7 @@ public final class MapKeying {
      * <p>A later equal key replaces the value and keeps the position of the first.
      *
      * @param source the map to read
-     * @param key the function from a value and its key to the new key
+     * @param key the function from a key and its value to the new key
      * @param <K> the key type of the source
      * @param <V> the value type of the source
      * @param <K2> the key type of the result
@@ -209,12 +229,12 @@ public final class MapKeying {
      * @throws NullPointerException if {@code source} or {@code key} is {@code null}
      */
     public static <K, V, K2> EnumerableMap<K2, V> keyBy(Map<K, V> source,
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(key, "key");
         LinkedHashMap<K2, V> fresh = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : source.entrySet()) {
-            fresh.put(key.apply(entry.getValue(), entry.getKey()), entry.getValue());
+            fresh.put(key.apply(entry.getKey(), entry.getValue()), entry.getValue());
         }
         return result(fresh);
     }
@@ -233,11 +253,11 @@ public final class MapKeying {
     /**
      * Builds the read-only map of how many entries the function computes for each key.
      *
-     * <p>The function runs once per entry, in order, with the value first and the key second.
+     * <p>The function runs once per entry, in order, with the key first and the value second.
      * Keys keep the order in which they are first seen, and a {@code null} key is counted.
      *
      * @param source the map to read
-     * @param key the function from a value and its key to the key to count
+     * @param key the function from a key and its value to the key to count
      * @param <K> the key type of the source
      * @param <V> the value type of the source
      * @param <K2> the key type of the result
@@ -245,12 +265,12 @@ public final class MapKeying {
      * @throws NullPointerException if {@code source} or {@code key} is {@code null}
      */
     public static <K, V, K2> EnumerableMap<K2, Long> countBy(Map<K, V> source,
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(key, "key");
         LinkedHashMap<K2, Long> fresh = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : source.entrySet()) {
-            tally(fresh, key.apply(entry.getValue(), entry.getKey()));
+            tally(fresh, key.apply(entry.getKey(), entry.getValue()));
         }
         return result(fresh);
     }
@@ -262,7 +282,7 @@ public final class MapKeying {
      * order. A {@code null} key is an ordinary key.
      *
      * @param source the map to group
-     * @param key the function from a value and its key to the group key
+     * @param key the function from a key and its value to the group key
      * @param <K> the key type of the source
      * @param <V> the value type of the source
      * @param <K2> the key type of the result
@@ -270,12 +290,12 @@ public final class MapKeying {
      * @throws NullPointerException if {@code source} or {@code key} is {@code null}
      */
     public static <K, V, K2> EnumerableMap<K2, EnumerableList<V>> groupBy(Map<K, V> source,
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(key, "key");
         LinkedHashMap<K2, ArrayList<V>> working = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : source.entrySet()) {
-            addToGroup(working, key.apply(entry.getValue(), entry.getKey()), entry.getValue());
+            addToGroup(working, key.apply(entry.getKey(), entry.getValue()), entry.getValue());
         }
         return groupsOf(working, null);
     }
@@ -355,11 +375,14 @@ public final class MapKeying {
         return listed;
     }
 
-    private static <K, V> EnumerableMap<K, V> select(Map<K, V> source, Predicate<Object> keep) {
+    private static <K, V> EnumerableMap<K, V> select(
+            Map<K, V> source, BiPredicate<? super K, ? super V> keep) {
         LinkedHashMap<K, V> fresh = new LinkedHashMap<>();
         for (Map.Entry<K, V> entry : source.entrySet()) {
-            if (keep.test(entry.getKey())) {
-                fresh.put(entry.getKey(), entry.getValue());
+            K key = entry.getKey();
+            V value = entry.getValue();
+            if (keep.test(key, value)) {
+                fresh.put(key, value);
             }
         }
         return result(fresh);

@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests EnumerableMap.mapWithKeys, which builds a new keyed map from each value and key.
+// desc: Tests EnumerableMap.mapWithKeys, which builds a new keyed map from each key and value.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -20,11 +20,11 @@ import org.junit.jupiter.api.Test;
 class EnumerableMapMapWithKeysTest {
 
     @Test
-    void buildsNewKeysFromValueAndKey() {
+    void buildsNewKeysFromKeyAndValue() {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
 
         EnumerableMap<String, Integer> result =
-                source.mapWithKeys((v, k) -> Collections.singletonMap(k + v, v * 10));
+                source.mapWithKeys((k, v) -> Collections.singletonMap(k + v, v * 10));
 
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put("a1", 10);
@@ -34,14 +34,14 @@ class EnumerableMapMapWithKeysTest {
     }
 
     @Test
-    void passesTheValueFirstAndTheKeySecond() {
+    void passesTheKeyFirstAndTheValueSecond() {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
         Counter counter = new Counter();
 
         source.mapWithKeys(counted(counter,
-                (Integer v, String k) -> Collections.singletonMap(k, v)));
+                (String k, Integer v) -> Collections.singletonMap(k, v)));
 
-        assertEquals(asList(1, "a", 2, "b"), counter.arguments);
+        assertEquals(asList("a", 1, "b", 2), counter.arguments);
     }
 
     @Test
@@ -49,7 +49,7 @@ class EnumerableMapMapWithKeysTest {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1));
 
         EnumerableMap<String, Integer> result =
-                source.mapWithKeys((v, k) -> mapOf("x", 1, "y", 2));
+                source.mapWithKeys((k, v) -> mapOf("x", 1, "y", 2));
 
         assertEquals(asList("x", "y"), List.copyOf(result.keySet()));
         assertEquals(asList(1, 2), List.copyOf(result.values()));
@@ -59,7 +59,7 @@ class EnumerableMapMapWithKeysTest {
     void addsNothingForAnEmptyReturnedMap() {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
 
-        EnumerableMap<String, Integer> result = source.mapWithKeys((v, k) ->
+        EnumerableMap<String, Integer> result = source.mapWithKeys((k, v) ->
                 v == 1 ? Collections.<String, Integer>emptyMap()
                         : Collections.singletonMap(k, v));
 
@@ -71,7 +71,7 @@ class EnumerableMapMapWithKeysTest {
         EnumerableMap<String, Integer> source =
                 EnumerableMap.of(mapOf("a", 1, "b", 2, "c", 3));
 
-        EnumerableMap<String, Integer> result = source.mapWithKeys((v, k) ->
+        EnumerableMap<String, Integer> result = source.mapWithKeys((k, v) ->
                 Collections.singletonMap(v == 2 ? "h" : "g", v));
 
         assertEquals(mapOf("g", 3, "h", 2), result);
@@ -83,7 +83,7 @@ class EnumerableMapMapWithKeysTest {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 5));
 
         EnumerableMap<Integer, String> result =
-                source.mapWithKeys((v, k) -> Collections.singletonMap(v, k));
+                source.mapWithKeys((k, v) -> Collections.singletonMap(v, k));
 
         assertEquals(mapOf(5, "a"), result);
         assertEquals(Integer.class, result.keySet().iterator().next().getClass());
@@ -93,7 +93,7 @@ class EnumerableMapMapWithKeysTest {
     void keepsANullKeyAndANullValueFromAReturnedMap() {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
 
-        EnumerableMap<String, String> result = source.mapWithKeys((v, k) ->
+        EnumerableMap<String, String> result = source.mapWithKeys((k, v) ->
                 v == 1 ? Collections.<String, String>singletonMap(null, "none")
                         : Collections.<String, String>singletonMap("b", null));
 
@@ -110,10 +110,10 @@ class EnumerableMapMapWithKeysTest {
         Counter counter = new Counter();
 
         source.mapWithKeys(counted(counter,
-                (Integer v, String k) -> Collections.singletonMap(k, v)));
+                (String k, Integer v) -> Collections.singletonMap(k, v)));
 
         assertEquals(3, counter.count);
-        assertEquals(asList(1, "a", 2, "b", 3, "c"), counter.arguments);
+        assertEquals(asList("a", 1, "b", 2, "c", 3), counter.arguments);
     }
 
     @Test
@@ -122,7 +122,7 @@ class EnumerableMapMapWithKeysTest {
         Counter counter = new Counter();
 
         EnumerableMap<String, Integer> result = source.mapWithKeys(counted(counter,
-                (Integer v, String k) -> Collections.singletonMap(k, v)));
+                (String k, Integer v) -> Collections.singletonMap(k, v)));
 
         assertEquals(0, counter.count);
         assertEquals(Collections.emptyMap(), result);
@@ -153,7 +153,7 @@ class EnumerableMapMapWithKeysTest {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
 
         DiwanCollectionsException error = assertThrows(DiwanCollectionsException.class,
-                () -> source.mapWithKeys((v, k) -> null));
+                () -> source.mapWithKeys((k, v) -> null));
 
         assertEquals(DiwanCollectionsErrorCode.NULL_CALLBACK_RESULT, error.errorCode());
         assertEquals(Map.of("member", "mapWithKeys", "argument", "mapper"), error.context());
@@ -167,17 +167,17 @@ class EnumerableMapMapWithKeysTest {
         Counter counter = new Counter();
 
         assertThrows(DiwanCollectionsException.class, () -> source.mapWithKeys(counted(counter,
-                (Integer v, String k) -> v == 2 ? null : Collections.singletonMap(k, v))));
+                (String k, Integer v) -> v == 2 ? null : Collections.singletonMap(k, v))));
 
         assertEquals(2, counter.count);
-        assertEquals(asList(1, "a", 2, "b"), counter.arguments);
+        assertEquals(asList("a", 1, "b", 2), counter.arguments);
     }
 
     @Test
     void leavesTheReceiverUnchanged() {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1, "b", 2));
 
-        source.mapWithKeys((v, k) -> Collections.singletonMap(k + k, v));
+        source.mapWithKeys((k, v) -> Collections.singletonMap(k + k, v));
 
         assertEquals(mapOf("a", 1, "b", 2), source);
     }
@@ -187,9 +187,20 @@ class EnumerableMapMapWithKeysTest {
         EnumerableMap<String, Integer> source = EnumerableMap.of(mapOf("a", 1));
 
         EnumerableMap<String, Integer> result =
-                source.mapWithKeys((v, k) -> Collections.singletonMap(k, v));
+                source.mapWithKeys((k, v) -> Collections.singletonMap(k, v));
 
         assertThrows(UnsupportedOperationException.class, () -> result.put("z", 9));
         assertSame(result, EnumerableMap.of(result));
+    }
+
+    @Test
+    void theKeyParameterReceivesTheKeyWhenKeysAndValuesShareAType() {
+        EnumerableMap<String, String> source =
+                EnumerableMap.of(mapOf("key-a", "value-1", "key-b", "value-2"));
+
+        EnumerableMap<String, String> result =
+                source.mapWithKeys((key, value) -> Collections.singletonMap(value, key));
+
+        assertEquals(mapOf("value-1", "key-a", "value-2", "key-b"), result);
     }
 }

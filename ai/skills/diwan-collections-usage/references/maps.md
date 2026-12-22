@@ -1,6 +1,6 @@
 # Keyed maps (EnumerableMap)
 
-Read this when the task makes or uses an `EnumerableMap<K, V>` (a read-only `Map`): `of`, `adopt`, `groupBy`, `keyBy`, `countBy`, `flip`, `sortKeys`, `mergeWith`, `union`, `only`, `except`.
+Read this when the task makes or uses an `EnumerableMap<K, V>` (a read-only `Map`): `of`, `adopt`, `groupBy`, `keyBy`, `countBy`, `filter`, `flip`, `sortKeys`, `mergeWith`, `union`, `only`, `except`.
 
 ## Contents
 
@@ -17,14 +17,20 @@ Make and use a keyed map, `EnumerableMap<K, V>` (a read-only `Map`):
   source), `EnumerableMap.adopt(map)` (a read-only view of a map you hand over, with no copy; do
   not change the map afterwards, and use `of` when you keep it) and `EnumerableMap.empty()`.
 - `values()` returns an `EnumerableList` snapshot, new on each call.
+- On an `EnumerableMap`, a function that takes a key and its value gets the key first, as in
+  `Map.forEach`: `(key, value)`.
 - Operations, each returning a new `EnumerableMap`: `flip()`, `sortKeys()`, `sortKeys(direction)`
   and `sortKeys(Comparator)` (every key is kept, ties keep this map's order, the comparator decides
   where a null key goes and must be consistent; a null comparator throws `NullPointerException`),
   `mergeWith(other)` (the other map wins on a shared key, its null too), `union(other)` (this map
   wins; a stored `null`, `0`, `""` or `false` stays), `only(keys)` and `except(keys)` (each takes
-  an `Iterable` of keys), `mapWithKeys((value, key) -> map)`, `keyBy((value, key) -> newKey)`,
-  `countBy((value, key) -> group)` and `groupBy((value, key) -> group)` (a map of
+  an `Iterable` of keys), `mapWithKeys((key, value) -> map)`, `keyBy((key, value) -> newKey)`,
+  `countBy((key, value) -> group)` and `groupBy((key, value) -> group)` (a map of
   `EnumerableList`). `mergeWith` and `union` read the other map once, at call time.
+- `EnumerableMap<K, V> filter(BiPredicate<? super K, ? super V> test)`: a new read-only map of the
+  entries the test accepts, in source order, with the same keys and value objects. Null keys and
+  values reach the test, the source is not changed, and a null test throws
+  `NullPointerException`.
 - The same keyed forms on a list: `flip()` (element to index), `keyBy(key)`, `countBy()`,
   `countBy(key)`, `mapWithKeys(mapper)` and `groupBy(key)`.
 
@@ -43,8 +49,9 @@ scores.except(Set.of("b"));                         // {a=1, c=3}
 scores.sortKeys(Comparator.nullsFirst(Comparator.reverseOrder()));  // {c=3, b=2, a=1}, a null key first
 scores.mergeWith(Map.of("b", 20, "d", 4));          // {a=1, b=20, c=3, d=4}, the other map wins
 scores.union(Map.of("a", 10, "d", 4));              // {a=1, b=2, c=3, d=4}, this map wins
-scores.groupBy((v, k) -> v % 2);                    // {1=[1, 3], 0=[2]}
-scores.keyBy((v, k) -> k + v);                      // {a1=1, b2=2, c3=3}
+scores.groupBy((key, value) -> value % 2);          // {1=[1, 3], 0=[2]}
+scores.keyBy((key, value) -> key + value);          // {a1=1, b2=2, c3=3}
+scores.filter((key, value) -> value > 1);           // {b=2, c=3}
 ```
 
 Kotlin (two-parameter lambdas work and every call resolves to the library):
@@ -58,9 +65,10 @@ val picked = m.only(listOf("a")) // {a=1}
 val rest = m.except(setOf("b")) // {a=1, c=3}
 
 val n = EnumerableMap.of(linkedMapOf("a" to 1, "b" to 2, "c" to 3))
-val rekeyed = n.keyBy { v, k -> k + v } // {a1=1, b2=2, c3=3}
-val grouped = n.groupBy { v, k -> v % 2 } // {1=[1, 3], 0=[2]}
-val counted = n.countBy { v, k -> v % 2 } // {1=2, 0=1}
+val rekeyed = n.keyBy { key, value -> key + value } // {a1=1, b2=2, c3=3}
+val grouped = n.groupBy { key, value -> value % 2 } // {1=[1, 3], 0=[2]}
+val counted = n.countBy { key, value -> value % 2 } // {1=2, 0=1}
+val large = n.filter { key, value -> value > 1 } // {b=2, c=3}, an EnumerableMap
 val values = n.values // [1, 2, 3], an EnumerableList snapshot
 for ((k, v) in n) println("$k=$v") // destructuring over the map works
 ```

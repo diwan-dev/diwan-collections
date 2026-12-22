@@ -1,7 +1,8 @@
 // --- about start ---
 // desc: The read-only map type of the library, with its factories and the snapshot values list.
 // outline: type contract; of, adopt and empty factories; values; flip; sortKeys by direction or
-//   comparator; mergeWith; union; only; except; mapWithKeys; keyBy; countBy; groupBy; JSON.
+//   comparator; mergeWith; union; only; except; filter; mapWithKeys; keyBy; countBy; groupBy;
+//   JSON.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullSortKeyException;
 import org.aristonis.diwan.collection.internal.AdoptedEnumerableMap;
@@ -288,15 +290,31 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
     }
 
     /**
+     * Returns a read-only map of the entries the test accepts, in source order.
+     *
+     * <p>The test is called once per entry, in order, with the key first and the value second.
+     * {@code null} keys and values are passed to it as ordinary entries. The result holds the
+     * same value objects as this map, not copies. This map is not changed, and it must not be
+     * changed during the call. An exception thrown by the test reaches the caller unchanged.
+     *
+     * @param test the condition on a key and its value
+     * @return a new read-only map of the kept entries in source order
+     * @throws NullPointerException if {@code test} is {@code null}
+     */
+    default EnumerableMap<K, V> filter(BiPredicate<? super K, ? super V> test) {
+        return MapKeying.filter(this, test);
+    }
+
+    /**
      * Returns a read-only map built from the pairs the mapper returns for each entry.
      *
-     * <p>The mapper is called once per entry, in order, with the value first and the key second.
+     * <p>The mapper is called once per entry, in order, with the key first and the value second.
      * Each returned map contributes its pairs in the order that map iterates, so a
      * {@code HashMap} result has an arbitrary order: use {@code Collections.singletonMap} or a
      * {@code LinkedHashMap} when the order matters. An empty returned map adds nothing. A later
      * equal key replaces the value and keeps its first position.
      *
-     * @param mapper the function from a value and its key to the pairs to add
+     * @param mapper the function from a key and its value to the pairs to add
      * @param <K2> the key type of the result
      * @param <V2> the value type of the result
      * @return a new read-only map of the collected pairs
@@ -305,60 +323,60 @@ public interface EnumerableMap<K, V> extends Map<K, V>, Jsonable {
      *     returns {@code null}
      */
     default <K2, V2> EnumerableMap<K2, V2> mapWithKeys(
-            BiFunction<? super V, ? super K, ? extends Map<? extends K2, ? extends V2>> mapper) {
+            BiFunction<? super K, ? super V, ? extends Map<? extends K2, ? extends V2>> mapper) {
         return MapKeying.mapWithKeys(this, mapper);
     }
 
     /**
      * Returns a read-only map keyed by the key the function computes for each entry.
      *
-     * <p>The function runs once per entry, in order, with the value first and the key second. A
+     * <p>The function runs once per entry, in order, with the key first and the value second. A
      * later equal key replaces the value and keeps the position of the first. A {@code null} key
      * returned by the function is kept as an ordinary key.
      *
-     * @param key the function from a value and its key to the new key
+     * @param key the function from a key and its value to the new key
      * @param <K2> the key type of the result
      * @return a new read-only map of the values under their new keys
      * @throws NullPointerException if {@code key} is {@code null}
      */
     default <K2> EnumerableMap<K2, V> keyBy(
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         return MapKeying.keyBy(this, key);
     }
 
     /**
      * Returns a read-only map of how many entries the function computes for each key.
      *
-     * <p>The function runs once per entry, in order, with the value first and the key second.
+     * <p>The function runs once per entry, in order, with the key first and the value second.
      * Keys keep the order in which they are first seen, and a {@code null} key returned by the
      * function is counted like any other key. Each count is a {@code Long}. A keyed map has no
      * {@code countBy()} without an argument: use {@code values().countBy()} to count equal
      * values.
      *
-     * @param key the function from a value and its key to the key to count
+     * @param key the function from a key and its value to the key to count
      * @param <K2> the key type of the result
      * @return a new read-only map from each computed key to its count
      * @throws NullPointerException if {@code key} is {@code null}
      */
     default <K2> EnumerableMap<K2, Long> countBy(
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         return MapKeying.countBy(this, key);
     }
 
     /**
      * Returns a read-only map from each computed key to the read-only list of its values.
      *
-     * <p>The function runs once per entry, in order, with the value first and the key second.
+     * <p>The function runs once per entry, in order, with the key first and the value second.
      * Keys keep the order in which they are first seen, and the values of a group keep receiver
      * order. A {@code null} key returned by the function is kept as an ordinary key.
      *
-     * @param key the function from a value and its key to the group key
+     * @param key the function from a key and its value to the group key
      * @param <K2> the key type of the result
      * @return a new read-only map from each computed key to its group
      * @throws NullPointerException if {@code key} is {@code null}
      */
     default <K2> EnumerableMap<K2, EnumerableList<V>> groupBy(
-            BiFunction<? super V, ? super K, ? extends K2> key) {
+            BiFunction<? super K, ? super V, ? extends K2> key) {
         return MapKeying.groupBy(this, key);
     }
 

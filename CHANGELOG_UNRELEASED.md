@@ -47,9 +47,10 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
   the last `n` items instead of throwing `IllegalArgumentException`.
 - `EnumerableMap<K, V>`, a read-only map that keeps the order of its entries, with `of` (copies),
-  `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and twelve default methods: `flip`,
-  `sortKeys` (three forms), `only`, `except`, `mapWithKeys`, `keyBy`, `groupBy`, `countBy`,
-  `mergeWith` and `union`.
+  `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and thirteen default methods: `flip`,
+  `sortKeys` (three forms), `only`, `except`, `filter`, `mapWithKeys`, `keyBy`, `groupBy`,
+  `countBy`, `mergeWith` and `union`. The functions of `filter`, `mapWithKeys`, `keyBy`, `groupBy`
+  and `countBy` take the key first and the value second, the same order as `Map.forEach`.
 - Six default methods on `EnumerableList` that build an `EnumerableMap`: `flip`, `mapWithKeys`,
   `keyBy`, `groupBy` and `countBy` (two forms).
 - `EnumerableMap.sortKeys(Comparator)` returns a read-only map ordered by key with a comparator.

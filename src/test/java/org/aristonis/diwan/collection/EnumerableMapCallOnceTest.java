@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests that keyed operations run each function once per element and read keys once.
-// outline: map functions, list functions, only and except key reads
+// outline: map functions, filter test, list functions, only and except key reads
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import org.aristonis.diwan.collection.MapFixtures.CountingIterable;
 import org.aristonis.diwan.collection.MapFixtures.Counter;
 import org.junit.jupiter.api.Test;
@@ -39,8 +40,8 @@ class EnumerableMapCallOnceTest {
     private static List<Object> mapArguments(int size) {
         List<Object> expected = new ArrayList<>();
         for (int i = 0; i < size; i++) {
-            expected.add("v" + i);
             expected.add(i);
+            expected.add("v" + i);
         }
         return expected;
     }
@@ -68,7 +69,7 @@ class EnumerableMapCallOnceTest {
         Counter counter = new Counter();
 
         mapOfSize(SIZE).mapWithKeys(MapFixtures.counted(counter,
-                (String v, Integer k) -> Collections.singletonMap(v, k)));
+                (Integer k, String v) -> Collections.singletonMap(v, k)));
 
         assertEquals(SIZE, counter.count);
     }
@@ -78,7 +79,7 @@ class EnumerableMapCallOnceTest {
         Counter counter = new Counter();
 
         mapOfSize(SIZE).mapWithKeys(MapFixtures.counted(counter,
-                (String v, Integer k) -> Collections.singletonMap(v, k)));
+                (Integer k, String v) -> Collections.singletonMap(v, k)));
 
         assertEquals(mapArguments(SIZE), counter.arguments);
     }
@@ -88,7 +89,7 @@ class EnumerableMapCallOnceTest {
         Counter counter = new Counter();
 
         mapOfSize(0).mapWithKeys(MapFixtures.counted(counter,
-                (String v, Integer k) -> Collections.singletonMap(v, k)));
+                (Integer k, String v) -> Collections.singletonMap(v, k)));
 
         assertEquals(0, counter.count);
     }
@@ -99,7 +100,7 @@ class EnumerableMapCallOnceTest {
     void keyByOnAMapRunsTheFunctionOncePerEntry() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).keyBy(MapFixtures.counted(counter, (String v, Integer k) -> v));
+        mapOfSize(SIZE).keyBy(MapFixtures.counted(counter, (Integer k, String v) -> v));
 
         assertEquals(SIZE, counter.count);
     }
@@ -108,7 +109,7 @@ class EnumerableMapCallOnceTest {
     void keyByOnAMapRunsTheFunctionInIterationOrder() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).keyBy(MapFixtures.counted(counter, (String v, Integer k) -> v));
+        mapOfSize(SIZE).keyBy(MapFixtures.counted(counter, (Integer k, String v) -> v));
 
         assertEquals(mapArguments(SIZE), counter.arguments);
     }
@@ -117,7 +118,7 @@ class EnumerableMapCallOnceTest {
     void keyByOnAnEmptyMapNeverRunsTheFunction() {
         Counter counter = new Counter();
 
-        mapOfSize(0).keyBy(MapFixtures.counted(counter, (String v, Integer k) -> v));
+        mapOfSize(0).keyBy(MapFixtures.counted(counter, (Integer k, String v) -> v));
 
         assertEquals(0, counter.count);
     }
@@ -128,7 +129,7 @@ class EnumerableMapCallOnceTest {
     void groupByOnAMapRunsTheFunctionOncePerEntry() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).groupBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(SIZE).groupBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
 
         assertEquals(SIZE, counter.count);
     }
@@ -137,7 +138,7 @@ class EnumerableMapCallOnceTest {
     void groupByOnAMapRunsTheFunctionInIterationOrder() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).groupBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(SIZE).groupBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
 
         assertEquals(mapArguments(SIZE), counter.arguments);
     }
@@ -146,7 +147,7 @@ class EnumerableMapCallOnceTest {
     void groupByOnAnEmptyMapNeverRunsTheFunction() {
         Counter counter = new Counter();
 
-        mapOfSize(0).groupBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(0).groupBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
 
         assertEquals(0, counter.count);
     }
@@ -157,7 +158,7 @@ class EnumerableMapCallOnceTest {
     void countByOnAMapRunsTheFunctionOncePerEntry() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).countBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(SIZE).countBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
 
         assertEquals(SIZE, counter.count);
     }
@@ -166,7 +167,7 @@ class EnumerableMapCallOnceTest {
     void countByOnAMapRunsTheFunctionInIterationOrder() {
         Counter counter = new Counter();
 
-        mapOfSize(SIZE).countBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(SIZE).countBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
 
         assertEquals(mapArguments(SIZE), counter.arguments);
     }
@@ -175,7 +176,32 @@ class EnumerableMapCallOnceTest {
     void countByOnAnEmptyMapNeverRunsTheFunction() {
         Counter counter = new Counter();
 
-        mapOfSize(0).countBy(MapFixtures.counted(counter, (String v, Integer k) -> k % 10));
+        mapOfSize(0).countBy(MapFixtures.counted(counter, (Integer k, String v) -> k % 10));
+
+        assertEquals(0, counter.count);
+    }
+
+    // keyed form: filter
+
+    @Test
+    void filterRunsTheTestOncePerEntryInIterationOrderWithTheKeyFirst() {
+        Counter counter = new Counter();
+        BiFunction<Integer, String, Boolean> everyOther =
+                MapFixtures.counted(counter, (Integer k, String v) -> k % 2 == 0);
+
+        mapOfSize(SIZE).filter(everyOther::apply);
+
+        assertEquals(SIZE, counter.count);
+        assertEquals(mapArguments(SIZE), counter.arguments);
+    }
+
+    @Test
+    void filterOnAnEmptyMapNeverRunsTheTest() {
+        Counter counter = new Counter();
+        BiFunction<Integer, String, Boolean> all =
+                MapFixtures.counted(counter, (Integer k, String v) -> true);
+
+        mapOfSize(0).filter(all::apply);
 
         assertEquals(0, counter.count);
     }

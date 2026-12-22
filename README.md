@@ -82,8 +82,9 @@ over without copying it, and `EnumerableMap.empty()` makes an empty map. `values
 `EnumerableList` snapshot on each call, not a live view.
 
 Operations, each returning a new read-only map: `flip`, `sortKeys()`, `sortKeys(SortDirection)` and
-`sortKeys(Comparator)`, `only(keys)`, `except(keys)`, `mapWithKeys`, `keyBy`, `countBy`, `groupBy`,
-`mergeWith(other)` and `union(other)`.
+`sortKeys(Comparator)`, `only(keys)`, `except(keys)`, `filter(test)`, `mapWithKeys`, `keyBy`,
+`countBy`, `groupBy`, `mergeWith(other)` and `union(other)`. On an `EnumerableMap`, a
+function that takes a key and its value gets the key first.
 
 ```java
 import java.util.Map;
@@ -93,6 +94,7 @@ EnumerableMap<String, Integer> a = EnumerableMap.of(Map.of("x", 1));
 EnumerableMap<String, Integer> b = EnumerableMap.of(Map.of("x", 2, "y", 3));
 EnumerableMap<String, Integer> other = a.mergeWith(b); // x=2, y=3: the other map wins
 EnumerableMap<String, Integer> mine = a.union(b);      // x=1, y=3: this map wins
+EnumerableMap<String, Integer> large = b.filter((key, value) -> value > 2); // y=3
 ```
 
 - `mergeWith`: on a shared key the other map's value wins. It is not called `merge`, because

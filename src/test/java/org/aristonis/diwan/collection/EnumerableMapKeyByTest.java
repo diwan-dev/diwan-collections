@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests the keyed EnumerableMap.keyBy: value and key arguments, duplicates, null keys.
+// desc: Tests the keyed EnumerableMap.keyBy: key and value arguments, duplicates, null keys.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -22,9 +22,9 @@ class EnumerableMapKeyByTest {
     }
 
     @Test
-    void keyByBuildsKeysFromValueAndKey() {
+    void keyByBuildsKeysFromKeyAndValue() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> keyFn = (value, key) -> key + value;
+        BiFunction<String, Integer, String> keyFn = (key, value) -> key + value;
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put("a1", 1);
         expected.put("b2", 2);
@@ -35,23 +35,23 @@ class EnumerableMapKeyByTest {
     }
 
     @Test
-    void keyByPassesValueThenKeyToTheFunction() {
+    void keyByPassesKeyThenValueToTheFunction() {
         EnumerableMap<String, Integer> source = twoValues();
         MapFixtures.Counter counter = new MapFixtures.Counter();
-        BiFunction<Integer, String, String> keyFn =
-                MapFixtures.counted(counter, (Integer value, String key) -> key + value);
+        BiFunction<String, Integer, String> keyFn =
+                MapFixtures.counted(counter, (String key, Integer value) -> key + value);
 
         source.keyBy(keyFn);
 
-        assertEquals(Arrays.asList(1, "a", 2, "b"), counter.arguments);
+        assertEquals(Arrays.asList("a", 1, "b", 2), counter.arguments);
     }
 
     @Test
     void keyByCallsTheFunctionOncePerEntry() {
         EnumerableMap<String, Integer> source = twoValues();
         MapFixtures.Counter counter = new MapFixtures.Counter();
-        BiFunction<Integer, String, String> keyFn =
-                MapFixtures.counted(counter, (Integer value, String key) -> key + value);
+        BiFunction<String, Integer, String> keyFn =
+                MapFixtures.counted(counter, (String key, Integer value) -> key + value);
 
         source.keyBy(keyFn);
 
@@ -61,7 +61,7 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByLaterDuplicateReplacesValueAndKeepsFirstPosition() {
         Map<String, Integer> source = MapFixtures.mapOf("a", 1, "b", 2, "c", 3);
-        BiFunction<Integer, String, String> keyFn = (value, key) -> value == 2 ? "j" : "k";
+        BiFunction<String, Integer, String> keyFn = (key, value) -> value == 2 ? "j" : "k";
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put("k", 3);
         expected.put("j", 2);
@@ -74,8 +74,8 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByKeepsANullKeyReturnedByTheFunction() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> keyFn =
-                (value, key) -> value == 1 ? null : "b" + value;
+        BiFunction<String, Integer, String> keyFn =
+                (key, value) -> value == 1 ? null : "b" + value;
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put(null, 1);
         expected.put("b2", 2);
@@ -89,8 +89,8 @@ class EnumerableMapKeyByTest {
     void keyByOnEmptyReceiverReturnsEmptyMapWithoutCallingTheFunction() {
         EnumerableMap<String, Integer> source = EnumerableMap.empty();
         MapFixtures.Counter counter = new MapFixtures.Counter();
-        BiFunction<Integer, String, String> keyFn =
-                MapFixtures.counted(counter, (Integer value, String key) -> key + value);
+        BiFunction<String, Integer, String> keyFn =
+                MapFixtures.counted(counter, (String key, Integer value) -> key + value);
 
         EnumerableMap<String, Integer> result = source.keyBy(keyFn);
 
@@ -101,7 +101,7 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByWithNullFunctionThrowsNullPointerExceptionNamingKey() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> nothing = null;
+        BiFunction<String, Integer, String> nothing = null;
 
         NullPointerException thrown =
                 assertThrows(NullPointerException.class, () -> source.keyBy(nothing));
@@ -112,7 +112,7 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByWithNullFunctionOnEmptyReceiverThrowsNullPointerExceptionNamingKey() {
         EnumerableMap<String, Integer> source = EnumerableMap.empty();
-        BiFunction<Integer, String, String> nothing = null;
+        BiFunction<String, Integer, String> nothing = null;
 
         NullPointerException thrown =
                 assertThrows(NullPointerException.class, () -> source.keyBy(nothing));
@@ -123,7 +123,7 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByLeavesTheReceiverUnchanged() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> keyFn = (value, key) -> key + value;
+        BiFunction<String, Integer, String> keyFn = (key, value) -> key + value;
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put("a", 1);
         expected.put("b", 2);
@@ -136,7 +136,7 @@ class EnumerableMapKeyByTest {
     @Test
     void keyByResultIsReadOnly() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> keyFn = (value, key) -> key + value;
+        BiFunction<String, Integer, String> keyFn = (key, value) -> key + value;
         EnumerableMap<String, Integer> result = source.keyBy(keyFn);
 
         assertThrows(UnsupportedOperationException.class, () -> result.put("z", 9));
@@ -145,9 +145,19 @@ class EnumerableMapKeyByTest {
     @Test
     void ofOnKeyByResultReturnsTheSameInstance() {
         EnumerableMap<String, Integer> source = twoValues();
-        BiFunction<Integer, String, String> keyFn = (value, key) -> key + value;
+        BiFunction<String, Integer, String> keyFn = (key, value) -> key + value;
         EnumerableMap<String, Integer> result = source.keyBy(keyFn);
 
         assertSame(result, EnumerableMap.of(result));
+    }
+
+    @Test
+    void keyByGivesTheKeyFirstWhenKeysAndValuesShareAType() {
+        EnumerableMap<String, String> source =
+                EnumerableMap.of(MapFixtures.<String, String>mapOf("key-a", "value-1"));
+
+        EnumerableMap<String, String> result = source.keyBy((key, value) -> key + "|" + value);
+
+        assertEquals(MapFixtures.<String, String>mapOf("key-a|value-1", "value-1"), result);
     }
 }

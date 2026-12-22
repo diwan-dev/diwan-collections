@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Tests the public surface of EnumerableMap and the internal map classes.
-// outline: type contract; declared public names and count of 20; sortKeys with three overloads;
+// outline: type contract; declared public names and count of 21; sortKeys with three overloads;
 //   signatures of factories, flip, sortKeys, mergeWith, union and keying methods; internal
 //   classes; change methods final and public.
 // --- about end ---
@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import org.aristonis.diwan.contracts.support.Jsonable;
 import org.junit.jupiter.api.Test;
@@ -110,20 +111,20 @@ class EnumerableMapApiTest {
     void declaredPublicMethodsAreExactlyTheDesignedSet() {
         Set<String> expected = new TreeSet<>(Arrays.asList(
                 "of", "adopt", "empty", "values", "flip", "sortKeys", "mergeWith", "union",
-                "only", "except", "mapWithKeys", "keyBy", "groupBy", "countBy", "toJson",
+                "only", "except", "filter", "mapWithKeys", "keyBy", "groupBy", "countBy", "toJson",
                 "toPrettyJson"));
 
         assertEquals(expected, publicDeclaredNames(EnumerableMap.class));
     }
 
     @Test
-    void declaredPublicMethodCountIsTwentyWithThreeOfSortKeysToJsonAndToPrettyJson() {
+    void declaredPublicMethodCountIsTwentyOneWithThreeOfSortKeysToJsonAndToPrettyJson() {
         long count = Arrays.stream(EnumerableMap.class.getDeclaredMethods())
                 .filter(method -> !method.isSynthetic())
                 .filter(method -> Modifier.isPublic(method.getModifiers()))
                 .count();
 
-        assertEquals(20, count);
+        assertEquals(21, count);
     }
 
     @Test
@@ -134,7 +135,7 @@ class EnumerableMapApiTest {
     @Test
     void everyOtherNamedMemberIsDeclaredOnce() {
         for (String name : Arrays.asList("of", "adopt", "empty", "values", "flip", "only",
-                "except", "mapWithKeys", "keyBy", "groupBy", "countBy")) {
+                "except", "filter", "mapWithKeys", "keyBy", "groupBy", "countBy")) {
             assertEquals(1, declaredNamed(EnumerableMap.class, name).size(), name);
         }
     }
@@ -222,6 +223,11 @@ class EnumerableMapApiTest {
     @Test
     void exceptTakesAnIterableAndReturnsEnumerableMap() {
         assertSignature(onlyDeclared("except"), EnumerableMap.class, Iterable.class);
+    }
+
+    @Test
+    void filterTakesABiPredicateAndReturnsEnumerableMap() {
+        assertSignature(onlyDeclared("filter"), EnumerableMap.class, BiPredicate.class);
     }
 
     @Test

@@ -64,7 +64,8 @@ EnumerableList<String> wrapped = EnumerableList.wrap(value);      // one element
 ```
 
 Keyed data is an `EnumerableMap<K, V>`, read-only like the list. Start from `EnumerableMap.of`,
-`adopt` or `empty`, and use the keyed operations on the map or the list:
+`adopt` or `empty`, and use the keyed operations on the map or the list. On an
+`EnumerableMap`, a function that takes a key and its value gets the key first:
 
 ```java
 EnumerableMap<String, Integer> lengths = EnumerableMap.of(sourceMap);   // read-only copy of any Map
@@ -73,6 +74,7 @@ EnumerableMap<String, Integer> none = EnumerableMap.empty();
 EnumerableMap<String, Integer> sorted = lengths.sortKeys();             // ordered by key
 EnumerableMap<String, Integer> some = lengths.only(List.of("Ada"));     // entries for these keys
 EnumerableMap<String, Integer> rest = lengths.except(List.of("Ada"));   // all but these keys
+EnumerableMap<String, Integer> big = lengths.filter((name, n) -> n > 3); // accepted entries
 EnumerableMap<Integer, String> swapped = lengths.flip();                // value becomes the key
 EnumerableMap<String, Integer> merged = lengths.mergeWith(updates);     // updates win on shared keys
 EnumerableMap<String, Integer> filled = lengths.union(defaults);        // lengths wins on shared keys
@@ -184,8 +186,8 @@ Always:
 - In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:
   `val (passed, failed) = names.partition { ... }`. `intersect` and `distinct` stay the stdlib
   extensions; use `intersection` and `unique` for the library.
-- In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` answer from the library and return an
-  `EnumerableList`; `reverse()` returns a new list, not `Unit`.
+- In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` on a list answer from the library and
+  return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - In Kotlin, `take(2)`, `takeWhile { }` and `take(-1)` answer from the library and return an
   `EnumerableList` (confirmed by a Kotlin run); `take(-1)` returns the last element and does not
   throw.

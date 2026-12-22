@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Tests the public EnumerableMap and keyed EnumerableList API.
 // outline: map factories, values, flip, sortKeys, sortKeys(Comparator), mergeWith, union, only,
-//   except, mapWithKeys, keyBy, groupBy; list countBy, flip, mapWithKeys, keyBy, groupBy
+//   except, filter, mapWithKeys, keyBy, groupBy; list countBy, flip, mapWithKeys, keyBy, groupBy
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -208,6 +208,20 @@ class ExternalEnumerableMapTest {
     }
 
     @Test
+    void filterKeepsEntriesTheTestAccepts() {
+        Map<String, Integer> source = new LinkedHashMap<>();
+        source.put("a", 1);
+        source.put("b", 2);
+        source.put("c", 3);
+        EnumerableMap<String, Integer> map = EnumerableMap.of(source);
+
+        EnumerableMap<String, Integer> result =
+                map.filter((key, value) -> key.equals("a") || value == 3);
+
+        assertEquals(Arrays.asList("a", "c"), new ArrayList<>(result.keySet()));
+    }
+
+    @Test
     void mapWithKeysMergesEntriesReturnedByMapper() {
         Map<String, Integer> source = new LinkedHashMap<>();
         source.put("a", 1);
@@ -218,7 +232,7 @@ class ExternalEnumerableMapTest {
         EnumerableMap<String, Integer> map = EnumerableMap.of(source);
 
         EnumerableMap<String, Integer> result =
-                map.mapWithKeys((value, key) -> Collections.singletonMap(key + value, value));
+                map.mapWithKeys((key, value) -> Collections.singletonMap(key + value, value));
 
         assertEquals(expected, result);
     }
@@ -233,7 +247,7 @@ class ExternalEnumerableMapTest {
         expected.put("y!", "y");
         EnumerableMap<String, String> map = EnumerableMap.of(source);
 
-        EnumerableMap<String, String> result = map.keyBy((value, key) -> value + "!");
+        EnumerableMap<String, String> result = map.keyBy((key, value) -> value + "!");
 
         assertEquals(expected, result);
     }
@@ -246,7 +260,7 @@ class ExternalEnumerableMapTest {
         AtomicInteger calls = new AtomicInteger();
         EnumerableMap<String, Integer> map = EnumerableMap.of(source);
 
-        map.keyBy((value, key) -> {
+        map.keyBy((key, value) -> {
             calls.incrementAndGet();
             return "k" + value;
         });
@@ -266,7 +280,7 @@ class ExternalEnumerableMapTest {
         EnumerableMap<String, Integer> map = EnumerableMap.of(source);
 
         EnumerableMap<String, EnumerableList<Integer>> result =
-                map.groupBy((value, key) -> value % 2 == 0 ? "even" : "odd");
+                map.groupBy((key, value) -> value % 2 == 0 ? "even" : "odd");
 
         assertEquals(expected, result);
     }

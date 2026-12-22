@@ -2,9 +2,9 @@
 // desc: Tests that every keyed result is the library's own read-only map, on maps and lists.
 // outline: assertOwnedResult; assertMapResultOwned (with optional expected content);
 //   assertListResultOwned (with optional receiver and expected content); one test per result
-//   (map: flip, sortKeys, sortKeys(Comparator), mergeWith, union, only, except, mapWithKeys,
-//   keyBy, groupBy, countBy; list: flip, mapWithKeys, keyBy, groupBy, countBy, groupBy(key,
-//   value), combine)
+//   (map: flip, sortKeys, sortKeys(Comparator), mergeWith, union, only, except, filter,
+//   mapWithKeys, keyBy, groupBy, countBy; list: flip, mapWithKeys, keyBy, groupBy, countBy,
+//   groupBy(key, value), combine)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -124,24 +124,29 @@ class EnumerableMapResultOwnershipTest {
     }
 
     @Test
+    void mapFilterReturnsTheLibrarysReadOnlyCopy() {
+        assertMapResultOwned(m -> m.filter((k, v) -> v > 1), mapOf("b", 2, "c", 3));
+    }
+
+    @Test
     void mapMapWithKeysReturnsTheLibrarysReadOnlyCopy() {
         assertMapResultOwned(m -> m.mapWithKeys(
-                (v, k) -> Collections.singletonMap(k + v, v * 10)));
+                (k, v) -> Collections.singletonMap(k + v, v * 10)));
     }
 
     @Test
     void mapKeyByReturnsTheLibrarysReadOnlyCopy() {
-        assertMapResultOwned(m -> m.keyBy((v, k) -> k + v));
+        assertMapResultOwned(m -> m.keyBy((k, v) -> k + v));
     }
 
     @Test
     void mapGroupByReturnsTheLibrarysReadOnlyCopy() {
-        assertMapResultOwned(m -> m.groupBy((v, k) -> v % 2));
+        assertMapResultOwned(m -> m.groupBy((k, v) -> v % 2));
     }
 
     @Test
     void mapCountByReturnsTheLibrarysReadOnlyCopy() {
-        assertMapResultOwned(m -> m.countBy((v, k) -> v % 2));
+        assertMapResultOwned(m -> m.countBy((k, v) -> v % 2));
     }
 
     @Test
@@ -194,7 +199,7 @@ class EnumerableMapResultOwnershipTest {
     void anEarlierResultIsUnchangedWhenTheAdoptedSourceChangesAfterwards() {
         Map<String, Integer> source = mapOf("a", 1, "b", 2);
         EnumerableMap<String, Integer> adopted = EnumerableMap.adopt(source);
-        EnumerableMap<String, Integer> result = adopted.keyBy((v, k) -> k + v);
+        EnumerableMap<String, Integer> result = adopted.keyBy((k, v) -> k + v);
         Map<String, Integer> expected = new LinkedHashMap<>();
         expected.put("a1", 1);
         expected.put("b2", 2);

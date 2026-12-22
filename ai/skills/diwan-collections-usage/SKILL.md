@@ -1,6 +1,6 @@
 ---
 name: diwan-collections-usage
-description: Uses Diwan Collections in a Java, Kotlin or Android project. Use when adding org.aristonis:diwan-collections, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (groupBy, keyBy, countBy, flip, sortKeys, mergeWith, union), finding items (findFirst, firstOrFail, sole, where, whereIn, whereInstanceOf), slicing, chunking and paging (take, skip, chunk, sliding, forPage, chunkBy), combine and crossJoin, aggregates (sum, avg, median, min, max, mode, percentage, reduce), nested maps by dot path (Arr get, set, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), copying or guarding a whole tree (Arr deepCopy, deepUnmodifiable), custom lists (newList, sameness, AbstractEnumerableList), JSON (toJson, toPrettyJson, StrictJsonEncoder), lazy views (lazy, LazyEnumerable, eager, keepOpen), or handling DiwanCollectionsException and its error codes.
+description: Uses Diwan Collections in a Java, Kotlin or Android project. Use when adding org.aristonis:diwan-collections, making a read-only EnumerableList (of, adopt, make) or EnumerableMap (groupBy, keyBy, countBy, filter, flip, sortKeys, mergeWith, union), finding items (findFirst, firstOrFail, sole, where, whereIn, whereInstanceOf), slicing, chunking and paging (take, skip, chunk, sliding, forPage, chunkBy), combine and crossJoin, aggregates (sum, avg, median, min, max, mode, percentage, reduce), nested maps by dot path (Arr get, set, dataGet, dataSet, dataFill, dataForget, EnumerableList.wrap), copying or guarding a whole tree (Arr deepCopy, deepUnmodifiable), custom lists (newList, sameness, AbstractEnumerableList), JSON (toJson, toPrettyJson, StrictJsonEncoder), lazy views (lazy, LazyEnumerable, eager, keepOpen), or handling DiwanCollectionsException and its error codes.
 ---
 
 # Diwan Collections usage
@@ -11,7 +11,7 @@ Read this file first. Open a reference file only when the task matches its row.
 
 | File | Read it when |
 |---|---|
-| [`references/maps.md`](references/maps.md) | Making or using an `EnumerableMap` (`of`, `adopt`, `groupBy`, `keyBy`, `countBy`, `flip`, `sortKeys`, `mergeWith`, `union`, `only`, `except`), including from Kotlin. |
+| [`references/maps.md`](references/maps.md) | Making or using an `EnumerableMap` (`of`, `adopt`, `groupBy`, `keyBy`, `countBy`, `filter`, `flip`, `sortKeys`, `mergeWith`, `union`, `only`, `except`), including from Kotlin. |
 | [`references/path.md`](references/path.md) | Reading or writing nested maps and lists by dot path (`Arr` get, getAs, has, set, forget, dot, undot, dataGet, dataSet, dataFill, dataForget, `deepCopy`, `deepUnmodifiable`, `EnumerableList.wrap`), or copying or guarding a whole tree. |
 | [`references/aggregates.md`](references/aggregates.md) | Summing, averaging, counting shares or folding a list (`sum`, `sumDouble`, `sumDecimal`, `avg`, `median`, `min`, `max`, `mode`, `percentage`, `percentageDecimal`, `reduce`, `every`). |
 | [`references/hooks.md`](references/hooks.md) | Writing a custom `Enumerable` or `AbstractEnumerableList`, or shaping results with the `newList` and `sameness` hooks. |
@@ -87,7 +87,8 @@ Read this file first. Open a reference file only when the task matches its row.
      `max(key)`, `mode()` and `mode(value)`, `percentage(test, scale)`,
      `percentageDecimal(test, scale)` and `percentageDecimal(test, scale, mode)`,
      `reduce(initial, step)`, `every(test)`.
-5. Keyed maps (`EnumerableMap<K, V>`, a read-only `Map`): read `references/maps.md`.
+5. Keyed maps (`EnumerableMap<K, V>`, a read-only `Map`): read `references/maps.md`. A
+   function that takes a key and its value gets the key first.
 6. Handle errors: catch the exception class you handle, such as `DiwanCollectionsRangeTooLargeException`, or
    `DiwanCollectionsException` (abstract, the base of every library error), or `DiwanException`
    for every Diwan package. Read `errorCode()` and `context()` only for logs.
@@ -307,10 +308,13 @@ Match on the code, not the message text.
 - Kotlin: `sortBy { }` and `partition { }` resolve to the library members, and a `Partition`
   destructures with `val (passed, failed) = ...` (`component1`, `component2`). `intersect` and
   `distinct` stay the stdlib extensions: call `intersection` and `unique` for the library.
-- Kotlin: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
+- Kotlin, on a list: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
   members and return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
 - Kotlin: pass `Int::class.javaObjectType` to `whereInstanceOf`, which matches `Integer` elements.
   `Int::class.java` is the primitive `int` and matches nothing.
+- Kotlin, on an `EnumerableMap`: `map.filter { k, v -> }` is the library member and returns an
+  `EnumerableMap`. `map.filter { (k, v) -> }` and `map.filter { it.value ... }` are Kotlin's own
+  `filter` and return a plain `Map`.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library; `groupBy` returns an `EnumerableMap`, the others unmodifiable results. `size` is a property in Kotlin.
 - Slicing: a negative `take`, `skip`, `slice` offset or `nth` offset counts from the end and does

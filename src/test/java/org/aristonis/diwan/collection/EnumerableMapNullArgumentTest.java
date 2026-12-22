@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: Tests that map and list members reject a null argument with a named NullPointerException.
 // outline: fullMap; emptyMap; fullList; emptyList; assertNamedNullPointer; one test per member
-//   (of, adopt, sortKeys by direction or comparator, mergeWith, union, only, except, mapWithKeys,
-//   keyBy, groupBy, countBy)
+//   (of, adopt, sortKeys by direction or comparator, mergeWith, union, only, except, filter,
+//   mapWithKeys, keyBy, groupBy, countBy)
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -107,6 +107,15 @@ class EnumerableMapNullArgumentTest {
 
         assertNamedNullPointer("keys", () -> full.except(null));
         assertNamedNullPointer("keys", () -> empty.except(null));
+    }
+
+    @Test
+    void filterRejectsNullTestOnNonEmptyAndEmptyMaps() {
+        EnumerableMap<String, String> full = fullMap();
+        EnumerableMap<String, String> empty = emptyMap();
+
+        assertNamedNullPointer("test", () -> full.filter(null));
+        assertNamedNullPointer("test", () -> empty.filter(null));
     }
 
     @Test

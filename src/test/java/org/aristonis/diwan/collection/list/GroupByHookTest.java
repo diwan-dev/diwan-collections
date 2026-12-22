@@ -182,7 +182,7 @@ class GroupByHookTest {
         Counter counter = new Counter();
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                map.groupBy(MapFixtures.counted(counter, (v, k) -> v % 2));
+                map.groupBy(MapFixtures.counted(counter, (k, v) -> v % 2));
 
         assertEquals(3, counter.count);
         assertEquals(0, hooked.newListCalls());

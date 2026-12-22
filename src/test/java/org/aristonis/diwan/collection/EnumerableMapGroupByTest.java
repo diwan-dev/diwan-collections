@@ -35,7 +35,7 @@ class EnumerableMapGroupByTest {
         EnumerableMap<String, Integer> map = abcd();
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                map.groupBy((v, k) -> v % 2);
+                map.groupBy((k, v) -> v % 2);
 
         Map<Integer, List<Integer>> expected = new LinkedHashMap<>();
         expected.put(1, asList(1, 3));
@@ -49,7 +49,7 @@ class EnumerableMapGroupByTest {
         EnumerableMap<String, Integer> map = abcd();
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                map.groupBy((v, k) -> v % 2);
+                map.groupBy((k, v) -> v % 2);
 
         EnumerableList<Integer> odd = result.get(1);
         assertEquals(asList(3, 1), result.get(1).sortBy(x -> -x));
@@ -57,14 +57,14 @@ class EnumerableMapGroupByTest {
     }
 
     @Test
-    void functionGetsValueThenKeyAndRunsOncePerEntry() {
+    void functionGetsKeyThenValueAndRunsOncePerEntry() {
         Counter counter = new Counter();
         EnumerableMap<String, Integer> map = abcd();
 
-        map.groupBy(MapFixtures.counted(counter, (Integer v, String k) -> v % 2));
+        map.groupBy(MapFixtures.counted(counter, (String k, Integer v) -> v % 2));
 
         assertEquals(4, counter.count);
-        assertEquals(asList(1, "a", 2, "b", 3, "c", 4, "d"), counter.arguments);
+        assertEquals(asList("a", 1, "b", 2, "c", 3, "d", 4), counter.arguments);
     }
 
     @Test
@@ -72,7 +72,7 @@ class EnumerableMapGroupByTest {
         EnumerableMap<String, Integer> map = abcd();
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                map.groupBy((v, k) -> v == 2 ? null : v % 2);
+                map.groupBy((k, v) -> v == 2 ? null : v % 2);
 
         Map<Integer, List<Integer>> expected = new LinkedHashMap<>();
         expected.put(1, asList(1, 3));
@@ -85,7 +85,7 @@ class EnumerableMapGroupByTest {
     @Test
     void groupsAreReadOnly() {
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                abcd().groupBy((v, k) -> v % 2);
+                abcd().groupBy((k, v) -> v % 2);
 
         assertThrows(UnsupportedOperationException.class, () -> result.get(1).add(9));
         assertEquals(asList(1, 3), result.get(1));
@@ -101,7 +101,7 @@ class EnumerableMapGroupByTest {
         source.put("d", hooked.get(3));
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                EnumerableMap.of(source).groupBy((v, k) -> v % 2);
+                EnumerableMap.of(source).groupBy((k, v) -> v % 2);
 
         assertFalse(result.get(1) instanceof Counting);
         assertEquals(0, hooked.newListCalls());
@@ -114,7 +114,7 @@ class EnumerableMapGroupByTest {
         EnumerableMap<String, Integer> empty = EnumerableMap.empty();
 
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                empty.groupBy(MapFixtures.counted(counter, (Integer v, String k) -> v % 2));
+                empty.groupBy(MapFixtures.counted(counter, (String k, Integer v) -> v % 2));
 
         assertEquals(Collections.emptyMap(), result);
         assertEquals(0, counter.count);
@@ -133,7 +133,7 @@ class EnumerableMapGroupByTest {
     @Test
     void outerMapIsReadOnlyAndOfReturnsTheSameInstance() {
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                abcd().groupBy((v, k) -> v % 2);
+                abcd().groupBy((k, v) -> v % 2);
 
         assertThrows(UnsupportedOperationException.class,
                 () -> result.put(5, EnumerableList.make(1)));
@@ -143,11 +143,23 @@ class EnumerableMapGroupByTest {
     @Test
     void ofOnAGroupReturnsTheSameInstance() {
         EnumerableMap<Integer, EnumerableList<Integer>> result =
-                abcd().groupBy((v, k) -> v % 2);
+                abcd().groupBy((k, v) -> v % 2);
 
         EnumerableList<Integer> group = result.get(1);
 
         assertSame(group, EnumerableList.of(group));
         assertNull(result.get(7));
+    }
+
+    @Test
+    void theKeyParameterReceivesTheKeyWhenKeysAndValuesShareAType() {
+        EnumerableMap<String, String> source = EnumerableMap.of(
+                MapFixtures.<String, String>mapOf("key-a", "value-1", "key-b", "value-2"));
+
+        EnumerableMap<String, EnumerableList<String>> result =
+                source.groupBy((key, value) -> key);
+
+        assertEquals(asList("key-a", "key-b"), new ArrayList<>(result.keySet()));
+        assertEquals(asList("value-1"), result.get("key-a"));
     }
 }
