@@ -206,7 +206,7 @@ class AbstractEnumerableListHookDefaultsTest {
     void plainSubclassSortByGivesAPlainListWithTheSameElements() {
         ArrayBacked source = new ArrayBacked("ccc", "a", "bb");
 
-        EnumerableList<String> result = source.sortBy(String::length);
+        EnumerableList<String> result = source.sortedBy(String::length);
 
         assertPlain(Arrays.asList("a", "bb", "ccc"), result);
     }
@@ -229,7 +229,7 @@ class AbstractEnumerableListHookDefaultsTest {
     void handWrittenSortByGivesAPlainList() {
         HandWritten source = new HandWritten("ccc", "a", "bb");
 
-        assertPlain(Arrays.asList("a", "bb", "ccc"), source.sortBy(String::length));
+        assertPlain(Arrays.asList("a", "bb", "ccc"), source.sortedBy(String::length));
     }
 
     @Test

@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests concat and zip.
+// desc: Tests concat and zipAll; zip is in EnumerableListZipTest.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -142,23 +142,23 @@ class EnumerableListCombineTest {
         assertEquals("items", e.getMessage());
     }
 
-    // zip(other, combiner)
+    // zipAll(other, combiner)
 
     @Test
-    void zipCombinesElementsPairwise() {
+    void zipAllCombinesElementsPairwise() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        EnumerableList<String> result = list.zip(asList(4, 5, 6), (a, b) -> a + ":" + b);
+        EnumerableList<String> result = list.zipAll(asList(4, 5, 6), (a, b) -> a + ":" + b);
 
         assertEquals(asList("1:4", "2:5", "3:6"), result);
     }
 
     @Test
-    void zipWithALongerOtherPassesNullForTheMissingReceiverElement() {
+    void zipAllWithALongerOtherPassesNullForTheMissingReceiverElement() {
         EnumerableList<Integer> list = ints(1, 2, 3);
         List<String> seen = new ArrayList<>();
 
-        EnumerableList<String> result = list.zip(asList(4, 5, 6, 7), (a, b) -> {
+        EnumerableList<String> result = list.zipAll(asList(4, 5, 6, 7), (a, b) -> {
             seen.add(a + ":" + b);
             return a + ":" + b;
         });
@@ -168,11 +168,11 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipWithAShorterOtherPassesNullForTheMissingOtherElement() {
+    void zipAllWithAShorterOtherPassesNullForTheMissingOtherElement() {
         EnumerableList<Integer> list = ints(1, 2, 3);
         List<String> seen = new ArrayList<>();
 
-        EnumerableList<String> result = list.zip(asList(4), (a, b) -> {
+        EnumerableList<String> result = list.zipAll(asList(4), (a, b) -> {
             seen.add(a + ":" + b);
             return a + ":" + b;
         });
@@ -182,11 +182,11 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipPassesANullReceiverElementAsNull() {
+    void zipAllPassesANullReceiverElementAsNull() {
         EnumerableList<String> list = EnumerableList.of(asList("a", (String) null));
         List<String> seen = new ArrayList<>();
 
-        list.zip(asList(1, 2), (a, b) -> {
+        list.zipAll(asList(1, 2), (a, b) -> {
             seen.add(a + ":" + b);
             return a;
         });
@@ -195,30 +195,30 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipKeepsANullCombinerResult() {
+    void zipAllKeepsANullCombinerResult() {
         EnumerableList<Integer> list = ints(1, 2);
 
-        EnumerableList<String> result = list.zip(asList(3, 4), (a, b) -> null);
+        EnumerableList<String> result = list.zipAll(asList(3, 4), (a, b) -> null);
 
         assertEquals(asList((String) null, null), result);
     }
 
     @Test
-    void zipOfTwoEmptySidesGivesAnEmptyList() {
+    void zipAllOfTwoEmptySidesGivesAnEmptyList() {
         EnumerableList<Integer> list = ints();
         List<String> other = new ArrayList<>();
 
-        EnumerableList<String> result = list.zip(other, (a, b) -> a + b);
+        EnumerableList<String> result = list.zipAll(other, (a, b) -> a + b);
 
         assertTrue(result.isEmpty());
     }
 
     @Test
-    void zipOnAnEmptyReceiverCallsTheCombinerWithNullAsFirstArgument() {
+    void zipAllOnAnEmptyReceiverCallsTheCombinerWithNullAsFirstArgument() {
         EnumerableList<Integer> list = ints();
         List<Integer> firsts = new ArrayList<>();
 
-        EnumerableList<String> result = list.zip(asList("x", "y"), (a, b) -> {
+        EnumerableList<String> result = list.zipAll(asList("x", "y"), (a, b) -> {
             firsts.add(a);
             return b;
         });
@@ -228,11 +228,11 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipWithAnEmptyOtherCallsTheCombinerWithNullAsSecondArgument() {
+    void zipAllWithAnEmptyOtherCallsTheCombinerWithNullAsSecondArgument() {
         EnumerableList<Integer> list = ints(1, 2);
         List<String> seconds = new ArrayList<>();
 
-        EnumerableList<Integer> result = list.zip(new ArrayList<String>(), (a, b) -> {
+        EnumerableList<Integer> result = list.zipAll(new ArrayList<String>(), (a, b) -> {
             seconds.add(b);
             return a;
         });
@@ -242,69 +242,69 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipAcceptsASetAsTheOtherSide() {
+    void zipAllAcceptsASetAsTheOtherSide() {
         EnumerableList<Integer> list = ints(1, 2);
         Set<String> set = new LinkedHashSet<>(asList("a", "b"));
 
-        EnumerableList<String> result = list.zip(set, (a, b) -> a + b);
+        EnumerableList<String> result = list.zipAll(set, (a, b) -> a + b);
 
         assertEquals(asList("1a", "2b"), result);
     }
 
     @Test
-    void zipMixesElementTypesAcrossTheReceiverTheOtherSideAndTheResult() {
+    void zipAllMixesElementTypesAcrossTheReceiverTheOtherSideAndTheResult() {
         EnumerableList<Integer> list = ints(1, 2);
         EnumerableList<String> other = strings("a", "b");
 
-        EnumerableList<String> result = list.zip(other, (n, s) -> s.repeat(n));
+        EnumerableList<String> result = list.zipAll(other, (n, s) -> s.repeat(n));
 
         assertEquals(asList("a", "bb"), result);
     }
 
     @Test
-    void zipLeavesTheReceiverUnchanged() {
+    void zipAllLeavesTheReceiverUnchanged() {
         EnumerableList<Integer> list = ints(1, 2);
 
-        list.zip(asList(3, 4), (a, b) -> a + b);
+        list.zipAll(asList(3, 4), (a, b) -> a + b);
 
         assertEquals(asList(1, 2), list);
     }
 
     @Test
-    void zipRejectsNullOther() {
+    void zipAllRejectsNullOther() {
         EnumerableList<Integer> list = ints(1);
         Iterable<Integer> other = null;
 
         NullPointerException e =
-                assertThrows(NullPointerException.class, () -> list.zip(other, (a, b) -> a));
+                assertThrows(NullPointerException.class, () -> list.zipAll(other, (a, b) -> a));
 
         assertEquals("other", e.getMessage());
     }
 
     @Test
-    void zipRejectsNullCombiner() {
+    void zipAllRejectsNullCombiner() {
         EnumerableList<Integer> list = ints(1);
         BiFunction<Integer, Integer, Integer> combiner = null;
 
         NullPointerException e =
-                assertThrows(NullPointerException.class, () -> list.zip(asList(1), combiner));
+                assertThrows(NullPointerException.class, () -> list.zipAll(asList(1), combiner));
 
         assertEquals("combiner", e.getMessage());
     }
 
     @Test
-    void zipWithBothArgumentsNullNamesTheOtherSideFirst() {
+    void zipAllWithBothArgumentsNullNamesTheOtherSideFirst() {
         EnumerableList<Integer> list = ints(1);
         Iterable<Integer> other = null;
         BiFunction<Integer, Integer, Integer> combiner = null;
 
         NullPointerException e =
-                assertThrows(NullPointerException.class, () -> list.zip(other, combiner));
+                assertThrows(NullPointerException.class, () -> list.zipAll(other, combiner));
 
         assertEquals("other", e.getMessage());
     }
 
-    // zip(other, combiner): how often each side is asked
+    // zipAll(other, combiner): how often each side is asked
 
     /** A list whose iterator is the counting iterable's, so the receiver side can be counted. */
     private static final class CountedList<T> extends AbstractList<T> {
@@ -340,14 +340,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipAsksAShorterReceiverThreeTimesAndALongerOtherFiveTimes() {
+    void zipAllAsksAShorterReceiverThreeTimesAndALongerOtherFiveTimes() {
         List<Integer> a = asList(1, 2);
         LazyFixtures.PullCountingIterable<Integer> left =
                 new LazyFixtures.PullCountingIterable<>(a);
         LazyFixtures.PullCountingIterable<Integer> right =
                 new LazyFixtures.PullCountingIterable<>(asList(10, 20, 30, 40));
 
-        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+        List<String> result = ListCombining.zipAll(new CountedList<>(left, a), right,
                 (x, y) -> x + "," + y);
 
         assertEquals(asList("1,10", "2,20", "null,30", "null,40"), result);
@@ -362,14 +362,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipAsksALongerReceiverFiveTimesAndAShorterOtherThreeTimes() {
+    void zipAllAsksALongerReceiverFiveTimesAndAShorterOtherThreeTimes() {
         List<Integer> a = asList(10, 20, 30, 40);
         LazyFixtures.PullCountingIterable<Integer> left =
                 new LazyFixtures.PullCountingIterable<>(a);
         LazyFixtures.PullCountingIterable<Integer> right =
                 new LazyFixtures.PullCountingIterable<>(asList(1, 2));
 
-        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+        List<String> result = ListCombining.zipAll(new CountedList<>(left, a), right,
                 (x, y) -> x + "," + y);
 
         assertEquals(asList("10,1", "20,2", "30,null", "40,null"), result);
@@ -382,14 +382,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipOfEqualLengthSidesAsksEachSideThreeTimesForTwoRounds() {
+    void zipAllOfEqualLengthSidesAsksEachSideThreeTimesForTwoRounds() {
         List<Integer> a = asList(1, 2);
         LazyFixtures.PullCountingIterable<Integer> left =
                 new LazyFixtures.PullCountingIterable<>(a);
         LazyFixtures.PullCountingIterable<Integer> right =
                 new LazyFixtures.PullCountingIterable<>(asList(3, 4));
 
-        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+        List<String> result = ListCombining.zipAll(new CountedList<>(left, a), right,
                 (x, y) -> x + "," + y);
 
         assertEquals(asList("1,3", "2,4"), result);
@@ -400,14 +400,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipOfTwoEmptyCountedSidesAsksEachSideOnce() {
+    void zipAllOfTwoEmptyCountedSidesAsksEachSideOnce() {
         List<Integer> a = new ArrayList<>();
         LazyFixtures.PullCountingIterable<Integer> left =
                 new LazyFixtures.PullCountingIterable<>(a);
         LazyFixtures.PullCountingIterable<Integer> right =
                 new LazyFixtures.PullCountingIterable<>(new ArrayList<Integer>());
 
-        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+        List<String> result = ListCombining.zipAll(new CountedList<>(left, a), right,
                 (x, y) -> x + "," + y);
 
         assertEquals(new ArrayList<String>(), result);
@@ -416,14 +416,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipPadsCountedSidesThatHoldNullItems() {
+    void zipAllPadsCountedSidesThatHoldNullItems() {
         List<Integer> a = asList(null, 2);
         LazyFixtures.PullCountingIterable<Integer> left =
                 new LazyFixtures.PullCountingIterable<>(a);
         LazyFixtures.PullCountingIterable<Integer> right =
                 new LazyFixtures.PullCountingIterable<>(asList(10, null, 30));
 
-        List<String> result = ListCombining.zip(new CountedList<>(left, a), right,
+        List<String> result = ListCombining.zipAll(new CountedList<>(left, a), right,
                 (x, y) -> x + "," + y);
 
         assertEquals(asList("null,10", "2,null", "null,30"), result);
@@ -432,14 +432,14 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipEndsALazyOtherPassWhenTheCombinerThrows() {
+    void zipAllEndsALazyOtherPassWhenTheCombinerThrows() {
         LazyFixtures.CloseCountingSource<Integer> source =
                 new LazyFixtures.CloseCountingSource<>(asList(10, 20, 30));
         IllegalStateException boom = new IllegalStateException("boom");
         int[] calls = {0};
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,
-                () -> ints(1, 2, 3).zip(LazyEnumerable.from(source), (x, y) -> {
+                () -> ints(1, 2, 3).zipAll(LazyEnumerable.from(source), (x, y) -> {
                     if (++calls[0] == 2) {
                         throw boom;
                     }
@@ -451,13 +451,13 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipLeavesARawAutoCloseableOtherOpen() {
+    void zipAllLeavesARawAutoCloseableOtherOpen() {
         LazyFixtures.CloseCountingSource<Integer> source =
                 new LazyFixtures.CloseCountingSource<>(asList(10, 20, 30));
         IllegalStateException boom = new IllegalStateException("boom");
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,
-                () -> ints(1, 2, 3).zip(source, (x, y) -> {
+                () -> ints(1, 2, 3).zipAll(source, (x, y) -> {
                     throw boom;
                 }));
 
@@ -466,11 +466,11 @@ class EnumerableListCombineTest {
     }
 
     @Test
-    void zipWithALazyOtherGivesTheSameResultAsAList() {
+    void zipAllWithALazyOtherGivesTheSameResultAsAList() {
         LazyFixtures.CloseCountingSource<Integer> source =
                 new LazyFixtures.CloseCountingSource<>(asList(10, 20));
 
-        List<Integer> result = ints(1, 2, 3).zip(LazyEnumerable.from(source),
+        List<Integer> result = ints(1, 2, 3).zipAll(LazyEnumerable.from(source),
                 (x, y) -> x + (y == null ? 0 : y));
 
         assertEquals(asList(11, 22, 3), result);

@@ -14,20 +14,30 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   `sumDecimal` (two forms), `avg`, `median`, `min`, `max`, `mode` (two forms), `percentage`,
   `percentageDecimal` (two forms), `reduce` and `every`.
 - Two error codes: `SUM_OVERFLOW` and `SCALE_TOO_SMALL`.
-- Fourteen default methods on `EnumerableList`: `sortBy` (two forms), `sortUsing`, `unique` (two
+- Fourteen default methods on `EnumerableList`: `sortedBy` (two forms), `sortUsing`, `unique` (two
   forms), `duplicates` (two forms), `diff`, `intersection`, `partition`, `pluck`, `implode` (two
   forms) and `join`.
-- `SortDirection`, the direction of `sortBy`.
+- `SortDirection`, the direction of `sortedBy`.
 - `Partition<T>`, the result of `partition`, with `passed`, `failed`, `component1` and
   `component2`.
-- Fourteen default methods on `EnumerableList`: `filter`, `reject`, `map`, `flatMap`, `each`,
+- Fifteen default methods on `EnumerableList`: `filter`, `reject`, `map`, `flatMap`, `each`,
   `eachWhile`, `tap`, `pipe`, `applyWhen` (two forms), `applyUnless` (two forms), `concat`,
-  `reverse`, `zip` and `pad`.
+  `reverse`, `zip` (stops at the shorter side), `zipAll` (pads the shorter side with `null`) and
+  `pad`.
 - A `codeSize` Gradle task.
 - BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `map`, `filter`,
   `flatMap` and `zip` calls now reach the library member and return an `EnumerableList`
-  (read-only), and `reverse()` returns a new list instead of reversing in place.
-- `DiwanCollectionsErrorCode`, with the twenty-one codes of the package.
+  (read-only), and `reverse()` returns a new list instead of throwing
+  `UnsupportedOperationException` (for two or more items).
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, `partition { }` returns a
+  `Partition` instead of a `Pair`. A `Partition` still destructures; a declared `Pair` no longer
+  compiles.
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, `sortedBy { }` returns an
+  `EnumerableList` and throws `NULL_SORT_KEY` for a null key, where Kotlin sorts null keys first.
+- BREAKING for Kotlin callers: the lambdas of the library members are not inline. Inside
+  `list.map { }` and the other members above, a `return` from the enclosing function or a call to a
+  suspend function no longer compiles. `list.toList().map { }` uses the Kotlin function.
+- `DiwanCollectionsErrorCode`, with the twenty-two codes of the package.
 - `DiwanCollectionsException`, the root of the errors the package throws on purpose.
 - One exception class for each error code, in package `org.aristonis.diwan.collection.exception`:
   `DiwanCollectionsRangeTooLargeException`, `DiwanCollectionsPadSizeTooLargeException`, `DiwanCollectionsNullSortKeyException`,
@@ -38,14 +48,18 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   existing classes, `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsMultipleItemsFoundException`, are kept.
 - Protected hooks `newList` and `sameness` on `AbstractEnumerableList`.
 - Dependency on `diwan-contracts` 0.4.0.
-- Eleven default methods on `EnumerableList` that return a flat subset: `take`, `skip`, `slice` (two
+- Twelve default methods on `EnumerableList` that return a flat subset: `take`, `takeLast`, `skip`, `slice` (two
   forms), `nth` (two forms), `forPage`, `takeUntil`, `takeWhile`, `skipUntil` and `skipWhile`.
 - Five default methods on `EnumerableList` that return lists of lists: `chunk`, `chunkWhile`,
   `split`, `splitIn` and `sliding` (two forms).
-- Three error codes: `GROUP_COUNT_TOO_SMALL`, `STEP_TOO_SMALL` and `SIZE_TOO_SMALL`.
-- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `take(n)` and
-  `takeWhile { }` now reach the library member and return an `EnumerableList`, and `take(-n)` returns
-  the last `n` items instead of throwing `IllegalArgumentException`.
+- Four error codes: `GROUP_COUNT_TOO_SMALL`, `STEP_TOO_SMALL`, `SIZE_TOO_SMALL` and
+  `COUNT_TOO_SMALL` (a count below 0 in `take`, `takeLast` or `skip`; context key `count`).
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `shuffled()` now
+  reaches the library member and returns an `EnumerableList`.
+- BREAKING for Kotlin callers: on a list that is an `EnumerableList`, Kotlin `take(n)`,
+  `takeLast(n)` and `takeWhile { }` now reach the library member and return an `EnumerableList`. A
+  negative count throws `DiwanCollectionsCountTooSmallException` instead of
+  `IllegalArgumentException`.
 - `EnumerableMap<K, V>`, a read-only map that keeps the order of its entries, with `of` (copies),
   `adopt` (no copy), `empty`, `values` (an `EnumerableList`), and thirteen default methods: `flip`,
   `sortKeys` (three forms), `only`, `except`, `filter`, `mapWithKeys`, `keyBy`, `groupBy`,
@@ -103,16 +117,16 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - The module exports the package `org.aristonis.diwan.collection.json`.
 - `Enumerable.lazy()`, a default method that returns a `LazyEnumerable` over the same sequence.
 - `LazyEnumerable<T>`, a lazy view that reads its source one element at a time. It has the factories
-  `from(Iterable)`, `range`, `times` and `empty`; the steps `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `skip`,
+  `from(Iterable)`, `range`, `times` and `empty`; the steps `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `takeLast`, `skip`,
   `takeWhile`, `takeUntil`, `skipWhile` and `skipUntil`; `keepOpen()`, which stops the automatic
   closing of the source for that chain; and `eager()`, which reads the sequence into an
-  `EnumerableList`. A negative count in `take` and `skip` gives the last `n` elements.
+  `EnumerableList`.
 - The automatic closing of an `AutoCloseable` source when a lazy chain ends, through `LazyEnumerable`.
 - Error code `SOURCE_CLOSE_FAILED` (kind `ENVIRONMENT`), thrown as
   `DiwanCollectionsSourceCloseFailedException` when a source the chain owns fails to close. The
   checked exception is the cause.
-- `LazyEnumerable` steps `zip` (pairs two sequences and pads the shorter side with `null` up to the
-  longer side), `chunk`, `sliding` (with a size and a step) and `chunkWhile`. The `chunkWhile` run
+- `LazyEnumerable` steps `zip` (pairs two sequences and stops at the shorter side), `zipAll` (pads
+  the shorter side with `null` up to the longer side), `chunk`, `sliding` (with a size and a step) and `chunkWhile`. The `chunkWhile` run
   is a live read-only view of the open run while the test is still reading it.
 - `LazyEnumerable` terminals `findFirst(test)`, `firstOrFail`, `sole` (stops at the second match),
   `containsWhere`, `every`, `search` (returns the position as an `OptionalLong`), `sum`,
@@ -167,19 +181,13 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
   it. Only an override that hands `super.newList` a list it still shares sees a difference.
 - Builds on `diwan-contracts` 0.4.0. The error codes are pinned in a shipped-codes file, which the
   contracts testing kit checks; the kit is a test dependency only.
-- Build: `diwan-contracts` and `diwan-contracts-testing` are built from the contracts source until
-  `diwan-contracts` 0.4.0 is released; then the Maven dependencies replace it.
 - The package is split into the root package `org.aristonis.diwan.collection`, `exception`, `list`,
   `path`, `json`, and an `internal` package that the module does not export.
-
-### Fixed
-- `EnumerableList.zip` asks each side at most once per round and never asks a side again after
-  that side has ended. The results are unchanged.
 
 ### BREAKING
 - `range` and `pad` overflow throw `DiwanCollectionsException` instead of
   `IllegalArgumentException`.
-- A null sort key in `sortBy`, a null result in `flatMap`, and a null result of an `applyWhen` or
+- A null sort key in `sortedBy`, a null result in `flatMap`, and a null result of an `applyWhen` or
   `applyUnless` callback throw `DiwanCollectionsException` instead of `NullPointerException`.
 - Every message of the errors above starts with the code and a colon, for example
   `diwan.collections.ITEM_NOT_FOUND: No item was found.`
@@ -200,7 +208,8 @@ The entries use the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) sec
 - A subclass of `AbstractEnumerableList` that already declares a `toJson` or `toPrettyJson` method
   with another return type no longer compiles.
 - `AbstractEnumerableList` moved from `org.aristonis.diwan.collection` to
-  `org.aristonis.diwan.collection.list`.
+  `org.aristonis.diwan.collection.list`. Diwan Database 0.7.0 is compiled against the old place and
+  fails with `NoClassDefFoundError`; stay on 0.1.0 with that version.
 - `ItemNotFoundException` moved from `org.aristonis.diwan.collection` to
   `org.aristonis.diwan.collection.exception` and is renamed `DiwanCollectionsItemNotFoundException`.
 - `MultipleItemsFoundException` moved from `org.aristonis.diwan.collection` to

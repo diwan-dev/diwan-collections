@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Takes, skips and slices a list into a flat subset, behind the subset members.
-// outline: slice, take, skip, nth, forPage, takeUntil, takeWhile, skipUntil, skipWhile
+// outline: slice, take, takeLast, skip, nth, forPage, takeUntil, takeWhile, skipUntil, skipWhile
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 import org.aristonis.diwan.collection.EnumerableList;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsCountTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsSizeTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsStepTooSmallException;
@@ -130,33 +131,54 @@ public final class ListSlicing {
     }
 
     /**
-     * Returns the first elements up to a count, or the last ones for a negative count.
+     * Takes the first elements, up to a count.
      *
      * @param source the list to read
-     * @param count the most elements to take; below zero it takes that many from the end
+     * @param count the most elements to take, at least zero
      * @param <T> the element type
-     * @return the selected elements, in source order
+     * @return the first elements, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
      * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
      */
     public static <T> EnumerableList<T> take(List<T> source, int count) {
-        // The long cast widens before the minus, so Integer.MIN_VALUE does not overflow.
-        return count >= 0
-                ? window(source, 0, count, 1, "take")
-                : window(source, count, -(long) count, 1, "take");
+        requireCount("take", count);
+        return window(source, 0, count, 1, "take");
+    }
+
+    /**
+     * Takes the last elements, up to a count.
+     *
+     * @param source the list to read
+     * @param count the most elements to take, at least zero
+     * @param <T> the element type
+     * @return the last elements, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
+     * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
+     */
+    public static <T> EnumerableList<T> takeLast(List<T> source, int count) {
+        requireCount("takeLast", count);
+        return window(source, -(long) count, count, 1, "takeLast");
     }
 
     /**
      * Leaves out the first elements, up to a count.
      *
      * @param source the list to read
-     * @param count the number of leading elements to leave out; below zero it keeps that many
-     *     from the end
+     * @param count the number of leading elements to leave out, at least zero
      * @param <T> the element type
      * @return the elements after the skipped ones, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
      * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
      */
     public static <T> EnumerableList<T> skip(List<T> source, int count) {
+        requireCount("skip", count);
         return tail(source, count, 1, "skip");
+    }
+
+    private static void requireCount(String member, int count) {
+        if (count < 0) {
+            throw new DiwanCollectionsCountTooSmallException(member, count);
+        }
     }
 
     /**

@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests sortBy and sortUsing.
+// desc: Tests sortedBy and sortUsing.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -36,50 +36,50 @@ class EnumerableListSortTest {
         return EnumerableList.of(asList(items));
     }
 
-    // sortBy(key)
+    // sortedBy(key)
 
     @Test
-    void sortByKeyOrdersStringsAscending() {
+    void sortedByKeyOrdersStringsAscending() {
         EnumerableList<String> list = strings("taylor", "dayle");
 
-        EnumerableList<String> sorted = list.sortBy(s -> s);
+        EnumerableList<String> sorted = list.sortedBy(s -> s);
 
         assertEquals(strings("dayle", "taylor"), sorted);
     }
 
     @Test
-    void sortByKeyOrdersIntegersAscending() {
+    void sortedByKeyOrdersIntegersAscending() {
         EnumerableList<Integer> list = ints(5, 3, 1, 2, 4);
 
-        EnumerableList<Integer> sorted = list.sortBy(i -> i);
+        EnumerableList<Integer> sorted = list.sortedBy(i -> i);
 
         assertEquals(ints(1, 2, 3, 4, 5), sorted);
     }
 
     @Test
-    void sortByKeyComparesStringKeysByTextNotByNumber() {
+    void sortedByKeyComparesStringKeysByTextNotByNumber() {
         EnumerableList<String> list = strings("T2", "T1", "T10");
 
-        EnumerableList<String> sorted = list.sortBy(s -> s);
+        EnumerableList<String> sorted = list.sortedBy(s -> s);
 
         assertEquals(strings("T1", "T10", "T2"), sorted);
     }
 
     @Test
-    void sortByKeyKeepsOriginalOrderOfEqualKeys() {
+    void sortedByKeyKeepsOriginalOrderOfEqualKeys() {
         EnumerableList<Person> list = people(new Person(2, "b"), new Person(1, "x"), new Person(2, "a"));
 
-        EnumerableList<Person> sorted = list.sortBy(Person::id);
+        EnumerableList<Person> sorted = list.sortedBy(Person::id);
 
         assertEquals(people(new Person(1, "x"), new Person(2, "b"), new Person(2, "a")), sorted);
     }
 
     @Test
-    void sortByKeyCallsTheKeyFunctionOncePerElement() {
+    void sortedByKeyCallsTheKeyFunctionOncePerElement() {
         EnumerableList<Integer> list = ints(5, 3, 1, 2, 4);
         AtomicInteger calls = new AtomicInteger();
 
-        list.sortBy(i -> {
+        list.sortedBy(i -> {
             calls.incrementAndGet();
             return i;
         });
@@ -88,179 +88,180 @@ class EnumerableListSortTest {
     }
 
     @Test
-    void sortByKeyLeavesTheReceiverUnchanged() {
+    void sortedByKeyLeavesTheReceiverUnchanged() {
         EnumerableList<Integer> list = ints(5, 3, 1);
 
-        list.sortBy(i -> i);
+        list.sortedBy(i -> i);
 
         assertEquals(ints(5, 3, 1), list);
     }
 
     @Test
-    void sortByKeyOnEmptyListReturnsEmptyList() {
+    void sortedByKeyOnEmptyListReturnsEmptyList() {
         EnumerableList<String> list = strings();
 
-        EnumerableList<String> sorted = list.sortBy(s -> s);
+        EnumerableList<String> sorted = list.sortedBy(s -> s);
 
         assertEquals(strings(), sorted);
     }
 
     @Test
-    void sortByKeyOnOneElementReturnsEqualNewList() {
+    void sortedByKeyOnOneElementReturnsEqualNewList() {
         EnumerableList<String> list = strings("a");
 
-        EnumerableList<String> sorted = list.sortBy(s -> s);
+        EnumerableList<String> sorted = list.sortedBy(s -> s);
 
         assertEquals(strings("a"), sorted);
         assertNotSame(list, sorted);
     }
 
     @Test
-    void sortByKeyKeepsOrderWhenAllKeysAreEqualAscending() {
+    void sortedByKeyKeepsOrderWhenAllKeysAreEqualAscending() {
         EnumerableList<Person> list = people(new Person(1, "c"), new Person(1, "a"), new Person(1, "b"));
 
-        EnumerableList<Person> sorted = list.sortBy(Person::id);
+        EnumerableList<Person> sorted = list.sortedBy(Person::id);
 
         assertEquals(list, sorted);
     }
 
     @Test
-    void sortByKeyKeepsOrderWhenAllKeysAreEqualDescending() {
+    void sortedByKeyKeepsOrderWhenAllKeysAreEqualDescending() {
         EnumerableList<Person> list = people(new Person(1, "c"), new Person(1, "a"), new Person(1, "b"));
 
-        EnumerableList<Person> sorted = list.sortBy(Person::id, SortDirection.DESC);
+        EnumerableList<Person> sorted = list.sortedBy(Person::id, SortDirection.DESC);
 
         assertEquals(list, sorted);
     }
 
     @Test
-    void sortByKeyThrowsOnNullKeyFunction() {
+    void sortedByKeyThrowsOnNullKeyFunction() {
         EnumerableList<String> list = strings("a");
 
         NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.sortBy((Function<String, String>) null));
+                NullPointerException.class, () -> list.sortedBy((Function<String, String>) null));
         assertEquals("key", e.getMessage());
     }
 
     @Test
-    void sortByKeyThrowsOnNullKeyFunctionEvenWhenListIsEmpty() {
+    void sortedByKeyThrowsOnNullKeyFunctionEvenWhenListIsEmpty() {
         EnumerableList<String> list = strings();
 
         NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.sortBy((Function<String, String>) null));
+                NullPointerException.class, () -> list.sortedBy((Function<String, String>) null));
         assertEquals("key", e.getMessage());
     }
 
-    // sortBy(key, direction)
+    // sortedBy(key, direction)
 
     @Test
-    void sortByKeyAscendingEqualsSortByKey() {
+    void sortedByKeyAscendingEqualsSortByKey() {
         EnumerableList<Integer> list = ints(3, 1, 2);
 
-        EnumerableList<Integer> sorted = list.sortBy(i -> i, SortDirection.ASC);
+        EnumerableList<Integer> sorted = list.sortedBy(i -> i, SortDirection.ASC);
 
-        assertEquals(list.sortBy(i -> i), sorted);
+        assertEquals(list.sortedBy(i -> i), sorted);
     }
 
     @Test
-    void sortByKeyAscendingOrdersStringsAscending() {
+    void sortedByKeyAscendingOrdersStringsAscending() {
         EnumerableList<String> list = strings("taylor", "dayle");
 
-        EnumerableList<String> sorted = list.sortBy(s -> s, SortDirection.ASC);
+        EnumerableList<String> sorted = list.sortedBy(s -> s, SortDirection.ASC);
 
         assertEquals(strings("dayle", "taylor"), sorted);
     }
 
     @Test
-    void sortByKeyDescendingOrdersStringsDescending() {
+    void sortedByKeyDescendingOrdersStringsDescending() {
         EnumerableList<String> list = strings("dayle", "taylor");
 
-        EnumerableList<String> sorted = list.sortBy(s -> s, SortDirection.DESC);
+        EnumerableList<String> sorted = list.sortedBy(s -> s, SortDirection.DESC);
 
         assertEquals(strings("taylor", "dayle"), sorted);
     }
 
     @Test
-    void sortByKeyDescendingKeepsOriginalOrderOfEqualKeys() {
+    void sortedByKeyDescendingKeepsOriginalOrderOfEqualKeys() {
         EnumerableList<Person> list = people(new Person(1, "foo"), new Person(2, "bar"), new Person(2, "baz"));
 
-        EnumerableList<Person> sorted = list.sortBy(Person::id, SortDirection.DESC);
+        EnumerableList<Person> sorted = list.sortedBy(Person::id, SortDirection.DESC);
 
         assertEquals(people(new Person(2, "bar"), new Person(2, "baz"), new Person(1, "foo")), sorted);
     }
 
     @Test
-    void sortByKeyThrowsOnNullDirection() {
+    void sortedByKeyThrowsOnNullDirection() {
         EnumerableList<String> list = strings("a");
 
-        NullPointerException e = assertThrows(NullPointerException.class, () -> list.sortBy(s -> s, null));
+        NullPointerException e = assertThrows(
+                NullPointerException.class, () -> list.sortedBy(s -> s, null));
         assertEquals("direction", e.getMessage());
     }
 
     @Test
-    void sortByKeyWithDirectionThrowsOnNullKeyFunction() {
+    void sortedByKeyWithDirectionThrowsOnNullKeyFunction() {
         EnumerableList<String> list = strings("a");
 
         NullPointerException e = assertThrows(
                 NullPointerException.class,
-                () -> list.sortBy((Function<String, String>) null, SortDirection.ASC));
+                () -> list.sortedBy((Function<String, String>) null, SortDirection.ASC));
         assertEquals("key", e.getMessage());
     }
 
     @Test
-    void sortByKeyWithDirectionThrowsOnNullKeyFunctionEvenWhenListIsEmpty() {
+    void sortedByKeyWithDirectionThrowsOnNullKeyFunctionEvenWhenListIsEmpty() {
         EnumerableList<String> list = strings();
 
         NullPointerException e = assertThrows(
                 NullPointerException.class,
-                () -> list.sortBy((Function<String, String>) null, SortDirection.DESC));
+                () -> list.sortedBy((Function<String, String>) null, SortDirection.DESC));
         assertEquals("key", e.getMessage());
     }
 
-    // sortBy: null keys
+    // sortedBy: null keys
 
     private static void assertNullSortKey(Executable sort, int index) {
         DiwanCollectionsException e = assertThrows(DiwanCollectionsException.class, sort);
         assertEquals(
-                "diwan.collections.NULL_SORT_KEY: sortBy key is null at index " + index,
+                "diwan.collections.NULL_SORT_KEY: sortedBy key is null at index " + index,
                 e.getMessage());
         assertEquals(DiwanCollectionsErrorCode.NULL_SORT_KEY, e.errorCode());
         assertEquals(Map.of("index", index), e.context());
     }
 
     @Test
-    void sortByKeyThrowsWhenAKeyIsNullAndNamesItsIndex() {
+    void sortedByKeyThrowsWhenAKeyIsNullAndNamesItsIndex() {
         EnumerableList<String> list = strings("a", null);
 
-        assertNullSortKey(() -> list.sortBy(s -> s), 1);
+        assertNullSortKey(() -> list.sortedBy(s -> s), 1);
     }
 
     @Test
-    void sortByKeyThrowsWhenTheOnlyKeyIsNull() {
+    void sortedByKeyThrowsWhenTheOnlyKeyIsNull() {
         EnumerableList<String> list = strings((String) null);
 
-        assertNullSortKey(() -> list.sortBy(s -> s), 0);
+        assertNullSortKey(() -> list.sortedBy(s -> s), 0);
     }
 
     @Test
-    void sortByKeyDescendingThrowsWhenAKeyIsNull() {
+    void sortedByKeyDescendingThrowsWhenAKeyIsNull() {
         EnumerableList<String> list = strings("a", null);
 
-        assertNullSortKey(() -> list.sortBy(s -> s, SortDirection.DESC), 1);
+        assertNullSortKey(() -> list.sortedBy(s -> s, SortDirection.DESC), 1);
     }
 
     @Test
-    void sortByKeyNamesTheIndexOfAKeyFunctionResultThatIsNull() {
+    void sortedByKeyNamesTheIndexOfAKeyFunctionResultThatIsNull() {
         EnumerableList<String> list = strings("a", "b", "c", "d");
 
-        assertNullSortKey(() -> list.sortBy(s -> s.equals("c") ? null : s), 2);
+        assertNullSortKey(() -> list.sortedBy(s -> s.equals("c") ? null : s), 2);
     }
 
     @Test
-    void sortByKeyOnEmptyListNeverThrowsForNullKeys() {
+    void sortedByKeyOnEmptyListNeverThrowsForNullKeys() {
         EnumerableList<String> list = strings();
 
-        EnumerableList<String> sorted = list.sortBy(s -> null);
+        EnumerableList<String> sorted = list.sortedBy(s -> null);
 
         assertEquals(strings(), sorted);
     }

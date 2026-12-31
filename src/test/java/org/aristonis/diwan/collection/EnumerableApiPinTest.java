@@ -25,9 +25,10 @@ class EnumerableApiPinTest {
             "lazy");
 
     private static final List<String> STEP_NAMES = List.of(
-            "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
+            "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "takeLast",
+            "skip",
             "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "eager",
-            "zip", "chunk", "sliding", "chunkWhile", "chunkBy", "firstOrFail",
+            "zip", "zipAll", "chunk", "sliding", "chunkWhile", "chunkBy", "firstOrFail",
             "sole", "containsWhere", "every", "search", "sum", "sumDouble", "sumDecimal", "avg",
             "min", "max", "reduce", "implode", "join");
 

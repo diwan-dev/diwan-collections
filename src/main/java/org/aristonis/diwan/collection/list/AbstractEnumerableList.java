@@ -68,10 +68,10 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * must not change this list. The method returns a new list on every call: never a cached or
      * shared instance, because the inner lists of one result must be different objects.
      *
-     * <p>The operations that call it are {@code sortBy}, {@code sortUsing}, {@code unique} (both
+     * <p>The operations that call it are {@code sortedBy}, {@code sortUsing}, {@code unique} (both
      * forms), {@code duplicates()}, {@code diff}, {@code intersection}, {@code filter},
      * {@code reject}, {@code concat}, {@code reverse}, {@code shuffled},
-     * {@code partition}, {@code take}, {@code skip}, {@code slice}, {@code nth},
+     * {@code partition}, {@code take}, {@code takeLast}, {@code skip}, {@code slice}, {@code nth},
      * {@code forPage}, {@code takeUntil}, {@code takeWhile}, {@code skipUntil},
      * {@code skipWhile}, {@code chunk}, {@code chunkWhile}, {@code chunkBy}, {@code split},
      * {@code splitIn}, {@code sliding}, {@code mode()} and {@code groupBy}, which calls it
@@ -79,11 +79,12 @@ public abstract class AbstractEnumerableList<T> extends AbstractList<T>
      * {@code chunkBy}, {@code split}, {@code splitIn} and {@code sliding} is a plain list and
      * does not call this method. The outer map of {@code groupBy} is a plain map
      * and does not call it. {@code pad}, {@code applyWhenEmpty}, {@code map}, {@code pluck},
-     * {@code flatMap}, {@code zip} and {@code duplicates(function)} never call it. The scalar
-     * aggregates {@code sum}, {@code sumDouble}, {@code sumDecimal}, {@code avg}, {@code median},
-     * {@code min}, {@code max}, {@code percentage}, {@code percentageDecimal}, {@code reduce} and
-     * {@code every}, and {@code mode(Function)} never call it either: the aggregates return a
-     * scalar, and {@code mode(Function)} returns a list built without this method.
+     * {@code flatMap}, {@code zip}, {@code zipAll} and {@code duplicates(function)} never call it.
+     * The scalar aggregates {@code sum}, {@code sumDouble}, {@code sumDecimal}, {@code avg},
+     * {@code median}, {@code min}, {@code max}, {@code percentage}, {@code percentageDecimal},
+     * {@code reduce} and {@code every}, and {@code mode(Function)} never call it either: the
+     * aggregates return a scalar, and {@code mode(Function)} returns a list built without this
+     * method.
      *
      * <p>A {@code null} return throws a {@code DiwanCollectionsException} with the code
      * {@code NULL_CALLBACK_RESULT}, the member set to the operation name (mode for {@code mode()})

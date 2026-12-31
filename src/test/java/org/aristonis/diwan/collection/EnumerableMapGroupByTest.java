@@ -52,7 +52,7 @@ class EnumerableMapGroupByTest {
                 map.groupBy((k, v) -> v % 2);
 
         EnumerableList<Integer> odd = result.get(1);
-        assertEquals(asList(3, 1), result.get(1).sortBy(x -> -x));
+        assertEquals(asList(3, 1), result.get(1).sortedBy(x -> -x));
         assertEquals(asList(1, 3), odd);
     }
 

@@ -188,7 +188,7 @@ class EnumerableTest {
         Enumerable<String> items = over(Arrays.asList("bb", "a", "cc"));
 
         EnumerableMap<Integer, EnumerableList<String>> result = items.groupBy(String::length);
-        result.get(2).sortBy(s -> s);
+        result.get(2).sortedBy(s -> s);
 
         assertEquals(Arrays.asList("bb", "cc"), result.get(2));
     }

@@ -1,8 +1,8 @@
 // --- about start ---
 // desc: The public list API: factories, lookups and every list operation as default members;
 //   the loops live in the List* helpers.
-// outline: factories, lookups, sort and set, transform, shuffled, applyWhenEmpty, chunkBy, where,
-//   whereNull, whereNotNull, whereIn, whereNotIn, whereBetween, whereNotBetween,
+// outline: factories, lookups, sort and set, transform, takeLast, shuffled, applyWhenEmpty,
+//   chunkBy, where, whereNull, whereNotNull, whereIn, whereNotIn, whereBetween, whereNotBetween,
 //   whereInstanceOf, text, JSON
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -33,6 +33,7 @@ import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsGroupCountTooSmallException;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsCountTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
@@ -489,7 +490,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * Returns the elements sorted by a key, smallest key first.
      *
      * <p>The sort is stable, so elements with equal keys keep their order. The key is computed once
-     * per element. Use {@link #sortBy(Function, SortDirection)} for descending order;
+     * per element. Use {@link #sortedBy(Function, SortDirection)} for descending order;
      * nulls-first and multi-key orders go through {@link #sortUsing(Comparator)}.
      *
      * <p>On a subclass of {@link AbstractEnumerableList} the result is built by
@@ -504,9 +505,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
-    default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
+    default <K extends Comparable<? super K>> EnumerableList<T> sortedBy(
             Function<? super T, ? extends K> key) {
-        return ListSorting.sortBy(this, key, SortDirection.ASC);
+        return ListSorting.sortedBy(this, key, SortDirection.ASC);
     }
 
     /**
@@ -530,9 +531,9 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
-    default <K extends Comparable<? super K>> EnumerableList<T> sortBy(
+    default <K extends Comparable<? super K>> EnumerableList<T> sortedBy(
             Function<? super T, ? extends K> key, SortDirection direction) {
-        return ListSorting.sortBy(this, key, direction);
+        return ListSorting.sortedBy(this, key, direction);
     }
 
     /**
@@ -1421,28 +1422,55 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     }
 
     /**
-     * Combines this list with another iterable pair by pair through a function.
+     * Combines this list with another iterable pair by pair through a function, up to the end of
+     * the shorter side.
      *
-     * <p>The longer side decides the length of the result. The combiner receives {@code null}
-     * for the side that has run out, and a {@code null} element is passed as it is. Two empty
-     * sides give an empty list, and both iterables are read once. To combine more than two lists,
-     * chain {@code zip} calls.
+     * <p>The shorter side decides the length of the result; the extra elements of the longer side
+     * are left out. A {@code null} element is passed to the combiner as it is. An empty side gives
+     * an empty list. To keep the extra elements, use {@link #zipAll(Iterable, BiFunction)}.
      *
-     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
+     * <p>The other iterable is read once and only as far as needed, so an endless one is fine. The
+     * pass of a lazy view given as {@code other} ends with this call, which closes its source
+     * unless the view is {@link LazyEnumerable#keepOpen() kept open}.
      *
-     * <p>A Kotlin call {@code list.zip(other) { a, b -> }} binds to this member, which pads the
-     * shorter side with {@code null}; Kotlin's own {@code zip} stops at the shorter side instead.
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass. A Kotlin call
+     * {@code list.zip(other) { a, b -> }} binds to this member, which stops at the shorter side
+     * like Kotlin's own {@code zip}.
      *
      * @param other the iterable that gives the right side of each pair, read once
      * @param combiner the function that builds one result from a left and a right element
      * @param <U> the element type of the other iterable
      * @param <R> the element type of the result
-     * @return a new list with one combined element per pair
+     * @return a new list with one combined element per pair, as long as the shorter side
      * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
      */
     default <U, R> EnumerableList<R> zip(
             Iterable<? extends U> other, BiFunction<? super T, ? super U, ? extends R> combiner) {
         return ListCombining.zip(this, other, combiner);
+    }
+
+    /**
+     * Combines this list with another iterable pair by pair through a function, up to the end of
+     * the longer side.
+     *
+     * <p>The longer side decides the length of the result. The combiner receives {@code null}
+     * for the side that has run out, and a {@code null} element is passed as it is, so the two
+     * look the same to the combiner. Two empty sides give an empty list, and both iterables are
+     * read once. To stop at the shorter side, use {@link #zip(Iterable, BiFunction)}.
+     *
+     * <p>The result is a plain {@link EnumerableList}, whatever the subclass.
+     *
+     * @param other the iterable that gives the right side of each pair, read once to its end
+     * @param combiner the function that builds one result from a left and a right element; it gets
+     *     {@code null} for the side that is shorter
+     * @param <U> the element type of the other iterable
+     * @param <R> the element type of the result
+     * @return a new list with one combined element per pair, as long as the longer side
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    default <U, R> EnumerableList<R> zipAll(
+            Iterable<? extends U> other, BiFunction<? super T, ? super U, ? extends R> combiner) {
+        return ListCombining.zipAll(this, other, combiner);
     }
 
     /**
@@ -1565,18 +1593,17 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     /**
      * Returns a new list with the first elements, up to a count.
      *
-     * <p>A count of zero or more gives at most that many elements from the start, and fewer
-     * when the list is shorter. A count of zero gives an empty list. A negative count gives the
-     * last elements, up to its size without the sign. For example, {@code take(2)} of
-     * {@code [1, 2, 3]} is {@code [1, 2]}, and {@code take(-2)} is {@code [2, 3]}. Take care
-     * with a computed negative count: it reads from the end, not as an error.
+     * <p>The result is shorter than the count when the list is. A count of zero gives an empty
+     * list, and a count below zero throws. For example, {@code take(2)} of {@code [1, 2, 3]} is
+     * {@code [1, 2]}. For the elements at the end, use {@link #takeLast(int)}.
      *
      * <p>The result is a new read-only list, never the receiver, and null elements are kept.
      * On a subclass of {@link AbstractEnumerableList} the result is built by
      * {@link AbstractEnumerableList#newList(List)}.
      *
-     * @param count the most elements to take; below zero it takes that many from the end
-     * @return a new read-only list of the selected elements
+     * @param count the most elements to take, at least zero
+     * @return a new read-only list of the first elements
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
      * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
@@ -1585,21 +1612,40 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
     }
 
     /**
-     * Returns a new list without the first elements, up to a count.
+     * Returns a new list with the last elements, up to a count, in list order.
      *
-     * <p>A count of zero or more leaves out that many elements from the start, and an empty list
-     * comes back when the count is at least the size. A count of zero returns every element. A
-     * negative count keeps the last elements, up to its size without the sign, so {@code
-     * skip(-2)} of {@code [1, 2, 3, 4, 5, 6]} is {@code [5, 6]}. Take care with a computed
-     * negative count: it reads from the end, not as an error.
+     * <p>The result is shorter than the count when the list is. A count of zero gives an empty
+     * list, and a count below zero throws. For example, {@code takeLast(2)} of {@code [1, 2, 3]}
+     * is {@code [2, 3]}.
      *
      * <p>The result is a new read-only list, never the receiver, and null elements are kept.
      * On a subclass of {@link AbstractEnumerableList} the result is built by
      * {@link AbstractEnumerableList#newList(List)}.
      *
-     * @param count the number of leading elements to leave out; below zero it keeps that many
-     *     from the end
+     * @param count the most elements to take, at least zero
+     * @return a new read-only list of the last elements
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
+     * @throws DiwanCollectionsNullCallbackResultException if a
+     *     {@code newList} override returns {@code null}
+     */
+    default EnumerableList<T> takeLast(int count) {
+        return ListSlicing.takeLast(this, count);
+    }
+
+    /**
+     * Returns a new list without the first elements, up to a count.
+     *
+     * <p>A count of at least the size gives an empty list. A count of zero returns every element,
+     * and a count below zero throws. For example, {@code skip(2)} of {@code [1, 2, 3]} is
+     * {@code [3]}.
+     *
+     * <p>The result is a new read-only list, never the receiver, and null elements are kept.
+     * On a subclass of {@link AbstractEnumerableList} the result is built by
+     * {@link AbstractEnumerableList#newList(List)}.
+     *
+     * @param count the number of leading elements to leave out, at least zero
      * @return a new read-only list of the elements after the skipped ones
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero
      * @throws DiwanCollectionsNullCallbackResultException if a
      *     {@code newList} override returns {@code null}
      */
@@ -2078,7 +2124,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * Finds the smallest key value of the list, in {@link Comparable} order.
      *
      * <p>The result is the key value, not the element. For example, the keys 3, 1 and 2 give 1.
-     * The order is the one of {@link #sortBy(Function)}: for {@link Double} keys {@code NaN}
+     * The order is the one of {@link #sortedBy(Function)}: for {@link Double} keys {@code NaN}
      * counts as the largest value and {@code -0.0} comes before {@code 0.0}. The key function
      * runs once per element. A null key is skipped, so an empty list, or a list where every key
      * is null, gives an empty {@link Optional}. The first of equal keys is returned.
@@ -2099,7 +2145,7 @@ public interface EnumerableList<T> extends List<T>, Enumerable<T>, Jsonable {
      * Finds the largest key value of the list, in {@link Comparable} order.
      *
      * <p>The result is the key value, not the element. For example, the keys 3, 1 and 2 give 3.
-     * The order is the one of {@link #sortBy(Function)}: for {@link Double} keys {@code NaN}
+     * The order is the one of {@link #sortedBy(Function)}: for {@link Double} keys {@code NaN}
      * counts as the largest value and {@code -0.0} comes before {@code 0.0}. The key function
      * runs once per element. A null key is skipped, so an empty list, or a list where every key
      * is null, gives an empty {@link Optional}. The first of equal keys is returned.

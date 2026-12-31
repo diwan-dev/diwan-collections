@@ -1,5 +1,5 @@
 // --- about start ---
-// desc: Tests that the EnumerableList Javadoc states the sole count and the zip Kotlin difference.
+// desc: Tests that the EnumerableList Javadoc states the sole count and that zip stops like Kotlin.
 // outline: sole count notes, zip Kotlin note
 // --- about end ---
 package org.aristonis.diwan.collection;
@@ -53,10 +53,10 @@ class EnumerableListJavadocNotesTest {
     }
 
     @Test
-    void zipNamesKotlinAndShorterSide() throws IOException {
+    void zipSaysItStopsAtTheShorterSideLikeKotlin() throws IOException {
         String doc = docOf("zip\\(");
 
-        assertTrue(doc.contains("Kotlin"));
-        assertTrue(doc.contains("shorter side"));
+        assertTrue(doc.contains("stops at the shorter side"));
+        assertTrue(doc.contains("like Kotlin's own"));
     }
 }

@@ -105,8 +105,8 @@ class ListKeepPathTest {
     }
 
     @Test
-    void sortByOnAPlainListKeepsTheSortedElements() {
-        EnumerableList<Integer> result = plain(3, 1, 2).sortBy(x -> x);
+    void sortedByOnAPlainListKeepsTheSortedElements() {
+        EnumerableList<Integer> result = plain(3, 1, 2).sortedBy(x -> x);
 
         assertKept(asList(1, 2, 3), result);
     }
@@ -156,10 +156,10 @@ class ListKeepPathTest {
     // --- a subclass that does not override newList ---
 
     @Test
-    void sortByOnASubclassWithoutANewListOverrideReturnsANewList() {
+    void sortedByOnASubclassWithoutANewListOverrideReturnsANewList() {
         Receiver<Integer> receiver = new Receiver<>(asList(3, 1, 2));
 
-        EnumerableList<Integer> result = receiver.sortBy(x -> x);
+        EnumerableList<Integer> result = receiver.sortedBy(x -> x);
 
         assertEquals(asList(1, 2, 3), result);
         assertNotSame(receiver, result);
@@ -178,9 +178,9 @@ class ListKeepPathTest {
     // --- a result does not change when the receiver changes ---
 
     @Test
-    void sortByResultIgnoresALaterChangeToTheReceiver() {
+    void sortedByResultIgnoresALaterChangeToTheReceiver() {
         Receiver<Integer> receiver = new Receiver<>(asList(3, 1, 2));
-        EnumerableList<Integer> result = receiver.sortBy(x -> x);
+        EnumerableList<Integer> result = receiver.sortedBy(x -> x);
 
         receiver.items().add(0);
         receiver.items().set(0, 9);
@@ -277,8 +277,8 @@ class ListKeepPathTest {
     // --- element-keeping results keep their content ---
 
     @Test
-    void sortByKeepsTheElementsSorted() {
-        assertEquals(asList(1, 2, 3), plain(2, 3, 1).sortBy(x -> x));
+    void sortedByKeepsTheElementsSorted() {
+        assertEquals(asList(1, 2, 3), plain(2, 3, 1).sortedBy(x -> x));
     }
 
     @Test

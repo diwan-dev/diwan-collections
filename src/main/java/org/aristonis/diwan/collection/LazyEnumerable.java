@@ -2,10 +2,10 @@
 // desc: Opt-in lazy sequence: steps run during one pass over the source, which the pass closes.
 // outline: from, range, times, empty, filter, reject, where, whereNull, whereNotNull, whereIn,
 //   whereNotIn, whereBetween, whereNotBetween, whereInstanceOf, map, flatMap, tapEach, concat,
-//   take, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, chunk, sliding,
-//   chunkWhile, chunkBy, lazy, eager, toList, toSet, toMap, groupBy, count, stream, isEmpty,
-//   findFirst, firstOrFail, sole, containsWhere, every, search, sum, sumDouble, sumDecimal, avg,
-//   min, max, reduce, implode, join
+//   take, takeLast, skip, takeWhile, takeUntil, skipWhile, skipUntil, keepOpen, zip, zipAll,
+//   chunk, sliding, chunkWhile, chunkBy, lazy, eager, toList, toSet, toMap, groupBy, count, stream,
+//   isEmpty, findFirst, firstOrFail, sole, containsWhere, every, search, sum, sumDouble,
+//   sumDecimal, avg, min, max, reduce, implode, join
 // --- about end ---
 package org.aristonis.diwan.collection;
 
@@ -30,6 +30,7 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsCountTooSmallException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsItemNotFoundException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsMultipleItemsFoundException;
 import org.aristonis.diwan.collection.exception.DiwanCollectionsNullCallbackResultException;
@@ -90,9 +91,8 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * stream operation, such as a {@code map} or {@code forEach} lambda of the {@link Stream}, does
  * not pass through the chain, so the source closes only when the stream is closed.
  *
- * <p>A negative count in {@link #take(int)} or {@link #skip(int)} reads the whole source before
- * the first item is given. A database-backed source pulls every row, and an endless source never
- * returns.
+ * <p>{@link #takeLast(int)} reads the whole source before the first item is given. A
+ * database-backed source pulls every row, and an endless source never returns.
  *
  * <p>Cost of a chain: {@link #concat(Iterable)} on a view built by {@code concat} adds a part to
  * the same step and no call level, so a chain of thousands of {@code concat} calls reads without
@@ -100,8 +100,8 @@ import org.aristonis.diwan.collection.list.ListBridge;
  * level. Every other step adds one call level to each pull, so a chain of very many
  * other steps can overflow the stack.
  *
- * <p>A class that implements this interface itself must supply the nineteen abstract members
- * ({@link #iterator()} and the eighteen steps), which need the pass state of the hidden
+ * <p>A class that implements this interface itself must supply the twenty-one abstract members
+ * ({@link #iterator()} and the twenty steps), which need the pass state of the hidden
  * implementation; to hand out a lazy view without implementing it, return
  * {@link #from(Iterable)}.
  *
@@ -475,29 +475,42 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
     LazyEnumerable<T> concat(Iterable<? extends T> items);
 
     /**
-     * Keeps the first elements, or the last ones for a negative count.
+     * Keeps the first elements, up to a count.
      *
-     * <p>Read rule: a positive count reads exactly that many elements and never asks the source
-     * for one more; a count of zero never opens the source. A negative count reads the whole
-     * source before the first element is given and keeps only the last {@code -count} elements,
-     * so a database source pulls every row and an endless source never returns. A Kotlin caller
-     * gets the last elements here, not an exception.
+     * <p>Read rule: reads at most that many elements and never asks the source for one more. A
+     * count of zero never opens the source. For the elements at the end, use
+     * {@link #takeLast(int)}.
      *
-     * @param count the number of elements to keep; negative keeps the last {@code -count}
-     * @return a new lazy view of the kept elements, in source order
+     * @param count the most elements to keep, at least zero
+     * @return a new lazy view of the first elements, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero, when the step
+     *     is built
      */
     LazyEnumerable<T> take(int count);
 
     /**
-     * Drops the first elements, or keeps only the last ones for a negative count.
+     * Keeps the last elements, up to a count.
      *
-     * <p>Read rule: a positive count reads and discards that many elements, then gives the rest
-     * as they come. A negative count reads the whole source before the first element is given and
-     * keeps only the last {@code -count} elements, in source order, so a database source pulls
-     * every row and an endless source never returns.
+     * <p>Read rule: reads the whole source before the first element is given and holds at most
+     * {@code count} elements, so a database source pulls every row and an endless source never
+     * returns. A count of zero never opens the source.
      *
-     * @param count the number of elements to drop; negative keeps only the last {@code -count}
+     * @param count the most elements to keep, at least zero
+     * @return a new lazy view of the last elements, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero, when the step
+     *     is built
+     */
+    LazyEnumerable<T> takeLast(int count);
+
+    /**
+     * Drops the first elements, up to a count.
+     *
+     * <p>Read rule: reads and discards that many elements, then gives the rest as they come.
+     *
+     * @param count the number of elements to drop, at least zero
      * @return a new lazy view of the remaining elements, in source order
+     * @throws DiwanCollectionsCountTooSmallException if {@code count} is below zero, when the step
+     *     is built
      */
     LazyEnumerable<T> skip(int count);
 
@@ -563,19 +576,42 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
 
     /**
      * Pairs each element with the element of another iterable at the same position and combines
-     * the two.
+     * the two, up to the end of the shorter side.
      *
-     * <p>The view runs until both sides are used up. The shorter side pads with null, so the
-     * combiner sees a {@code null} for each missing element. Kotlin's {@code zip} stops at the
-     * shorter side, while this member pads; a Kotlin caller of a lazy view binds to this member.
+     * <p>The view ends when either side is used up, so the extra elements of the longer side are
+     * left out and one side may be endless. Kotlin's {@code zip} also stops at the shorter side; a
+     * Kotlin caller of a lazy view binds to this member. To keep the extra elements, use
+     * {@link #zipAll(Iterable, BiFunction)}.
      *
      * <p>Read rule: building the step reads nothing. The other iterable is opened at the first
      * pull, read once per pass and never copied, so a change to it before the pass starts is
-     * seen. In each round every side that is not finished is asked once, and a finished side is
-     * never asked again. The other iterable is never closed by the chain, except an inner lazy
-     * view, which ends with the outer pass. The rule is: do not zip two passes of one closeable
-     * source, because the first pass to end closes it; use {@link #sliding(int)} with a size of 2
-     * for neighbours, or call {@link #keepOpen()}.
+     * seen. In each round this view is asked first, and the other side only when this view has an
+     * element. So when the other side is shorter, one extra element of this view is read and
+     * dropped. The other iterable is never closed by the chain, except an inner lazy view, which
+     * ends with the outer pass. The rule is: do not zip two passes of one closeable source,
+     * because the first pass to end closes it; use {@link #sliding(int)} with a size of 2 for
+     * neighbours, or call {@link #keepOpen()}.
+     *
+     * @param other the elements to pair with, read once in each pass
+     * @param combiner the function that combines an element and its partner
+     * @param <U> the element type of the other iterable
+     * @param <R> the combined element type
+     * @return a new lazy view of the combined elements, as long as the shorter side
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+            BiFunction<? super T, ? super U, ? extends R> combiner);
+
+    /**
+     * Pairs each element with the element of another iterable at the same position and combines
+     * the two, up to the end of the longer side.
+     *
+     * <p>The view runs until both sides are used up. The shorter side pads with null, so the
+     * combiner sees a {@code null} for each missing element. To stop at the shorter side, use
+     * {@link #zip(Iterable, BiFunction)}.
+     *
+     * <p>Read rule: the same as {@link #zip(Iterable, BiFunction)}, except that in each round
+     * every side that is not finished is asked once, and a finished side is never asked again.
      *
      * @param other the elements to pair with, read once in each pass
      * @param combiner the function that combines an element and its partner; it gets a
@@ -585,7 +621,7 @@ public interface LazyEnumerable<T> extends Enumerable<T> {
      * @return a new lazy view of the combined elements, as long as the longer side
      * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
      */
-    <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+    <U, R> LazyEnumerable<R> zipAll(Iterable<? extends U> other,
             BiFunction<? super T, ? super U, ? extends R> combiner);
 
     /**

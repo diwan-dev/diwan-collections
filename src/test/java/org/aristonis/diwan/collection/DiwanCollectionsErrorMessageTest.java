@@ -116,7 +116,7 @@ class DiwanCollectionsErrorMessageTest {
     void nullSortKeyMessageStartsWithCodeAndHidesElements() {
         EnumerableList<String> list = secrets();
 
-        DiwanCollectionsException error = thrownBy(() -> list.sortBy(item -> (String) null));
+        DiwanCollectionsException error = thrownBy(() -> list.sortedBy(item -> (String) null));
 
         assertPrefixed(error, "NULL_SORT_KEY");
         assertNoSecret(error);

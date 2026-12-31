@@ -85,24 +85,6 @@ class EnumerableListSkipTest {
     }
 
     @Test
-    void skipNegativeCountKeepsTheLastElements() {
-        EnumerableList<Integer> list = oneToSix();
-
-        EnumerableList<Integer> result = list.skip(-2);
-
-        assertEquals(asList(5, 6), result);
-    }
-
-    @Test
-    void skipMinValueReturnsAllElements() {
-        EnumerableList<Integer> list = oneToSix();
-
-        EnumerableList<Integer> result = list.skip(Integer.MIN_VALUE);
-
-        assertEquals(asList(1, 2, 3, 4, 5, 6), result);
-    }
-
-    @Test
     void skipMaxValueGivesEmptyList() {
         EnumerableList<Integer> list = oneToSix();
 

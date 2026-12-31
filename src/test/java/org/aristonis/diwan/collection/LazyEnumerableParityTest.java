@@ -114,6 +114,10 @@ class LazyEnumerableParityTest {
         return new Step("take(" + count + ")", l -> l.take(count), v -> v.take(count));
     }
 
+    private static Step takeLast(int count) {
+        return new Step("takeLast(" + count + ")", l -> l.takeLast(count), v -> v.takeLast(count));
+    }
+
     private static Step skip(int count) {
         return new Step("skip(" + count + ")", l -> l.skip(count), v -> v.skip(count));
     }
@@ -146,8 +150,7 @@ class LazyEnumerableParityTest {
                         1, 2, 3, 4, 5, 6, 7, 8),
                 Case.gives("six", take(3), SIX, 1, 2, 3),
                 Case.gives("six", skip(2), SIX, 3, 4, 5, 6),
-                Case.gives("six", take(-2), SIX, 5, 6),
-                Case.gives("six", skip(-2), SIX, 5, 6),
+                Case.gives("six", takeLast(2), SIX, 5, 6),
                 Case.gives("six", takeWhile("below 4", lessThan(4)), SIX, 1, 2, 3),
                 Case.gives("six", takeUntil("equal 4", equalTo(4)), SIX, 1, 2, 3),
                 Case.gives("six", skipWhile("below 4", lessThan(4)), SIX, 4, 5, 6),
@@ -157,6 +160,7 @@ class LazyEnumerableParityTest {
     private static List<Case> countCases() {
         List<Case> cases = new ArrayList<>();
         cases.add(Case.givesNothing("zero count", take(0), SIX));
+        cases.add(Case.givesNothing("zero count", takeLast(0), SIX));
         cases.add(Case.gives("zero count", skip(0), SIX, 1, 2, 3, 4, 5, 6));
         cases.add(Case.gives("one", take(1), SIX, 1));
         cases.add(Case.gives("one", skip(1), SIX, 2, 3, 4, 5, 6));
@@ -164,18 +168,13 @@ class LazyEnumerableParityTest {
         cases.add(Case.givesNothing("size", skip(6), SIX));
         cases.add(Case.gives("size plus one", take(7), SIX, 1, 2, 3, 4, 5, 6));
         cases.add(Case.givesNothing("size plus one", skip(7), SIX));
-        cases.add(Case.gives("minus one", take(-1), SIX, 6));
-        cases.add(Case.gives("minus one", skip(-1), SIX, 6));
-        cases.add(Case.gives("minus size", take(-6), SIX, 1, 2, 3, 4, 5, 6));
-        cases.add(Case.gives("minus size", skip(-6), SIX, 1, 2, 3, 4, 5, 6));
-        cases.add(Case.gives("minus size minus one", take(-7), SIX, 1, 2, 3, 4, 5, 6));
-        cases.add(Case.gives("minus size minus one", skip(-7), SIX, 1, 2, 3, 4, 5, 6));
-        cases.add(Case.gives("min int", take(Integer.MIN_VALUE), SIX, 1, 2, 3, 4, 5, 6));
-        cases.add(Case.gives("min int", skip(Integer.MIN_VALUE), SIX, 1, 2, 3, 4, 5, 6));
+        cases.add(Case.gives("last one", takeLast(1), SIX, 6));
+        cases.add(Case.gives("last size", takeLast(6), SIX, 1, 2, 3, 4, 5, 6));
+        cases.add(Case.gives("last size plus one", takeLast(7), SIX, 1, 2, 3, 4, 5, 6));
+        cases.add(Case.gives("last max int", takeLast(Integer.MAX_VALUE), SIX, 1, 2, 3, 4, 5, 6));
         cases.add(Case.gives("max int", take(Integer.MAX_VALUE), SIX, 1, 2, 3, 4, 5, 6));
         cases.add(Case.givesNothing("max int", skip(Integer.MAX_VALUE), SIX));
-        cases.add(Case.gives("two items", take(-2), list(1, 2), 1, 2));
-        cases.add(Case.gives("two items", skip(-5), list(1, 2), 1, 2));
+        cases.add(Case.gives("two items", takeLast(2), list(1, 2), 1, 2));
         return cases;
     }
 
@@ -206,8 +205,7 @@ class LazyEnumerableParityTest {
                 list(null, 1), null, 1, null, 2));
         cases.add(Case.gives("null middle", take(2), NULL_MIDDLE, 1, null));
         cases.add(Case.gives("null middle", skip(1), NULL_MIDDLE, null, 3));
-        cases.add(Case.gives("null middle", take(-2), NULL_MIDDLE, null, 3));
-        cases.add(Case.gives("null middle", skip(-2), NULL_MIDDLE, null, 3));
+        cases.add(Case.gives("null middle", takeLast(2), NULL_MIDDLE, null, 3));
         cases.add(Case.gives("null middle", take(10), NULL_MIDDLE, 1, null, 3));
         return cases;
     }
@@ -256,8 +254,8 @@ class LazyEnumerableParityTest {
         List<Step> steps = List.of(
                 filter("always", ALWAYS), reject("never", NEVER), map("same", x -> x),
                 flatMap("single", x -> Collections.singletonList(x)),
-                concat("nothing", List.of()), take(1), skip(1), take(-1), skip(-1),
-                take(Integer.MIN_VALUE), skip(Integer.MAX_VALUE),
+                concat("nothing", List.of()), take(1), skip(1), takeLast(1),
+                takeLast(Integer.MAX_VALUE), skip(Integer.MAX_VALUE),
                 takeWhile("always", ALWAYS), takeUntil("never", NEVER),
                 skipWhile("never", NEVER), skipUntil("never", NEVER));
         List<Case> cases = new ArrayList<>();

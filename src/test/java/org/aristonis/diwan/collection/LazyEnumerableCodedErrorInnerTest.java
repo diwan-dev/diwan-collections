@@ -68,7 +68,7 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> b = new CloseCountingSource<>(TWO, failure);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
+                .zipAll(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
 
         assertCodedWithFailure(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown, failure);
         assertEquals(1, a.closeCount());
@@ -82,7 +82,7 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> b = new CloseCountingSource<>(TWO);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
+                .zipAll(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
 
         assertCodedWithFailure(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown, failure);
         assertEquals(1, a.closeCount());
@@ -162,7 +162,7 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> b = new CloseCountingSource<>(TWO, right);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
+                .zipAll(LazyEnumerable.from(b), Integer::sum).firstOrFail(x -> x > 100));
 
         assertCodedWithBothKept(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown, left, right);
         assertEquals(1, a.closeCount());
@@ -177,7 +177,7 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> b = new CloseCountingSource<>(TWO, right);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum).toList());
+                .zipAll(LazyEnumerable.from(b), Integer::sum).toList());
 
         DiwanCollectionsSourceCloseFailedException error =
                 assertInstanceOf(DiwanCollectionsSourceCloseFailedException.class, thrown);
@@ -199,7 +199,7 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> b = new CloseCountingSource<>(TWO);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum).toList());
+                .zipAll(LazyEnumerable.from(b), Integer::sum).toList());
 
         DiwanCollectionsSourceCloseFailedException error =
                 assertInstanceOf(DiwanCollectionsSourceCloseFailedException.class, thrown);
@@ -218,8 +218,8 @@ class LazyEnumerableCodedErrorInnerTest {
         CloseCountingSource<Integer> c = new CloseCountingSource<>(TWO);
 
         Throwable thrown = assertThrows(Throwable.class, () -> LazyEnumerable.from(a)
-                .zip(LazyEnumerable.from(b), Integer::sum)
-                .zip(LazyEnumerable.from(c), Integer::sum).firstOrFail(x -> x > 100));
+                .zipAll(LazyEnumerable.from(b), Integer::sum)
+                .zipAll(LazyEnumerable.from(c), Integer::sum).firstOrFail(x -> x > 100));
 
         assertCodedWithFailure(DiwanCollectionsErrorCode.ITEM_NOT_FOUND, thrown, failure);
         assertEquals(1, a.closeCount());

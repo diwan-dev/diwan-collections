@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.aristonis.diwan.collection.exception.DiwanCollectionsCountTooSmallException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 class EnumerableListTakeTest {
 
@@ -52,37 +54,37 @@ class EnumerableListTakeTest {
     }
 
     @Test
-    void takeNegativeOneReturnsTheLastElement() {
+    void takeLastOneReturnsTheLastElement() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        EnumerableList<Integer> result = list.take(-1);
+        EnumerableList<Integer> result = list.takeLast(1);
 
         assertEquals(asList(3), result);
     }
 
     @Test
-    void takeNegativeTwoReturnsTheLastTwoElements() {
+    void takeLastTwoReturnsTheLastTwoElementsInOrder() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        EnumerableList<Integer> result = list.take(-2);
+        EnumerableList<Integer> result = list.takeLast(2);
 
         assertEquals(asList(2, 3), result);
     }
 
     @Test
-    void takeNegativeMoreThanTheSizeReturnsAllElements() {
+    void takeLastMoreThanTheSizeReturnsAllElements() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        EnumerableList<Integer> result = list.take(-5);
+        EnumerableList<Integer> result = list.takeLast(5);
 
         assertEquals(asList(1, 2, 3), result);
     }
 
     @Test
-    void takeMinimumIntegerReturnsAllElements() {
+    void takeLastMaximumIntegerReturnsAllElements() {
         EnumerableList<Integer> list = ints(1, 2, 3);
 
-        EnumerableList<Integer> result = list.take(Integer.MIN_VALUE);
+        EnumerableList<Integer> result = list.takeLast(Integer.MAX_VALUE);
 
         assertEquals(asList(1, 2, 3), result);
     }
@@ -115,10 +117,10 @@ class EnumerableListTakeTest {
     }
 
     @Test
-    void takeNegativeOfAnEmptyListReturnsAnEmptyList() {
+    void takeLastOfAnEmptyListReturnsAnEmptyList() {
         EnumerableList<Integer> list = ints();
 
-        EnumerableList<Integer> result = list.take(-3);
+        EnumerableList<Integer> result = list.takeLast(3);
 
         assertEquals(asList(), result);
     }
@@ -164,5 +166,29 @@ class EnumerableListTakeTest {
         list.take(2);
 
         assertEquals(asList(1, 2, 3), list);
+    }
+
+    @Test
+    void takeLastZeroReturnsAnEmptyList() {
+        assertEquals(asList(), ints(1, 2, 3).takeLast(0));
+    }
+
+    @Test
+    void aCountBelowZeroIsRefusedEvenOnAnEmptyList() {
+        for (EnumerableList<Integer> list : asList(ints(1, 2, 3), ints())) {
+            assertCountRefused("take", -1, () -> list.take(-1));
+            assertCountRefused("take", Integer.MIN_VALUE, () -> list.take(Integer.MIN_VALUE));
+            assertCountRefused("takeLast", -1, () -> list.takeLast(-1));
+            assertCountRefused("skip", -1, () -> list.skip(-1));
+        }
+    }
+
+    private static void assertCountRefused(String member, int count, Executable call) {
+        DiwanCollectionsCountTooSmallException error =
+                assertThrows(DiwanCollectionsCountTooSmallException.class, call);
+
+        assertEquals("diwan.collections.COUNT_TOO_SMALL: " + member
+                + " count must be at least 0: " + count, error.getMessage());
+        assertEquals(count, error.context().get("count"));
     }
 }

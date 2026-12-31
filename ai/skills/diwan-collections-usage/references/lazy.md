@@ -11,7 +11,7 @@ cursor, a very large or slow source, or `SOURCE_CLOSE_FAILED`.
 - Re-reading
 - Closing rules
 - New steps and terminals: read rules
-- Negative counts
+- The last elements
 - Throwable ends the pass
 - Not thread safe
 - Error codes
@@ -39,10 +39,10 @@ static <T> LazyEnumerable<T> empty()
 
 // Enumerable<T>: default LazyEnumerable<T> lazy()   (reads nothing)
 
-// the steps (each returns LazyEnumerable): the 12 below, the where filters, then zip, chunk,
-// sliding, chunkWhile, chunkBy
+// the steps (each returns LazyEnumerable): the 13 below, the where filters, then zip, zipAll,
+// chunk, sliding, chunkWhile, chunkBy
 filter(Predicate)  reject(Predicate)  map(Function)  flatMap(Function)
-tapEach(Consumer)  concat(Iterable)   take(int)      skip(int)
+tapEach(Consumer)  concat(Iterable)   take(int)      takeLast(int)      skip(int)
 takeWhile(Predicate)  takeUntil(Predicate)  skipWhile(Predicate)  skipUntil(Predicate)
 // where filters, the same rules as on EnumerableList
 where(Function key, Object value)   whereNull(Function key)   whereNotNull()   whereNotNull(Function key)
@@ -50,6 +50,8 @@ whereIn(Function key, Collection<?> values)   whereNotIn(Function key, Collectio
 whereBetween(Function key, C from, C to)   whereNotBetween(Function key, C from, C to)
 <R> LazyEnumerable<R> whereInstanceOf(Class<R> type)   whereInstanceOf(Class<?>... types)
 <U, R> LazyEnumerable<R> zip(Iterable<? extends U> other,
+        BiFunction<? super T, ? super U, ? extends R> combiner)      // stops at the shorter side
+<U, R> LazyEnumerable<R> zipAll(Iterable<? extends U> other,
         BiFunction<? super T, ? super U, ? extends R> combiner)      // pads the short side with null
 LazyEnumerable<EnumerableList<T>> chunk(int size)
 LazyEnumerable<EnumerableList<T>> sliding(int size)                  // step 1
@@ -107,8 +109,8 @@ try (CursorRows rows = openRows()) {     // your Iterable + AutoCloseable
 ```
 
 Kotlin: `list.filter { }` stays eager on a list. Write `list.lazy().filter { }.take(2)` for the
-lazy view. On a lazy view, `a.lazy().zip(b) { x, y -> ... }` binds to the Diwan member and pads
-with `null` (Kotlin's own `zip` stops at the shorter side). `sum`, `min`, `max` and `reduce`
+lazy view. On a lazy view, `a.lazy().zip(b) { x, y -> ... }` binds to the Diwan member, which
+stops at the shorter side like Kotlin's own `zip`. `sum`, `min`, `max` and `reduce`
 share names with Kotlin but take a different number of arguments: `view.sum()`, `view.min()`,
 `view.max()` and `view.reduce { a, b -> }` stay Kotlin's; `view.sum { }`, `view.min { }`,
 `view.max { }` and `view.reduce(initial) { }` are the Diwan members. `first`, `contains(Object)`,
@@ -154,8 +156,9 @@ in a plain loop.
 
 ## New steps and terminals: read rules
 
-- `zip(other, combiner)` runs until both sides are used up and gives the combiner a `null` for the
-  shorter side. Building it reads nothing; `other` is opened at the first pull, read once per
+- `zip(other, combiner)` ends when either side is used up, so one side may be endless.
+  `zipAll(other, combiner)` runs until both sides are used up and gives the combiner a `null` for the
+  shorter side. Building either reads nothing; `other` is opened at the first pull, read once per
   pass and not closed by the chain. Do not zip two passes of one closeable source (the first pass
   to end closes it): use `sliding(2)` for neighbours, or `keepOpen()`.
 - `chunk(size)`, `sliding(size)` and `sliding(size, step)` throw
@@ -178,11 +181,11 @@ in a plain loop.
 - `min(key)` and `max(key)` return the key value, skip null keys, and give the first of equal
   keys. `sum` is exact and throws `SUM_OVERFLOW` when the total leaves the long range.
 
-## Negative counts
+## The last elements
 
-`take(-n)` and `skip(-n)` read the whole source before the first item is given. A database
-source pulls every row, and an endless source never returns. Use a positive count on large
-sources.
+`takeLast(n)` reads the whole source before the first item is given. A database source pulls every
+row, and an endless source never returns. A count below 0 in `take`, `takeLast` or `skip` throws
+`COUNT_TOO_SMALL` when the step is built.
 
 ## Throwable ends the pass
 

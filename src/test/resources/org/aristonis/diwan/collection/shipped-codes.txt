@@ -23,3 +23,4 @@ diwan.collections.PATH_CYCLE DATA member,depth
 diwan.collections.SOURCE_CLOSE_FAILED ENVIRONMENT -
 diwan.collections.SIZE_MISMATCH USAGE keyCount,valueCount
 diwan.collections.PRODUCT_TOO_LARGE USAGE sizes
+diwan.collections.COUNT_TOO_SMALL USAGE count

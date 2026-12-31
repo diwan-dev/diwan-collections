@@ -1,8 +1,8 @@
 // --- about start ---
-// desc: Tests the lazy zip step at pipe level: pairs and null pads, per-side call logs, the
+// desc: Tests the lazy zipAll step at pipe level: pairs and null pads, per-side call logs, the
 //   late open of the other side, the left split guard, close counts for own and raw other
-//   sides, nested zips and failures.
-// outline: LazyZipTest
+//   sides, nested zipAlls and failures.
+// outline: LazyZipAllTest
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
@@ -26,12 +26,12 @@ import org.aristonis.diwan.collection.LazyFixtures.PullCountingIterable;
 import org.junit.jupiter.api.Test;
 
 /** Tests {@link LazyZip} through pipes built over {@link LazySources}. */
-class LazyZipTest {
+class LazyZipAllTest {
 
     private static final BiFunction<Object, Object, String> JOIN = (a, b) -> a + "," + b;
 
-    private static <T, U> Pipe<String> zip(Pipe<T> left, Iterable<U> other) {
-        return LazyZip.zip(left, other, JOIN);
+    private static <T, U> Pipe<String> zipAll(Pipe<T> left, Iterable<U> other) {
+        return LazyZip.zipAll(left, other, JOIN);
     }
 
     private static <T> Pipe<T> from(Iterable<T> source) {
@@ -75,33 +75,33 @@ class LazyZipTest {
     }
 
     @Test
-    void zipPairsByPositionAndPadsTheShorterOtherWithNull() {
-        List<String> result = readAll(zip(from(List.of(1, 2, 3)), List.of(10, 20)));
+    void zipAllPairsByPositionAndPadsTheShorterOtherWithNull() {
+        List<String> result = readAll(zipAll(from(List.of(1, 2, 3)), List.of(10, 20)));
 
         assertEquals(List.of("1,10", "2,20", "3,null"), result);
     }
 
     @Test
-    void zipPadsTheShorterLeftWithNull() {
-        List<String> result = readAll(zip(from(List.of(1)), List.of(10, 20, 30)));
+    void zipAllPadsTheShorterLeftWithNull() {
+        List<String> result = readAll(zipAll(from(List.of(1)), List.of(10, 20, 30)));
 
         assertEquals(List.of("1,10", "null,20", "null,30"), result);
     }
 
     @Test
-    void zipKeepsNullItemsOnBothSidesAsRealElements() {
+    void zipAllKeepsNullItemsOnBothSidesAsRealElements() {
         List<String> result = readAll(
-                zip(from(Arrays.asList(null, 2)), Arrays.asList(5, null)));
+                zipAll(from(Arrays.asList(null, 2)), Arrays.asList(5, null)));
 
         assertEquals(List.of("null,5", "2,null"), result);
     }
 
     @Test
-    void zipOfTwoEmptySidesGivesNothing() {
+    void zipAllOfTwoEmptySidesGivesNothing() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(List.of());
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of());
 
-        List<String> result = readAll(zip(from(left), right));
+        List<String> result = readAll(zipAll(from(left), right));
 
         assertTrue(result.isEmpty());
         assertEquals(List.of("hasNext:false"), left.callLog());
@@ -109,9 +109,9 @@ class LazyZipTest {
     }
 
     @Test
-    void zipPassesNullToTheCombinerForAFinishedSide() {
+    void zipAllPassesNullToTheCombinerForAFinishedSide() {
         List<Object> seen = new ArrayList<>();
-        Pipe<String> pipe = LazyZip.zip(from(List.of(1)), List.of(10, 20), (a, b) -> {
+        Pipe<String> pipe = LazyZip.zipAll(from(List.of(1)), List.of(10, 20), (a, b) -> {
             seen.add(a);
             return "x";
         });
@@ -122,10 +122,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipOpensTheOtherSideOnlyInTheFirstPull() {
+    void zipAllOpensTheOtherSideOnlyInTheFirstPull() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(List.of(1));
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(10));
-        Pipe<String> pipe = zip(from(left), right);
+        Pipe<String> pipe = zipAll(from(left), right);
         assertEquals(0, right.iteratorCalls());
 
         Iterator<String> it = pipe.open(new PassGuard(null));
@@ -137,35 +137,35 @@ class LazyZipTest {
     }
 
     @Test
-    void zipAsksAShorterLeftSideOncePerRoundAndNeverAfterFalse() {
+    void zipAllAsksAShorterLeftSideOncePerRoundAndNeverAfterFalse() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(List.of(1, 2));
         PullCountingIterable<Integer> right =
                 new PullCountingIterable<>(List.of(10, 20, 30, 40));
 
-        readAll(zip(from(left), right));
+        readAll(zipAll(from(left), right));
 
         assertEquals(rounds(2, true), left.callLog());
         assertEquals(rounds(4, true), right.callLog());
     }
 
     @Test
-    void zipAsksAShorterOtherSideOncePerRoundAndNeverAfterFalse() {
+    void zipAllAsksAShorterOtherSideOncePerRoundAndNeverAfterFalse() {
         PullCountingIterable<Integer> left =
                 new PullCountingIterable<>(List.of(10, 20, 30, 40));
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(1, 2));
 
-        readAll(zip(from(left), right));
+        readAll(zipAll(from(left), right));
 
         assertEquals(rounds(4, true), left.callLog());
         assertEquals(rounds(2, true), right.callLog());
     }
 
     @Test
-    void zipTakeOneOverLongSourcesPullsOnePairAndCallsTheCombinerOnce() {
+    void zipAllTakeOneOverLongSourcesPullsOnePairAndCallsTheCombinerOnce() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(range100());
         PullCountingIterable<Integer> right = new PullCountingIterable<>(range100());
         AtomicInteger combined = new AtomicInteger();
-        Pipe<String> zipped = LazyZip.zip(from(left), right, (a, b) -> {
+        Pipe<String> zipped = LazyZip.zipAll(from(left), right, (a, b) -> {
             combined.incrementAndGet();
             return a + "," + b;
         });
@@ -187,10 +187,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipHasNextTwiceThenNextPullsOnePair() {
+    void zipAllHasNextTwiceThenNextPullsOnePair() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(List.of(1, 2));
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(10, 20));
-        Iterator<String> it = zip(from(left), right).open(new PassGuard(null));
+        Iterator<String> it = zipAll(from(left), right).open(new PassGuard(null));
 
         assertTrue(it.hasNext());
         assertTrue(it.hasNext());
@@ -201,10 +201,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipNextWorksWithoutHasNextAndPastTheEndThrowsWithoutFurtherCalls() {
+    void zipAllNextWorksWithoutHasNextAndPastTheEndThrowsWithoutFurtherCalls() {
         PullCountingIterable<Integer> left = new PullCountingIterable<>(List.of(1));
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(10));
-        Iterator<String> it = zip(from(left), right).open(new PassGuard(null));
+        Iterator<String> it = zipAll(from(left), right).open(new PassGuard(null));
 
         assertEquals("1,10", it.next());
         assertThrows(NoSuchElementException.class, it::next);
@@ -218,9 +218,9 @@ class LazyZipTest {
     }
 
     @Test
-    void zipAsksTheOtherSideForANewIteratorOnEveryPass() {
+    void zipAllAsksTheOtherSideForANewIteratorOnEveryPass() {
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(10, 20));
-        Pipe<String> pipe = zip(from(List.of(1, 2)), right);
+        Pipe<String> pipe = zipAll(from(List.of(1, 2)), right);
 
         List<String> first = readAll(pipe);
         List<String> second = readAll(pipe);
@@ -231,9 +231,9 @@ class LazyZipTest {
     }
 
     @Test
-    void zipOfAOneShotOtherThrowsTheSameExceptionOnTheSecondPassAtTheFirstPull() {
+    void zipAllOfAOneShotOtherThrowsTheSameExceptionOnTheSecondPassAtTheFirstPull() {
         OneShotSource<Integer> right = new OneShotSource<>(List.of(10, 20));
-        Pipe<String> pipe = zip(from(List.of(1, 2)), right);
+        Pipe<String> pipe = zipAll(from(List.of(1, 2)), right);
         readAll(pipe);
 
         Iterator<String> it = pipe.open(new PassGuard(null));
@@ -243,19 +243,19 @@ class LazyZipTest {
     }
 
     @Test
-    void zipClosesTheChainSourceOnceAtTheEnd() {
+    void zipAllClosesTheChainSourceOnceAtTheEnd() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2));
 
-        readAll(zip(from(chain), List.of(10, 20, 30)), new PassGuard(chain::close));
+        readAll(zipAll(from(chain), List.of(10, 20, 30)), new PassGuard(chain::close));
 
         assertEquals(1, chain.closeCount());
     }
 
     @Test
-    void zipClosesTheChainSourceAtOnceWhenTheLeftSideEndsWhileTheOtherContinues() {
+    void zipAllClosesTheChainSourceAtOnceWhenTheLeftSideEndsWhileTheOtherContinues() {
         AtomicInteger chainCloses = new AtomicInteger();
         AtomicInteger otherCloses = new AtomicInteger();
-        Pipe<String> pipe = zip(from(List.of(1)), ownPass(List.of(10, 20, 30), otherCloses));
+        Pipe<String> pipe = zipAll(from(List.of(1)), ownPass(List.of(10, 20, 30), otherCloses));
         Iterator<String> it = pipe.open(closingGuard(chainCloses));
 
         assertEquals("1,10", it.next());
@@ -270,11 +270,11 @@ class LazyZipTest {
     }
 
     @Test
-    void zipTakeOneClosesTheChainSourceAndAnOwnOtherPassOnce() {
+    void zipAllTakeOneClosesTheChainSourceAndAnOwnOtherPassOnce() {
         AtomicInteger chainCloses = new AtomicInteger();
         AtomicInteger otherCloses = new AtomicInteger();
         Pipe<String> pipe = LazySlicing.take(
-                zip(from(List.of(1, 2)), ownPass(List.of(10, 20), otherCloses)), 1);
+                zipAll(from(List.of(1, 2)), ownPass(List.of(10, 20), otherCloses)), 1);
 
         List<String> result = readAll(pipe, closingGuard(chainCloses));
 
@@ -284,11 +284,11 @@ class LazyZipTest {
     }
 
     @Test
-    void zipReleasesAnOwnOtherPassWhenItIsUsedUp() {
+    void zipAllReleasesAnOwnOtherPassWhenItIsUsedUp() {
         AtomicInteger otherCloses = new AtomicInteger();
         PassGuard guard = new PassGuard(null);
         Iterator<String> it =
-                zip(from(List.of(1, 2, 3)), ownPass(List.of(10), otherCloses)).open(guard);
+                zipAll(from(List.of(1, 2, 3)), ownPass(List.of(10), otherCloses)).open(guard);
 
         assertEquals("1,10", it.next());
         assertEquals(1, guard.childCount());
@@ -302,11 +302,11 @@ class LazyZipTest {
     }
 
     @Test
-    void zipWithAThrowingCombinerClosesTheChainAndAnOwnOtherPassOnce() {
+    void zipAllWithAThrowingCombinerClosesTheChainAndAnOwnOtherPassOnce() {
         AtomicInteger chainCloses = new AtomicInteger();
         AtomicInteger otherCloses = new AtomicInteger();
         IllegalStateException failure = new IllegalStateException("combiner");
-        Pipe<String> pipe = LazyZip.zip(from(List.of(1, 2)), ownPass(List.of(10, 20), otherCloses),
+        Pipe<String> pipe = LazyZip.zipAll(from(List.of(1, 2)), ownPass(List.of(10, 20), otherCloses),
                 (a, b) -> {
                     throw failure;
                 });
@@ -320,13 +320,13 @@ class LazyZipTest {
     }
 
     @Test
-    void zipNeverClosesARawCloseableOther() {
+    void zipAllNeverClosesARawCloseableOther() {
         CloseCountingSource<Integer> other = new CloseCountingSource<>(List.of(10, 20));
         AtomicInteger chainCloses = new AtomicInteger();
 
-        readAll(LazySlicing.take(zip(from(List.of(1, 2)), other), 1), closingGuard(chainCloses));
-        readAll(zip(from(List.of(1, 2)), other), closingGuard(chainCloses));
-        Pipe<String> failing = LazyZip.zip(from(List.of(1)), other, (a, b) -> {
+        readAll(LazySlicing.take(zipAll(from(List.of(1, 2)), other), 1), closingGuard(chainCloses));
+        readAll(zipAll(from(List.of(1, 2)), other), closingGuard(chainCloses));
+        Pipe<String> failing = LazyZip.zipAll(from(List.of(1)), other, (a, b) -> {
             throw new IllegalStateException("combiner");
         });
         assertThrows(IllegalStateException.class,
@@ -337,22 +337,22 @@ class LazyZipTest {
     }
 
     @Test
-    void zipWithAKeptOpenChainNeverClosesTheChainSource() {
+    void zipAllWithAKeptOpenChainNeverClosesTheChainSource() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2));
         AtomicInteger otherCloses = new AtomicInteger();
 
-        readAll(zip(from(chain), ownPass(List.of(10, 20, 30), otherCloses)), new PassGuard(null));
+        readAll(zipAll(from(chain), ownPass(List.of(10, 20, 30), otherCloses)), new PassGuard(null));
 
         assertEquals(0, chain.closeCount());
         assertEquals(1, otherCloses.get());
     }
 
     @Test
-    void zipOverTakeZeroNeverOpensTheChainSource() {
+    void zipAllOverTakeZeroNeverOpensTheChainSource() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2));
         AtomicInteger otherCloses = new AtomicInteger();
         Pipe<String> pipe =
-                zip(LazySlicing.take(from(chain), 0), ownPass(List.of(10), otherCloses));
+                zipAll(LazySlicing.take(from(chain), 0), ownPass(List.of(10), otherCloses));
 
         List<String> result = readAll(pipe, new PassGuard(chain::close));
 
@@ -363,12 +363,12 @@ class LazyZipTest {
     }
 
     @Test
-    void zipRethrowsAnAssertionErrorFromOtherIteratorAndClosesTheChainOnce() {
+    void zipAllRethrowsAnAssertionErrorFromOtherIteratorAndClosesTheChainOnce() {
         AssertionError failure = new AssertionError("other iterator");
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2));
         CloseCountingSource<Integer> other =
                 CloseCountingSource.failingIterator(List.of(10), failure);
-        Iterator<String> it = zip(from(chain), other).open(new PassGuard(chain::close));
+        Iterator<String> it = zipAll(from(chain), other).open(new PassGuard(chain::close));
 
         assertSame(failure, assertThrows(AssertionError.class, it::hasNext));
 
@@ -378,11 +378,11 @@ class LazyZipTest {
     }
 
     @Test
-    void zipRethrowsAnAssertionErrorFromTheLeftHasNextMidZip() {
+    void zipAllRethrowsAnAssertionErrorFromTheLeftHasNextMidZip() {
         AssertionError failure = new AssertionError("left hasNext");
         PullCountingIterable<Integer> right = new PullCountingIterable<>(List.of(10, 20));
         AtomicInteger closes = new AtomicInteger();
-        Iterator<String> it = zip(
+        Iterator<String> it = zipAll(
                 from(FailingPassSource.failingInHasNext(List.of(1, 2), 1, failure)), right)
                 .open(closingGuard(closes));
 
@@ -395,10 +395,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipRethrowsAnAssertionErrorFromTheLeftNextMidZip() {
+    void zipAllRethrowsAnAssertionErrorFromTheLeftNextMidZip() {
         AssertionError failure = new AssertionError("left next");
         AtomicInteger closes = new AtomicInteger();
-        Iterator<String> it = zip(
+        Iterator<String> it = zipAll(
                 from(FailingPassSource.failingInNext(List.of(1, 2), 1, failure)),
                 List.of(10, 20)).open(closingGuard(closes));
 
@@ -410,10 +410,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipRethrowsAnAssertionErrorFromTheOtherSideMidZip() {
+    void zipAllRethrowsAnAssertionErrorFromTheOtherSideMidZip() {
         AssertionError failure = new AssertionError("other next");
         AtomicInteger closes = new AtomicInteger();
-        Iterator<String> it = zip(from(List.of(1, 2)),
+        Iterator<String> it = zipAll(from(List.of(1, 2)),
                 FailingPassSource.failingInNext(List.of(10, 20), 1, failure))
                 .open(closingGuard(closes));
 
@@ -425,10 +425,10 @@ class LazyZipTest {
     }
 
     @Test
-    void zipWithAnAssertionErrorFromOtherHasNextClosesTheChainOnce() {
+    void zipAllWithAnAssertionErrorFromOtherHasNextClosesTheChainOnce() {
         AssertionError failure = new AssertionError("other hasNext");
         AtomicInteger closes = new AtomicInteger();
-        Iterator<String> it = zip(from(List.of(1, 2)),
+        Iterator<String> it = zipAll(from(List.of(1, 2)),
                 FailingPassSource.failingInHasNext(List.of(10, 20), 0, failure))
                 .open(closingGuard(closes));
 
@@ -441,12 +441,12 @@ class LazyZipTest {
     private static Pipe<String> nested(CloseCountingSource<Integer> chain,
             AtomicInteger bCloses, AtomicInteger cCloses,
             BiFunction<Object, Object, String> outer) {
-        Pipe<String> inner = zip(from(chain), ownPass(List.of(10, 20, 30), bCloses));
-        return LazyZip.zip(inner, ownPass(List.of(7, 8, 9), cCloses), outer);
+        Pipe<String> inner = zipAll(from(chain), ownPass(List.of(10, 20, 30), bCloses));
+        return LazyZip.zipAll(inner, ownPass(List.of(7, 8, 9), cCloses), outer);
     }
 
     @Test
-    void nestedZipClosesEverySourceOnceOnTakeOne() {
+    void nestedZipAllClosesEverySourceOnceOnTakeOne() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2, 3));
         AtomicInteger bCloses = new AtomicInteger();
         AtomicInteger cCloses = new AtomicInteger();
@@ -462,7 +462,7 @@ class LazyZipTest {
     }
 
     @Test
-    void nestedZipClosesEverySourceOnceAtTheEnd() {
+    void nestedZipAllClosesEverySourceOnceAtTheEnd() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1));
         AtomicInteger bCloses = new AtomicInteger();
         AtomicInteger cCloses = new AtomicInteger();
@@ -477,7 +477,7 @@ class LazyZipTest {
     }
 
     @Test
-    void nestedZipWithAThrowingCombinerClosesEverySourceOnce() {
+    void nestedZipAllWithAThrowingCombinerClosesEverySourceOnce() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2, 3));
         AtomicInteger bCloses = new AtomicInteger();
         AtomicInteger cCloses = new AtomicInteger();
@@ -495,7 +495,7 @@ class LazyZipTest {
     }
 
     @Test
-    void nestedZipWithAKeptOpenChainNeverClosesTheChainSource() {
+    void nestedZipAllWithAKeptOpenChainNeverClosesTheChainSource() {
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1, 2));
         AtomicInteger bCloses = new AtomicInteger();
         AtomicInteger cCloses = new AtomicInteger();
@@ -508,11 +508,11 @@ class LazyZipTest {
     }
 
     @Test
-    void zipKeepsALeftCloseFailureForTheEndOfTheTerminalPass() {
+    void zipAllKeepsALeftCloseFailureForTheEndOfTheTerminalPass() {
         IllegalStateException failure = new IllegalStateException("close");
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1), failure);
         PullIterator<String> it =
-                zip(from(chain), List.of(10, 20)).open(new PassGuard(chain::close));
+                zipAll(from(chain), List.of(10, 20)).open(new PassGuard(chain::close));
         PullIterator.enterTerminalMode(it);
 
         List<String> result = new ArrayList<>();
@@ -527,7 +527,7 @@ class LazyZipTest {
     }
 
     @Test
-    void nestedZipKeepsACloseFailureOfTheDeepestSplitForTheEndOfTheTerminalPass() {
+    void nestedZipAllKeepsACloseFailureOfTheDeepestSplitForTheEndOfTheTerminalPass() {
         IllegalStateException failure = new IllegalStateException("close");
         CloseCountingSource<Integer> chain = new CloseCountingSource<>(List.of(1), failure);
         PullIterator<String> it = nested(chain, new AtomicInteger(), new AtomicInteger(), JOIN)

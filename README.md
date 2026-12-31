@@ -112,9 +112,9 @@ the sequence. `eager()` reads the view into an `EnumerableList`.
 
 - Factories: `LazyEnumerable.from(Iterable)`, `range(from, to)`, `times(count, factory)` and
   `empty()`.
-- Steps: `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `skip`, `takeWhile`,
-  `takeUntil`, `skipWhile`, `skipUntil`, `zip`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`, and
-  the `where` filters of the list. A negative count in `take` and `skip` gives the last `n` elements.
+- Steps: `filter`, `reject`, `map`, `flatMap`, `tapEach`, `concat`, `take`, `takeLast`, `skip`, `takeWhile`,
+  `takeUntil`, `skipWhile`, `skipUntil`, `zip`, `zipAll`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`, and
+  the `where` filters of the list. `takeLast` reads the whole source first.
 - Terminals that stop early, at the element that decides the answer: `findFirst(test)`,
   `firstOrFail`, `sole` (stops at the second match), `containsWhere`, `every` and `search`.
 - Terminals that read to the end: `sum`, `sumDouble`, `sumDecimal`, `avg`, `min`, `max`, `reduce`,
@@ -177,7 +177,7 @@ EnumerableList<Integer> down = EnumerableList.range(3, 1);    // [3, 2, 1]
 
 ### Sort, sets and text
 
-Sorting: `sortBy` (with or without a `SortDirection`) and `sortUsing`. Sets: `unique`,
+Sorting: `sortedBy` (with or without a `SortDirection`) and `sortUsing`. Sets: `unique`,
 `duplicates`, `diff` and `intersection`. Reshaping: `partition` and `pluck`. Text: `implode` and
 `join`.
 
@@ -187,7 +187,7 @@ import org.aristonis.diwan.collection.SortDirection;
 import org.aristonis.diwan.collection.list.Partition;
 
 EnumerableList<String> names = EnumerableList.make("Grace", "Ada", "Alan", "Ada");
-EnumerableList<String> byLength = names.sortBy(String::length, SortDirection.DESC); // [Grace, Alan, Ada, Ada]
+EnumerableList<String> byLength = names.sortedBy(String::length, SortDirection.DESC); // [Grace, Alan, Ada, Ada]
 EnumerableList<String> distinct = names.unique();                                   // [Grace, Ada, Alan]
 Partition<String> parts = names.partition(n -> n.startsWith("A"));                 // passed: [Ada, Alan, Ada]
 String text = names.implode(", ");                                                  // "Grace, Ada, Alan, Ada"
@@ -203,7 +203,7 @@ String sentence = distinct.join(", ", " and ");                                 
 ### Transform and combine
 
 Transforming: `filter`, `reject`, `map` and `flatMap`. Side effects: `each`, `eachWhile` and
-`tap`. Pipelines: `pipe`, `applyWhen`, `applyUnless` and `applyWhenEmpty`. Combining: `concat`, `zip` and `pad`.
+`tap`. Pipelines: `pipe`, `applyWhen`, `applyUnless` and `applyWhenEmpty`. Combining: `concat`, `zip`, `zipAll` and `pad`.
 Keyed results: `groupBy(key, value)`, `combine(values)` and `crossJoin(lists)`.
 `reverse` returns the items in reverse order. `shuffled()` and `shuffled(Random)` return them in random order. Where filters: `where(key, value)`, `whereNull(key)`,
 `whereNotNull()`, `whereNotNull(key)`, `whereIn(key, values)`, `whereNotIn(key, values)`,
@@ -235,8 +235,8 @@ EnumerableList<String> padded = names.pad(-5, "-");
 - A null result of a `flatMap` callback throws `DiwanCollectionsNullFlatMapResultException`
   (`NULL_FLAT_MAP_RESULT`); a null result of an `applyWhen`, `applyUnless` or `applyWhenEmpty`
   callback throws `DiwanCollectionsNullCallbackResultException` (`NULL_CALLBACK_RESULT`).
-- `zip` uses the length of the longer side, and `null` stands in for each missing item on the
-  shorter side.
+- `zip` stops at the end of the shorter side. `zipAll` uses the length of the longer side, and
+  `null` stands in for each missing item on the shorter side.
 - `pad` takes a positive size to pad at the end and a negative size to pad at the start.
 - `map` and `pluck` are the same operation.
 - `groupBy(key, value)` groups the values that the `value` function gives by the `key` function.
@@ -251,12 +251,13 @@ EnumerableList<String> padded = names.pad(-5, "-");
 
 ### Slice, page and chunk
 
-Slicing: `take`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `takeUntil`,
+Slicing: `take`, `takeLast`, `skip`, `slice`, `nth` and `forPage`. Conditional slicing: `takeUntil`,
 `takeWhile`, `skipUntil` and `skipWhile`. Chunks and windows: `chunk`, `chunkWhile`, `chunkBy`, `split`,
 `splitIn` and `sliding`.
 
 - Every flat result is a new read-only list. A result is never the receiver.
-- `take`, `skip` and `slice` do not throw for any count or offset.
+- `take`, `takeLast` and `skip` take a count. A count below 0 throws `COUNT_TOO_SMALL`. `slice` does
+  not throw for any offset or length.
 - `nth` takes a step and an offset. A step below 1 throws `STEP_TOO_SMALL`.
 - `forPage` takes a page size. A size below 1 throws `SIZE_TOO_SMALL`. A page of 0 or less is the
   first page.
@@ -363,13 +364,13 @@ A null argument throws `NullPointerException`, a change to a read-only list or m
 `UnsupportedOperationException`, and an index out of range throws `IndexOutOfBoundsException`.
 These stay plain JDK exceptions with no Diwan code.
 
-The twenty-one codes are in `DiwanCollectionsErrorCode`:
+The twenty-two codes are in `DiwanCollectionsErrorCode`:
 
 - `ITEM_NOT_FOUND`: a lookup that expects one item found none.
 - `MULTIPLE_ITEMS_FOUND`: a lookup that expects one item found several (context key `count`).
 - `RANGE_TOO_LARGE`: a range is too large to build (context keys `from` and `to`).
 - `PAD_SIZE_TOO_LARGE`: a pad size is too large to build (context key `size`).
-- `NULL_SORT_KEY`: a sort key callback in `sortBy` returned null, or `sortKeys()` or
+- `NULL_SORT_KEY`: a sort key callback in `sortedBy` returned null, or `sortKeys()` or
   `sortKeys(direction)` met a null key (`sortKeys(Comparator)` leaves null keys to the
   comparator) (context key `index`).
 - `NULL_FLAT_MAP_RESULT`: a flat-map callback returned null (context key `index`).
@@ -377,6 +378,7 @@ The twenty-one codes are in `DiwanCollectionsErrorCode`:
   (context keys `member` and `argument`).
 - `GROUP_COUNT_TOO_SMALL`: a group count is below 1 (context key `groups`).
 - `STEP_TOO_SMALL`: a step is below 1 (context key `step`).
+- `COUNT_TOO_SMALL`: a count of `take`, `takeLast` or `skip` is below 0 (context key `count`).
 - `SIZE_TOO_SMALL`: a size is below 1 (context key `size`).
 - `SUM_OVERFLOW`: the exact total of a `sum` does not fit a `long`.
 - `SCALE_TOO_SMALL`: a scale of `percentage`, `percentageDecimal` or `sumDecimal` is below 0 (context key `scale`).
@@ -420,7 +422,7 @@ try {
 neither behaves as a plain list.
 
 - `newList(List<T>)` builds the result of an operation that keeps elements of the list, such as
-  `sortBy`, `unique`, `filter` and `reverse`. Return a read-only list with exactly those elements.
+  `sortedBy`, `unique`, `filter` and `reverse`. Return a read-only list with exactly those elements.
 - `sameness(Object)` returns the key that decides whether two elements count as the same, for
   `unique`, `duplicates`, `diff` and `intersection`. It must be a pure function of the element.
 

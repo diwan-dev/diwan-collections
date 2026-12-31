@@ -1,7 +1,7 @@
 // --- about start ---
 // desc: Proves the lazy steps hold O(1) elements: a deterministic pull bound over a
 //   1,000,000-item source, an exact pull count for take(10), and a weak-reference check for
-//   take(-3) that has a control which can fail; the weak check uses bounded allocation pressure
+//   takeLast(3) that has a control which can fail; the weak check uses bounded allocation pressure
 //   and a majority bound, not an exact zero.
 // outline: LazyEnumerableMemoryTest, CountingSource, Sample, SampleSource
 // --- about end ---
@@ -146,7 +146,7 @@ class LazyEnumerableMemoryTest {
     }
 
     private static List<Sample> readTail(SampleSource source) {
-        return LazyEnumerable.from(source).take(-TAIL).toList();
+        return LazyEnumerable.from(source).takeLast(TAIL).toList();
     }
 
     @Test
@@ -216,7 +216,7 @@ class LazyEnumerableMemoryTest {
     }
 
     @Test
-    void takeMinusThreeKeepsOnlyTheLastThreeAndLetsEarlySamplesBeCollected() {
+    void takeLastThreeKeepsOnlyTheLastThreeAndLetsEarlySamplesBeCollected() {
         SampleSource source = new SampleSource(LARGE_SOURCE);
         List<Sample> tail = readTail(source);
         assertEquals(TAIL, tail.size());

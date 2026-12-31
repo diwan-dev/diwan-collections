@@ -44,6 +44,7 @@ class LazyEnumerableSourceTest {
                 new Step("concat", v -> v.concat(List.of(7, 8)),
                         List.of(1, 2, 3, 4, 5, 6, 7, 8)),
                 new Step("take", v -> v.take(3), List.of(1, 2, 3)),
+                new Step("takeLast", v -> v.takeLast(2), List.of(5, 6)),
                 new Step("skip", v -> v.skip(4), List.of(5, 6)),
                 new Step("takeWhile", v -> v.takeWhile(x -> x < 4), List.of(1, 2, 3)),
                 new Step("takeUntil", v -> v.takeUntil(x -> x == 4), List.of(1, 2, 3)),

@@ -48,7 +48,7 @@ Read this file first. Open a reference file only when the task matches its row.
      `countBy()`, `countBy(key)`, `mapWithKeys(mapper)`, `groupBy(key)` and `groupBy(key, value)`
      (each a map of `EnumerableList`; the two-function form maps each element to a value first,
      keys in first-seen order).
-   - Sort: `sortBy(key)`, `sortBy(key, SortDirection.DESC)` and `sortUsing(comparator)`.
+   - Sort: `sortedBy(key)`, `sortedBy(key, SortDirection.DESC)` and `sortUsing(comparator)`.
    - Sets: `unique()`, `unique(key)`, `duplicates()`, `duplicates(value)`, `diff(others)`,
      `intersection(others)`.
    - Split and shape: `partition(test)` (a `Partition` with `passed()` and `failed()`),
@@ -62,14 +62,15 @@ Read this file first. Open a reference file only when the task matches its row.
    - Loop and chain: `each(action)`, `eachWhile(test)`, `tap(action)`, `pipe(function)`,
      `applyWhen(condition, callback)`, `applyUnless(condition, callback)` (each also takes an
      `otherwise` callback), `applyWhenEmpty(callback)` and `applyWhenEmpty(callback, otherwise)` (the callback runs only on an empty list; a non-empty list comes back as it is).
-   - Combine: `concat(items)`, `zip(other, combiner)`, `combine(values)` (this list's items as keys,
+   - Combine: `concat(items)`, `zip(other, combiner)` (stops at the shorter side),
+     `zipAll(other, combiner)` (pads the shorter side with `null`), `combine(values)` (this list's items as keys,
      the values by position, an `EnumerableMap`; a size mismatch throws `SIZE_MISMATCH`) and
      `crossJoin(lists)` (every combination, one item from each list per row; this list varies
      slowest; the rows are built in memory, so a large product needs gigabytes; too many rows
      throw `PRODUCT_TOO_LARGE`).
    - Reverse, shuffle and pad: `reverse()`, `shuffled()` and `shuffled(Random)` (a new list in random order; the receiver is unchanged; the same seed gives the same order), `pad(size, value)`.
-   - Slice by position: `take(count)` (a negative count takes from the end), `skip(count)` (a
-     negative count keeps the last elements), `slice(offset)` and `slice(offset, length)` (a
+   - Slice by position: `take(count)`, `takeLast(count)` and `skip(count)` (a count below 0
+     throws `COUNT_TOO_SMALL`), `slice(offset)` and `slice(offset, length)` (a
      negative offset counts from the end; a negative length stops that many before the end).
    - Every step and pages: `nth(step)`, `nth(step, offset)` (positions offset, offset + step, ...)
      and `forPage(page, perPage)` (pages start at 1; a page of 0 or less is the first page).
@@ -119,7 +120,7 @@ EnumerableMap<Integer, EnumerableList<String>> byLength = names.groupBy(String::
 String grace = names.sole(n -> n.startsWith("G"));              // "Grace"
 boolean hasAlan = names.containsWhere(n -> n.equals("Alan"));   // true
 EnumerableList<Integer> down = EnumerableList.range(3, 1);      // [3, 2, 1]
-EnumerableList<String> longestFirst = names.sortBy(String::length, SortDirection.DESC);
+EnumerableList<String> longestFirst = names.sortedBy(String::length, SortDirection.DESC);
 Partition<String> split = names.partition(n -> n.startsWith("A"));  // passed: Ada, Alan
 String text = names.join(", ", " and ");                         // "Ada, Grace and Alan"
 EnumerableList<String> upper = names.filter(n -> n.length() > 3).map(String::toUpperCase);  // [GRACE, ALAN]
@@ -158,7 +159,7 @@ val byLength = names.groupBy { it.length }                 // {3=[Ada], 5=[Grace
 val grace = names.sole { it.startsWith("G") }              // "Grace"
 val hasAlan = names.containsWhere { it == "Alan" }         // true
 val down = EnumerableList.range(3, 1)                      // [3, 2, 1]
-val longestFirst = names.sortBy({ it.length }, SortDirection.DESC)
+val longestFirst = names.sortedBy({ it.length }, SortDirection.DESC)
 val (startsWithA, others) = names.partition { it.startsWith("A") }  // Partition destructures
 val text = names.join(", ", " and ")                       // "Ada, Grace and Alan"
 val upper = names.filter { it.length > 3 }.map { it.uppercase() }  // [GRACE, ALAN]
@@ -167,7 +168,7 @@ val padded = names.pad(5, "-")
 
 val numbers = EnumerableList.range(1, 6)
 val first = numbers.take(2)                                // [1, 2]
-val last = numbers.take(-2)                                // [5, 6]
+val last = numbers.takeLast(2)                             // [5, 6]
 val rest = numbers.skip(2)                                 // [3, 4, 5, 6]
 val middle = numbers.slice(1, 2)                           // [2, 3]
 val every4 = numbers.nth(4)                                // [1, 5]
@@ -197,7 +198,7 @@ Slicing in Java:
 EnumerableList<Integer> numbers = EnumerableList.range(1, 6);
 
 numbers.take(2);                       // [1, 2]
-numbers.take(-2);                      // [5, 6]
+numbers.takeLast(2);                   // [5, 6]
 numbers.skip(2);                       // [3, 4, 5, 6]
 numbers.slice(1, 2);                   // [2, 3]
 numbers.nth(4, 1);                     // [2, 6]
@@ -222,11 +223,12 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `MULTIPLE_ITEMS_FOUND` | `sole` finds more than one | `count` |
 | `RANGE_TOO_LARGE` | `range` has more than `Integer.MAX_VALUE` values | `from`, `to` |
 | `PAD_SIZE_TOO_LARGE` | `pad` size cannot be reached | `size` |
-| `NULL_SORT_KEY` | a `sortBy`, `sortKeys()` or `sortKeys(direction)` key is null (`sortKeys(Comparator)` leaves null keys to the comparator) | `index` |
+| `NULL_SORT_KEY` | a `sortedBy`, `sortKeys()` or `sortKeys(direction)` key is null (`sortKeys(Comparator)` leaves null keys to the comparator) | `index` |
 | `NULL_FLAT_MAP_RESULT` | a `flatMap` function returns null | `index` |
 | `NULL_CALLBACK_RESULT` | an `applyWhen`/`applyUnless`/`applyWhenEmpty` callback, a `mapWithKeys` mapper or a `newList` hook returns null | `member`, `argument` |
 | `GROUP_COUNT_TOO_SMALL` | `split` or `splitIn` gets a group count below 1 | `groups` |
 | `STEP_TOO_SMALL` | `nth` or `sliding` gets a step below 1 | `step` |
+| `COUNT_TOO_SMALL` | `take`, `takeLast` or `skip` gets a count below 0 | `count` |
 | `SIZE_TOO_SMALL` | `chunk`, `sliding` or `forPage` gets a size or page size below 1 | `size` |
 | `SUM_OVERFLOW` | the exact total of `sum` is outside the long range | none |
 | `SCALE_TOO_SMALL` | `sumDecimal`, `percentage` or `percentageDecimal` gets a scale below 0 | `scale` |
@@ -240,7 +242,7 @@ for logs. The Error codes page of the docs names the class and context keys for 
 | `SIZE_MISMATCH` | `combine` gets a values list with a different size than the list | `keyCount`, `valueCount` |
 | `PRODUCT_TOO_LARGE` | `crossJoin` would make more rows than `Integer.MAX_VALUE - 8` | `sizes` |
 
-All twenty-one codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
+All twenty-two codes are listed here. `sliding(size, step)` checks `size` before `step`. `position`
 is the segment index and `depth` the nesting level; `actual` is the class name of the value found
 (`null` for a null value). Every `Arr` error carries only the member name, positions or depths and
 class names, never a key, path text or a value.
@@ -269,24 +271,25 @@ Match on the code, not the message text.
   as `null`.
 - A null predicate, function or list argument throws `NullPointerException`, and so does a null
   comparator, direction, `others`, glue or final glue.
-- `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` return new
+- `sortedBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` return new
   read-only lists, and the two parts of a `Partition` are read-only lists. On a subtype of
   `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the subtype's extra
   members.
-- `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip`, `pad` and the `where` filters
+- `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `zip`, `zipAll`, `pad` and the `where` filters
   return new read-only lists (`whereInstanceOf(Class<R>)` returns a plain list of `R`); `each`,
   `eachWhile` and `tap` return the receiver itself, not a copy. A null `concat` argument, `zip`
-  list or combiner, callback or `otherwise` throws `NullPointerException`, and so does a null key
+  or `zipAll` list or combiner, callback or `otherwise` throws `NullPointerException`, and so does a null key
   function, bound, `values` collection or class in a `where` filter.
 - `applyWhen` and `applyUnless` callbacks must not return null; it throws
   `DiwanCollectionsException` with `NULL_CALLBACK_RESULT`. Use `tap` for side
   effects. The names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with
   `NULL_FLAT_MAP_RESULT` and the index when the function returns null.
-- `zip` is as long as the longer side and passes null for the missing side. `pad` adds at the end
+- `zip` is as long as the shorter side. `zipAll` is as long as the longer side and passes null for
+  the missing side. `pad` adds at the end
   for a positive size and at the start for a negative size; a size that is too large throws
   `DiwanCollectionsException` with `PAD_SIZE_TOO_LARGE`.
-- `sortBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
-  in `sortBy`, `sortKeys()` or `sortKeys(direction)` throws `DiwanCollectionsException` with
+- `sortedBy` is stable, also for `SortDirection.DESC` (equal keys keep their order). A null sort key
+  in `sortedBy`, `sortKeys()` or `sortKeys(direction)` throws `DiwanCollectionsException` with
   `NULL_SORT_KEY` and the index of the element. For nulls-first, multi-key or other orders use
   `sortUsing` with a `Comparator` on a list, or `sortKeys(Comparator)` on a map, such as
   `Comparator.nullsFirst(Comparator.naturalOrder())`; a map's comparator keeps every key.
@@ -305,7 +308,10 @@ Match on the code, not the message text.
   `DiwanCollectionsItemNotFoundException`. Use `firstOrFail()`, `sole`, `findFirst` and `lastWhere` to get the
   library behavior. The lambda forms `count { ... }` and `findLast { ... }` also resolve to the
   stdlib. The library's `findFirst`, `findLast()` and `lastWhere` return `Optional`, not a nullable.
-- Kotlin: `sortBy { }` and `partition { }` resolve to the library members, and a `Partition`
+- Kotlin: `sortBy { }` stays Kotlin's in-place function and throws on a read-only list. Call
+  `sortedBy { }`. Call `reverse()`, not `reversed()`: with Java 21 or later, `reversed()` gives a plain
+  Kotlin list.
+- Kotlin: `sortedBy { }` and `partition { }` resolve to the library members, and a `Partition`
   destructures with `val (passed, failed) = ...` (`component1`, `component2`). `intersect` and
   `distinct` stay the stdlib extensions: call `intersection` and `unique` for the library.
 - Kotlin, on a list: `filter { }`, `map { }`, `flatMap { }`, `zip` and `reverse()` resolve to the library
@@ -317,8 +323,8 @@ Match on the code, not the message text.
   `filter` and return a plain `Map`.
 - Member calls win over Kotlin extensions: `names.toList()`, `names.groupBy { }` and `names.count()`
   reach the library; `groupBy` returns an `EnumerableMap`, the others unmodifiable results. `size` is a property in Kotlin.
-- Slicing: a negative `take`, `skip`, `slice` offset or `nth` offset counts from the end and does
-  not throw, so a computed negative number reads from the end instead of failing. Every slicing
+- Slicing: a count below 0 in `take`, `takeLast` or `skip` throws `COUNT_TOO_SMALL`. A negative
+  `slice` or `nth` offset counts from the end and does not throw. Every slicing
   member returns a new read-only list. The nested members (`chunk`, `chunkWhile`, `split`,
   `splitIn`, `sliding`) return a plain outer list of read-only inner lists; on an
   `AbstractEnumerableList` subclass each inner list comes from `newList`. A group count below 1
@@ -329,14 +335,13 @@ Match on the code, not the message text.
 - Cost: `sliding` copies each window, so memory is about the number of windows times the window
   size. `take`, `skip`, `slice`, `nth` and `forPage` scan the list from the start, which matters on
   a custom list whose `get` is slow.
-- Kotlin: `take(2)`, `takeWhile { }` and `take(-1)` reach the library members and return an
-  `EnumerableList` (confirmed by running them from Kotlin). `take(-1)` returns the last element
-  and does not throw, unlike the Kotlin stdlib `take`, which rejects a negative count.
+- Kotlin: `take(2)`, `takeLast(2)` and `takeWhile { }` reach the library members and return an
+  `EnumerableList`.
 - On Android, API 28 and later is supported. Nothing else is needed: the library has no
   dependencies besides diwan-contracts and no reflection.
 - `combine` and `crossJoin` are members of `EnumerableList` only; a lazy view has neither, so call
   `eager()` first. `groupBy` on a lazy view reads the source to the end before it returns.
-- To pair two lists into a map, use `combine`, not `zip` (it pads the short side with `null`) and
+- To pair two lists into a map, use `combine`, not `zip` (it drops the extra items without an error) and
   not `Collectors.toMap` (it throws on a duplicate key).
 
 Docs: pages under `docs/en/collections/` in https://github.com/diwan-dev/diwan-docs

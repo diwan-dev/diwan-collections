@@ -8,8 +8,7 @@ package org.aristonis.diwan.collection.internal.lazy;
 import java.util.LinkedList;
 
 /**
- * Yields the last elements of a parent iterator, the lazy form of a negative {@code take} or
- * {@code skip} count.
+ * Yields the last elements of a parent iterator, for the lazy {@code takeLast}.
  *
  * <p>The first pull reads the whole parent, so the source is closed through the parent's own end
  * of pass before the first element comes out. The buffer grows one element at a time and never
@@ -23,11 +22,11 @@ import java.util.LinkedList;
 final class LazyLastN<T> extends PullIterator<T> {
 
     private final PullIterator<T> parent;
-    private final long count;
+    private final int count;
     private final LinkedList<T> buffer = new LinkedList<>();
     private boolean isFilled;
 
-    private LazyLastN(PullIterator<T> parent, PassGuard guard, long count) {
+    private LazyLastN(PullIterator<T> parent, PassGuard guard, int count) {
         super(guard);
         this.parent = parent;
         this.count = count;
@@ -38,12 +37,11 @@ final class LazyLastN<T> extends PullIterator<T> {
      *
      * @param parent the iterator to read to its end on the first pull
      * @param guard  the guard of the pass
-     * @param count  the most elements to keep, computed by the caller as {@code -(long) n} so
-     *               {@code Integer.MIN_VALUE} does not overflow; at least 1
+     * @param count  the most elements to keep, at least 1
      * @param <T>    the element type
      * @return the iterator over the last {@code count} elements of the parent, in order
      */
-    static <T> PullIterator<T> lastOf(PullIterator<T> parent, PassGuard guard, long count) {
+    static <T> PullIterator<T> lastOf(PullIterator<T> parent, PassGuard guard, int count) {
         return new LazyLastN<>(parent, guard, count);
     }
 

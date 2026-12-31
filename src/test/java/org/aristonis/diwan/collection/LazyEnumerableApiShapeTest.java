@@ -1,7 +1,7 @@
 // --- about start ---
-// desc: Tests the shape of LazyEnumerable: only iterator and the eighteen steps are abstract, and
+// desc: Tests the shape of LazyEnumerable: only iterator and the twenty steps are abstract, and
 //   every default method of Enumerable has a pass-aware override.
-// outline: abstractMembersAreTheIteratorAndTheEighteenSteps, everyEnumerableDefaultIsOverridden,
+// outline: abstractMembersAreTheIteratorAndTheTwentySteps, everyEnumerableDefaultIsOverridden,
 //   lazyEnumerableDeclaresBothGroupByOverloads,
 //   whereMembersOnLazyEnumerableAreDefaultAndNotAbstract,
 //   whereMembersOnLazyEnumerableKeepTheirOverloadCounts
@@ -27,9 +27,10 @@ import org.junit.jupiter.api.Test;
 class LazyEnumerableApiShapeTest {
 
     private static final Set<String> EXPECTED_ABSTRACT = new TreeSet<>(List.of("iterator",
-            "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "skip",
-            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "zip", "chunk",
-            "sliding", "chunkWhile", "chunkBy"));
+            "filter", "reject", "map", "flatMap", "tapEach", "concat", "take", "takeLast",
+            "skip",
+            "takeWhile", "takeUntil", "skipWhile", "skipUntil", "keepOpen", "zip", "zipAll",
+            "chunk", "sliding", "chunkWhile", "chunkBy"));
 
     private static final int WHERE_MEMBER_COUNT = 10;
 
@@ -42,7 +43,7 @@ class LazyEnumerableApiShapeTest {
     }
 
     @Test
-    void abstractMembersAreTheIteratorAndTheEighteenSteps() {
+    void abstractMembersAreTheIteratorAndTheTwentySteps() {
         Set<String> abstractNames = Arrays.stream(LazyEnumerable.class.getMethods())
                 .filter(LazyEnumerableApiShapeTest::isReal)
                 .filter(method -> Modifier.isAbstract(method.getModifiers()))

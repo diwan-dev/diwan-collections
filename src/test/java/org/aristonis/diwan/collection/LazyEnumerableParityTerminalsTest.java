@@ -171,6 +171,24 @@ class LazyEnumerableParityTerminalsTest {
                 v -> v.zip(THREE, null).toList());
     }
 
+    private static Call zipAll(String what, List<Object> other) {
+        return new Call("zipAll " + what,
+                l -> l.zipAll(other, (a, b) -> a + "/" + b),
+                v -> v.zipAll(other, (a, b) -> a + "/" + b).toList());
+    }
+
+    private static Call zipAllNullOther() {
+        return new Call("zipAll null other",
+                l -> l.zipAll(null, (a, b) -> a + "/" + b),
+                v -> v.zipAll(null, (a, b) -> a + "/" + b).toList());
+    }
+
+    private static Call zipAllNullCombiner() {
+        return new Call("zipAll null combiner",
+                l -> l.zipAll(THREE, null),
+                v -> v.zipAll(THREE, null).toList());
+    }
+
     private static Call chunk(int size) {
         return new Call("chunk(" + size + ")", l -> l.chunk(size), v -> v.chunk(size).toList());
     }
@@ -315,20 +333,38 @@ class LazyEnumerableParityTerminalsTest {
         return List.of(
                 Row.ok(zip("same length", list(10, 20, 30)), "three", THREE,
                         list("1/10", "2/20", "3/30")),
-                Row.ok(zip("shorter other", list(10)), "three", THREE,
-                        list("1/10", "2/null", "3/null")),
+                Row.ok(zip("shorter other", list(10)), "three", THREE, list("1/10")),
                 Row.ok(zip("longer other", list(10, 20, 30, 40)), "three", THREE,
-                        list("1/10", "2/20", "3/30", "null/40")),
+                        list("1/10", "2/20", "3/30")),
                 Row.ok(zip("null items", list(10, 20, 30, 40)), "null items", NULLS,
-                        list("1/10", "null/20", "3/30", "null/40")),
+                        list("1/10", "null/20", "3/30")),
                 Row.ok(zip("null other items", list(null, 20)), "three", THREE,
-                        list("1/null", "2/20", "3/null")),
-                Row.ok(zip("one item", list(7)), "an empty source", EMPTY, list("null/7")),
-                Row.ok(zip("empty other", list()), "three", THREE,
-                        list("1/null", "2/null", "3/null")),
+                        list("1/null", "2/20")),
+                Row.none(zip("one item", list(7)), "an empty source", EMPTY, List.of()),
+                Row.none(zip("empty other", list()), "three", THREE, List.of()),
                 Row.none(zip("empty other", list()), "an empty source", EMPTY, List.of()),
                 Row.failsPlain(zipNullOther(), "three", THREE, NullPointerException.class),
                 Row.failsPlain(zipNullCombiner(), "three", THREE, NullPointerException.class));
+    }
+
+    private static List<Row> zipAllRows() {
+        return List.of(
+                Row.ok(zipAll("same length", list(10, 20, 30)), "three", THREE,
+                        list("1/10", "2/20", "3/30")),
+                Row.ok(zipAll("shorter other", list(10)), "three", THREE,
+                        list("1/10", "2/null", "3/null")),
+                Row.ok(zipAll("longer other", list(10, 20, 30, 40)), "three", THREE,
+                        list("1/10", "2/20", "3/30", "null/40")),
+                Row.ok(zipAll("null items", list(10, 20, 30, 40)), "null items", NULLS,
+                        list("1/10", "null/20", "3/30", "null/40")),
+                Row.ok(zipAll("null other items", list(null, 20)), "three", THREE,
+                        list("1/null", "2/20", "3/null")),
+                Row.ok(zipAll("one item", list(7)), "an empty source", EMPTY, list("null/7")),
+                Row.ok(zipAll("empty other", list()), "three", THREE,
+                        list("1/null", "2/null", "3/null")),
+                Row.none(zipAll("empty other", list()), "an empty source", EMPTY, List.of()),
+                Row.failsPlain(zipAllNullOther(), "three", THREE, NullPointerException.class),
+                Row.failsPlain(zipAllNullCombiner(), "three", THREE, NullPointerException.class));
     }
 
     private static List<Row> chunkRows() {
@@ -583,6 +619,7 @@ class LazyEnumerableParityTerminalsTest {
     private static List<Row> allRows() {
         List<Row> rows = new ArrayList<>();
         rows.addAll(zipRows());
+        rows.addAll(zipAllRows());
         rows.addAll(chunkRows());
         rows.addAll(slidingRows());
         rows.addAll(chunkWhileRows());
@@ -783,7 +820,8 @@ class LazyEnumerableParityTerminalsTest {
     @Test
     void everyMemberNamedInTheBriefHasAtLeastOneRow() {
         List<String> names = allRows().stream().map(row -> row.call().name()).toList();
-        List<String> members = List.of("zip", "chunk(", "sliding(", "chunkWhile", "chunkBy",
+        List<String> members = List.of("zip ", "zipAll ", "chunk(", "sliding(",
+                "chunkWhile", "chunkBy",
                 "findFirst", "firstOrFail", "sole", "containsWhere", "every", "sum", "sumDouble",
                 "sumDecimal", "avg", "min", "max", "reduce", "implode", "join");
 

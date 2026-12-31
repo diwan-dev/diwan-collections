@@ -77,6 +77,7 @@ class SlicingHookTest {
     private static List<Case<Integer>> cases() {
         return asList(
                 new Case<Integer>("take(2)", "take", l -> l.take(2), asList(1, 2)),
+                new Case<Integer>("takeLast(2)", "takeLast", l -> l.takeLast(2), asList(4, 5)),
                 new Case<Integer>("skip(3)", "skip", l -> l.skip(3), asList(4, 5)),
                 new Case<Integer>("slice(1)", "slice", l -> l.slice(1), asList(2, 3, 4, 5)),
                 new Case<Integer>("slice(1, 2)", "slice", l -> l.slice(1, 2), asList(2, 3)),

@@ -1,10 +1,10 @@
 // --- about start ---
 // desc: The lazy chain implementation behind LazyEnumerable: immutable steps over pipes, the
 //   public sources the root interface calls, and the one-pass drain, count and stream terminals.
-// outline: LazyView(pipe, closeable), from, range, times, empty, drain, abortIfOwn, countAll,
-//   streamOf,
-//   iterator, filter, reject, map, flatMap, tapEach, concat, take, skip, takeWhile, takeUntil,
-//   skipWhile, skipUntil, keepOpen, zip, chunk, sliding, chunkWhile, chunkBy
+// outline: LazyView(pipe, closeable), from, range, times, empty, drain, abortIfOwn, closeIfOwn,
+//   countAll, streamOf,
+//   iterator, filter, reject, map, flatMap, tapEach, concat, take, takeLast, skip, takeWhile,
+//   takeUntil, skipWhile, skipUntil, keepOpen, zip, zipAll, chunk, sliding, chunkWhile, chunkBy
 // --- about end ---
 package org.aristonis.diwan.collection.internal.lazy;
 
@@ -133,6 +133,17 @@ public final class LazyView<T> implements LazyEnumerable<T> {
     }
 
     /**
+     * Ends the pass of {@code iterator} after a normal stop when it is a pass of a Diwan lazy
+     * view, so its source is closed even when items are left. Any other iterator is left
+     * untouched. A pass that already ended stays as it is.
+     *
+     * @param iterator an iterator of unknown origin
+     */
+    public static void closeIfOwn(Iterator<?> iterator) {
+        PullIterator.closeOwnPass(iterator);
+    }
+
+    /**
      * Counts the elements of one pass of {@code view} and keeps none of them. A failure of any
      * kind ends the pass and is rethrown.
      *
@@ -219,6 +230,11 @@ public final class LazyView<T> implements LazyEnumerable<T> {
     }
 
     @Override
+    public LazyEnumerable<T> takeLast(int count) {
+        return next(LazySlicing.takeLast(pipe, count));
+    }
+
+    @Override
     public LazyEnumerable<T> skip(int count) {
         return next(LazySlicing.skip(pipe, count));
     }
@@ -253,6 +269,14 @@ public final class LazyView<T> implements LazyEnumerable<T> {
         Objects.requireNonNull(other, "other");
         Objects.requireNonNull(combiner, "combiner");
         return new LazyView<>(LazyZip.zip(pipe, other, combiner), closeableOrNull);
+    }
+
+    @Override
+    public <U, R> LazyEnumerable<R> zipAll(Iterable<? extends U> other,
+            BiFunction<? super T, ? super U, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other");
+        Objects.requireNonNull(combiner, "combiner");
+        return new LazyView<>(LazyZip.zipAll(pipe, other, combiner), closeableOrNull);
     }
 
     @Override

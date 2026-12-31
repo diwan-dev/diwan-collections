@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Combines a list with another iterable or with other lists.
-// outline: concat, zip, crossJoin
+// outline: concat, zip, zipAll, crossJoin
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -18,7 +18,7 @@ import org.aristonis.diwan.collection.list.ListBridge;
 
 /**
  * Holds the loops that combine a list with another iterable, for {@code EnumerableList.concat},
- * {@code zip} and {@code crossJoin}.
+ * {@code zip}, {@code zipAll} and {@code crossJoin}.
  */
 public final class ListCombining {
 
@@ -45,7 +45,41 @@ public final class ListCombining {
     }
 
     /**
-     * Combines the elements of the list and another iterable pair by pair.
+     * Combines the elements of the list and another iterable pair by pair, up to the end of the
+     * shorter input.
+     *
+     * @param source the list that gives the left side of each pair
+     * @param other the iterable that gives the right side of each pair, read once
+     * @param combiner the function that builds one result from a left and a right element
+     * @param <T> element type of the list
+     * @param <U> element type of the other iterable
+     * @param <R> element type of the result
+     * @return a new list with one combined element per pair, as long as the shorter input
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    public static <T, U, R> EnumerableList<R> zip(List<T> source, Iterable<? extends U> other,
+            BiFunction<? super T, ? super U, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other");
+        Objects.requireNonNull(combiner, "combiner");
+        Iterator<T> first = source.iterator();
+        Iterator<? extends U> second = other.iterator();
+        List<R> out = new ArrayList<>();
+        try {
+            while (first.hasNext() && second.hasNext()) {
+                out.add(combiner.apply(first.next(), second.next()));
+            }
+        } catch (Throwable failure) {
+            LazyView.abortIfOwn(second, failure);
+            throw failure;
+        }
+        // The list can end first, and a lazy view closes its source only when its pass ends.
+        LazyView.closeIfOwn(second);
+        return ListBridge.keeping(out);
+    }
+
+    /**
+     * Combines the elements of the list and another iterable pair by pair, up to the end of the
+     * longer input.
      *
      * @param source the list that gives the left side of each pair
      * @param other the iterable that gives the right side of each pair, read once
@@ -56,7 +90,7 @@ public final class ListCombining {
      * @return a new list with one combined element per pair, as long as the longer input
      * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
      */
-    public static <T, U, R> EnumerableList<R> zip(List<T> source, Iterable<? extends U> other,
+    public static <T, U, R> EnumerableList<R> zipAll(List<T> source, Iterable<? extends U> other,
             BiFunction<? super T, ? super U, ? extends R> combiner) {
         Objects.requireNonNull(other, "other");
         Objects.requireNonNull(combiner, "combiner");

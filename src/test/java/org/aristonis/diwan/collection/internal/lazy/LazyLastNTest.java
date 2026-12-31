@@ -47,7 +47,7 @@ class LazyLastNTest {
         return out;
     }
 
-    private static List<Integer> lastOf(long count, Integer... items) {
+    private static List<Integer> lastOf(int count, Integer... items) {
         PassGuard guard = new PassGuard(null);
         CountingSource source = new CountingSource(guard, Arrays.asList(items));
         return drain(LazyLastN.lastOf(source, guard, count));
@@ -71,13 +71,6 @@ class LazyLastNTest {
     @Test
     void handlesIntegerMaxValueCountWithoutLargeBuffer() {
         assertEquals(Arrays.asList(1, 2, 3), lastOf(Integer.MAX_VALUE, 1, 2, 3));
-    }
-
-    @Test
-    void handlesIntegerMinValueCountWidenedThroughLong() {
-        long count = -(long) Integer.MIN_VALUE;
-
-        assertEquals(Arrays.asList(1, 2, 3), lastOf(count, 1, 2, 3));
     }
 
     @Test

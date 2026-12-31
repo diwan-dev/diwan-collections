@@ -31,7 +31,7 @@ class LazyEnumerableNamesPinTest {
             "percentage", "nth", "pad", "split", "splitIn", "shuffled", "applyWhenEmpty");
 
     private static final Set<String> INT_PARAMETER_METHODS = Set.of("range", "times", "take",
-            "skip", "chunk", "sliding", "sumDecimal");
+            "takeLast", "skip", "chunk", "sliding", "sumDecimal");
 
     private static final Pattern WRONG_OPTIONAL_CALL = Pattern.compile(
             "\\b(?:search|avg)\\(.{0,120}?\\)\\s*\\.(?:isEmpty|orElseThrow)\\(\\)");
@@ -78,6 +78,16 @@ class LazyEnumerableNamesPinTest {
         assertEquals(Iterable.class, zip.getParameterTypes()[0]);
         assertEquals(BiFunction.class, zip.getParameterTypes()[1]);
         assertTrue(!zip.isVarArgs(), "zip must not be variadic");
+    }
+
+    @Test
+    void zipAllTakesOneOtherAndACombiner() {
+        Method zipAll = single("zipAll");
+
+        assertEquals(2, zipAll.getParameterCount());
+        assertEquals(Iterable.class, zipAll.getParameterTypes()[0]);
+        assertEquals(BiFunction.class, zipAll.getParameterTypes()[1]);
+        assertTrue(!zipAll.isVarArgs(), "zipAll must not be variadic");
     }
 
     @Test

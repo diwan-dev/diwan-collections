@@ -88,9 +88,9 @@ class ListErrorExceptionsTest {
     @Test
     void nullSortKeyCarriesCodeMessageAndContext() {
         DiwanCollectionsNullSortKeyException error =
-                new DiwanCollectionsNullSortKeyException("sortBy", 2);
+                new DiwanCollectionsNullSortKeyException("sortedBy", 2);
 
-        check(error, DiwanCollectionsErrorCode.NULL_SORT_KEY, "sortBy key is null at index 2",
+        check(error, DiwanCollectionsErrorCode.NULL_SORT_KEY, "sortedBy key is null at index 2",
                 context("index", 2));
     }
 
@@ -128,6 +128,15 @@ class ListErrorExceptionsTest {
 
         check(error, DiwanCollectionsErrorCode.STEP_TOO_SMALL, "nth step must be at least 1: 0",
                 context("step", 0));
+    }
+
+    @Test
+    void countTooSmallCarriesCodeMessageAndContext() {
+        DiwanCollectionsCountTooSmallException error =
+                new DiwanCollectionsCountTooSmallException("take", -1);
+
+        check(error, DiwanCollectionsErrorCode.COUNT_TOO_SMALL,
+                "take count must be at least 0: -1", context("count", -1));
     }
 
     @Test
@@ -172,11 +181,12 @@ class ListErrorExceptionsTest {
     }
 
     @Test
-    void sortByThrowsNullSortKey() {
+    void sortedByThrowsNullSortKey() {
         EnumerableList<Integer> list = EnumerableList.of(Arrays.asList(1, 2));
 
         assertThrows(
-                DiwanCollectionsNullSortKeyException.class, () -> list.sortBy(n -> (String) null));
+                DiwanCollectionsNullSortKeyException.class,
+                () -> list.sortedBy(n -> (String) null));
     }
 
     @Test

@@ -90,7 +90,7 @@ Answers for an empty list:
   rounding is needed. `percentage` returns a double, `percentageDecimal` the exact `BigDecimal`.
 - `avg` and `median` always return a double, so the values 1 and 3 give a median of `2.0`. The
   `median` sorts in `Double` order (NaN last) and stores one double per element.
-- `min` and `max` return the key, not the element, in `sortBy` order; the first of equal keys wins.
+- `min` and `max` return the key, not the element, in `sortedBy` order; the first of equal keys wins.
   `min(x -> x)` is the smallest element.
 - `mode` returns the first-seen element of every group with the highest count, in first-seen order;
   `mode(value)` returns the mapped values.

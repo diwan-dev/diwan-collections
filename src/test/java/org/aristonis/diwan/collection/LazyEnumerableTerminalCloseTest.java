@@ -185,6 +185,8 @@ class LazyEnumerableTerminalCloseTest {
                 new CallbackCase("reduce", (v, f, c) -> v.reduce("", (a, x) -> boom(c, f))),
                 new CallbackCase("implode", (v, f, c) -> v.implode(x -> boom(c, f), "-")),
                 new CallbackCase("zip", (v, f, c) -> v.zip(THREE, (x, y) -> boom(c, f)).toList()),
+                new CallbackCase("zipAll",
+                        (v, f, c) -> v.zipAll(THREE, (x, y) -> boom(c, f)).toList()),
                 new CallbackCase("chunkWhile",
                         (v, f, c) -> v.chunkWhile((x, run) -> boom(c, f)).toList()),
                 new CallbackCase("chunkBy",
@@ -278,7 +280,8 @@ class LazyEnumerableTerminalCloseTest {
                 v -> v.chunk(2).toList(), v -> v.sliding(2).toList(),
                 v -> v.chunkWhile((x, run) -> true).toList(),
                 v -> v.chunkBy(x -> x).toList(),
-                v -> v.zip(List.<String>of(), (x, y) -> x).toList());
+                v -> v.zip(List.<String>of(), (x, y) -> x).toList(),
+                v -> v.zipAll(List.<String>of(), (x, y) -> x).toList());
 
         for (Function<LazyEnumerable<String>, Object> step : steps) {
             CloseCountingSource<String> source = new CloseCountingSource<>(List.of());
@@ -399,7 +402,8 @@ class LazyEnumerableTerminalCloseTest {
     @TestFactory
     Stream<DynamicTest> stepIteratorStaysFinishedAfterACallbackFailure() {
         List<CallbackCase> steps = callbackCases().stream()
-                .filter(c -> c.name().equals("zip") || c.name().equals("chunkWhile")
+                .filter(c -> c.name().equals("zip") || c.name().equals("zipAll")
+                        || c.name().equals("chunkWhile")
                         || c.name().equals("chunkBy")).toList();
         return steps.stream().flatMap(member -> failures().stream()
                 .map(failure -> dynamicTest(label(member.name(), failure),
@@ -424,6 +428,9 @@ class LazyEnumerableTerminalCloseTest {
         LazyEnumerable<String> view = LazyEnumerable.from(source);
         if (name.equals("zip")) {
             return view.zip(THREE, (x, y) -> boom(calls, failure)).iterator();
+        }
+        if (name.equals("zipAll")) {
+            return view.zipAll(THREE, (x, y) -> boom(calls, failure)).iterator();
         }
         if (name.equals("chunkBy")) {
             return view.chunkBy(x -> boom(calls, failure)).iterator();

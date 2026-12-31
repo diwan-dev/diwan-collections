@@ -79,8 +79,8 @@ class SubclassHookFailureTest {
     }
 
     @Test
-    void sortByRejectsANullNewListResult() {
-        assertNullResult("sortBy", list -> list.sortBy(element -> element));
+    void sortedByRejectsANullNewListResult() {
+        assertNullResult("sortedBy", list -> list.sortedBy(element -> element));
     }
 
     @Test

@@ -37,8 +37,8 @@ class EnumerableListGroupByTest {
 
         EnumerableMap<Integer, EnumerableList<String>> result = list.groupBy(String::length);
 
-        assertEquals(asList("cc", "bb"), result.get(2).sortBy(s -> s, SortDirection.DESC));
-        assertEquals(asList("a", "d"), result.get(1).sortBy(s -> s));
+        assertEquals(asList("cc", "bb"), result.get(2).sortedBy(s -> s, SortDirection.DESC));
+        assertEquals(asList("a", "d"), result.get(1).sortedBy(s -> s));
     }
 
     @Test

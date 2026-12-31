@@ -5,12 +5,14 @@
 package org.aristonis.diwan.collection.internal.lazy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.aristonis.diwan.collection.exception.DiwanCollectionsCountTooSmallException;
 import org.junit.jupiter.api.Test;
 
 class LazySlicingCountTest {
@@ -135,28 +137,46 @@ class LazySlicingCountTest {
     }
 
     @Test
-    void negativeTakeAndSkipGiveTheLastTwoAfterReadingAllSix() {
-        for (boolean isTake : new boolean[] {true, false}) {
-            CountingSource source = new CountingSource(6);
-            Pipe<Integer> pipe = isTake
-                    ? LazySlicing.take(source, -2) : LazySlicing.skip(source, -2);
-            PullIterator<Integer> it = open(pipe, source);
+    void takeLastGivesTheLastTwoAfterReadingAllSix() {
+        CountingSource source = new CountingSource(6);
+        PullIterator<Integer> it = open(LazySlicing.takeLast(source, 2), source);
 
-            Integer first = it.next();
+        Integer first = it.next();
 
-            assertEquals(6, source.pulls.get());
-            assertEquals(5, first);
-            assertEquals(expected(6), drain(it));
-        }
+        assertEquals(6, source.pulls.get());
+        assertEquals(5, first);
+        assertEquals(expected(6), drain(it));
     }
 
     @Test
-    void negativeCountLargerThanTheSourceGivesAllItems() {
-        CountingSource takeSource = new CountingSource(2);
-        CountingSource skipSource = new CountingSource(2);
+    void takeLastWithACountLargerThanTheSourceGivesAllItems() {
+        CountingSource source = new CountingSource(2);
 
-        assertEquals(expected(1, 2), drain(open(LazySlicing.take(takeSource, -5), takeSource)));
-        assertEquals(expected(1, 2), drain(open(LazySlicing.skip(skipSource, -5), skipSource)));
+        assertEquals(expected(1, 2), drain(open(LazySlicing.takeLast(source, 5), source)));
+    }
+
+    @Test
+    void takeLastZeroNeverOpensOrClosesTheSource() {
+        CountingSource source = new CountingSource(3);
+
+        List<Integer> result = drain(open(LazySlicing.takeLast(source, 0), source));
+
+        assertTrue(result.isEmpty());
+        assertEquals(0, source.opens.get());
+        assertEquals(0, source.closes.get());
+    }
+
+    @Test
+    void aCountBelowZeroIsRefusedWhenThePipeIsBuilt() {
+        CountingSource source = new CountingSource(3);
+
+        assertThrows(DiwanCollectionsCountTooSmallException.class,
+                () -> LazySlicing.take(source, -1));
+        assertThrows(DiwanCollectionsCountTooSmallException.class,
+                () -> LazySlicing.takeLast(source, -1));
+        assertThrows(DiwanCollectionsCountTooSmallException.class,
+                () -> LazySlicing.skip(source, Integer.MIN_VALUE));
+        assertEquals(0, source.pulls.get());
     }
 
     @Test
@@ -168,25 +188,11 @@ class LazySlicingCountTest {
     }
 
     @Test
-    void minValueCountsGiveAllThreeItemsAndEnd() {
-        CountingSource takeSource = new CountingSource(3);
-        CountingSource skipSource = new CountingSource(3);
+    void takeLastMaxValueGivesAllThreeItemsWithoutAllocatingFromTheCount() {
+        CountingSource source = new CountingSource(3);
 
         assertEquals(expected(1, 2, 3),
-                drain(open(LazySlicing.take(takeSource, Integer.MIN_VALUE), takeSource)));
-        assertEquals(expected(1, 2, 3),
-                drain(open(LazySlicing.skip(skipSource, Integer.MIN_VALUE), skipSource)));
-    }
-
-    @Test
-    void negativeMaxValueCountsGiveAllThreeItemsWithoutAllocatingFromTheCount() {
-        CountingSource takeSource = new CountingSource(3);
-        CountingSource skipSource = new CountingSource(3);
-
-        assertEquals(expected(1, 2, 3),
-                drain(open(LazySlicing.take(takeSource, -Integer.MAX_VALUE), takeSource)));
-        assertEquals(expected(1, 2, 3),
-                drain(open(LazySlicing.skip(skipSource, -Integer.MAX_VALUE), skipSource)));
+                drain(open(LazySlicing.takeLast(source, Integer.MAX_VALUE), source)));
     }
 
     @Test

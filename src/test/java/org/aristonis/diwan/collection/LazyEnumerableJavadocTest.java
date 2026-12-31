@@ -20,8 +20,9 @@ class LazyEnumerableJavadocTest {
             Path.of("src/main/java/org/aristonis/diwan/collection/LazyEnumerable.java");
     private static final String READ_RULE = "Read rule:";
     private static final List<String> STEPS = List.of("filter", "reject", "map", "flatMap",
-            "tapEach", "concat", "take", "skip", "takeWhile", "takeUntil", "skipWhile",
-            "skipUntil", "zip", "chunk", "sliding", "chunkWhile", "chunkBy", "where", "whereNull",
+            "tapEach", "concat", "take", "takeLast", "skip", "takeWhile", "takeUntil", "skipWhile",
+            "skipUntil", "zip", "zipAll", "chunk", "sliding", "chunkWhile", "chunkBy",
+            "where", "whereNull",
             "whereNotNull", "whereIn", "whereNotIn", "whereBetween", "whereNotBetween",
             "whereInstanceOf");
     private static final List<String> TERMINALS = List.of("findFirst", "firstOrFail", "sole",
@@ -82,17 +83,21 @@ class LazyEnumerableJavadocTest {
         assertTrue(doc.contains("is not closed does not close the source"));
         assertTrue(doc.contains("reads the whole source before"));
         assertTrue(doc.contains("adds one call level"));
-        assertTrue(doc.contains("nineteen abstract members"));
+        assertTrue(doc.contains("twenty-one abstract members"));
     }
 
     @Test
-    void zipStatesTheKotlinDifferenceAndTheCloseableWarning() throws IOException {
+    void zipStatesTheKotlinMatchAndTheCloseableWarning() throws IOException {
         String doc = docOf("zip");
 
         assertTrue(doc.contains("Kotlin"));
         assertTrue(doc.contains("stops at the shorter"));
-        assertTrue(doc.contains("pads with null"));
         assertTrue(doc.contains("do not zip two passes of one closeable source"));
+    }
+
+    @Test
+    void zipAllStatesThatTheShorterSidePadsWithNull() throws IOException {
+        assertTrue(docOf("zipAll").contains("pads with null"));
     }
 
     @Test
@@ -184,12 +189,10 @@ class LazyEnumerableJavadocTest {
     }
 
     @Test
-    void takeAndSkipWarnOfTheFullReadForNegativeCounts() throws IOException {
-        for (String member : List.of("take", "skip")) {
-            String doc = docOf(member);
+    void takeLastWarnsOfTheFullRead() throws IOException {
+        String doc = docOf("takeLast");
 
-            assertTrue(doc.contains("negative count reads the whole source"), member);
-            assertTrue(doc.contains("endless source never returns"), member);
-        }
+        assertTrue(doc.contains("reads the whole source"));
+        assertTrue(doc.contains("endless source never returns"));
     }
 }

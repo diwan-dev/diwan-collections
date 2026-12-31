@@ -133,7 +133,7 @@ class EnumerableListReadOnceTest {
 
         EnumerableList<String> result = list.zip(oneShot, (s, n) -> s + n);
 
-        assertEquals(asList("a1", "null2"), result);
+        assertEquals(asList("a1"), result);
         assertEquals(1, oneShot.iteratorCalls());
     }
 

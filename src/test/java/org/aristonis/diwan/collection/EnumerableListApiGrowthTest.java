@@ -38,7 +38,7 @@ class EnumerableListApiGrowthTest {
     private static final List<String> NEW_NAMES = Stream.concat(
             Stream.of("sum", "sumDouble", "sumDecimal", "avg", "median", "min", "max", "mode",
                     "percentage", "percentageDecimal", "reduce", "every", "combine", "crossJoin",
-                    "shuffled", "applyWhenEmpty", "chunkBy"),
+                    "shuffled", "applyWhenEmpty", "chunkBy", "zipAll", "takeLast"),
             WHERE_NAMES.stream()).collect(Collectors.toUnmodifiableList());
 
     private static final List<String> SLICING_NAMES = Arrays.asList(
@@ -46,7 +46,7 @@ class EnumerableListApiGrowthTest {
             "skipUntil", "skipWhile", "chunk", "chunkWhile", "split", "splitIn", "sliding");
 
     private static final List<String> SHIPPED_NAMES = Arrays.asList(
-            "sortBy", "sortUsing", "unique", "duplicates", "diff",
+            "sortedBy", "sortUsing", "unique", "duplicates", "diff",
             "intersection", "partition", "pluck", "implode", "join",
             "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
             "applyWhen", "applyUnless", "concat", "reverse", "zip", "pad",
@@ -62,7 +62,7 @@ class EnumerableListApiGrowthTest {
     private static final List<String> SLICING_TWO_OVERLOAD_NAMES = Arrays.asList(
             "slice", "nth", "sliding");
 
-    private static final int NEW_DECLARATION_COUNT = 32;
+    private static final int NEW_DECLARATION_COUNT = 34;
 
     private static final List<String> KEYED_NAMES = Arrays.asList(
             "flip", "mapWithKeys", "keyBy", "groupBy", "countBy");
@@ -77,7 +77,7 @@ class EnumerableListApiGrowthTest {
     private static final List<String> EXCLUDED_NAMES = Arrays.asList(
             "sortByDesc", "sortDesc", "uniqueStrict", "duplicatesStrict",
             "intersect", "diffUsing", "diffAssoc", "intersectUsing",
-            "when", "unless", "reversed", "takeLast",
+            "when", "unless", "reversed", "sortBy",
             "average", "avgDecimal", "sumOrFail", "avgOrFail", "minOrFail", "maxOrFail",
             "minUsing", "maxUsing", "reduceWithKeys", "reduceSpread", "reduceInto",
             "sumInt", "summarize", "some", "whereStrict", "whereInStrict", "whereNotInStrict");
@@ -114,13 +114,13 @@ class EnumerableListApiGrowthTest {
     // Members on EnumerableList
 
     @Test
-    void sortByHasTwoDeclaredOverloadsOnEnumerableList() {
-        assertEquals(2, declaredNamed(EnumerableList.class, "sortBy").size());
+    void sortedByHasTwoDeclaredOverloadsOnEnumerableList() {
+        assertEquals(2, declaredNamed(EnumerableList.class, "sortedBy").size());
     }
 
     @Test
-    void sortByOverloadsAreDefaultMethods() {
-        for (Method method : declaredNamed(EnumerableList.class, "sortBy")) {
+    void sortedByOverloadsAreDefaultMethods() {
+        for (Method method : declaredNamed(EnumerableList.class, "sortedBy")) {
             assertTrue(method.isDefault(), method + " is not a default method");
         }
     }
@@ -155,7 +155,7 @@ class EnumerableListApiGrowthTest {
         for (String name : Arrays.asList(
                 "sortUsing", "diff", "intersection", "partition", "pluck", "join",
                 "filter", "reject", "map", "flatMap", "each", "eachWhile", "tap", "pipe",
-                "concat", "reverse", "zip", "pad")) {
+                "concat", "reverse", "zip", "zipAll", "pad")) {
             assertEquals(1, declaredNamed(EnumerableList.class, name).size(), name + " overload count");
         }
     }

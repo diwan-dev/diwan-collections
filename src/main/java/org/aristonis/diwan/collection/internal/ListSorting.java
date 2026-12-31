@@ -1,6 +1,6 @@
 // --- about start ---
 // desc: Sorting work behind the sort members of EnumerableList.
-// outline: sortBy, sortUsing
+// outline: sortedBy, sortUsing
 // --- about end ---
 package org.aristonis.diwan.collection.internal;
 
@@ -34,7 +34,7 @@ public final class ListSorting {
      *         {@code null} for an element
      * @throws DiwanCollectionsNullCallbackResultException if {@code newList} returns {@code null}
      */
-    public static <T, K extends Comparable<? super K>> EnumerableList<T> sortBy(
+    public static <T, K extends Comparable<? super K>> EnumerableList<T> sortedBy(
             List<T> source, Function<? super T, ? extends K> key, SortDirection direction) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(direction, "direction");
@@ -43,7 +43,7 @@ public final class ListSorting {
         for (T element : source) {
             K elementKey = key.apply(element);
             if (elementKey == null) {
-                throw new DiwanCollectionsNullSortKeyException("sortBy", index);
+                throw new DiwanCollectionsNullSortKeyException("sortedBy", index);
             }
             keyed.add(new Keyed<>(element, elementKey));
             index++;
@@ -54,7 +54,7 @@ public final class ListSorting {
         for (Keyed<T, K> entry : keyed) {
             result.add(entry.element);
         }
-        return ListResults.keep(source, result, "sortBy");
+        return ListResults.keep(source, result, "sortedBy");
     }
 
     /**

@@ -159,7 +159,7 @@ class EnumerableMapValuesTest {
         EnumerableMap<String, Integer> map = EnumerableMap.of(
                 MapFixtures.mapOf("a", 3, "b", 1, "c", 2));
 
-        EnumerableList<Integer> sorted = map.values().sortBy(v -> v);
+        EnumerableList<Integer> sorted = map.values().sortedBy(v -> v);
 
         assertEquals(Arrays.asList(1, 2, 3), sorted);
     }

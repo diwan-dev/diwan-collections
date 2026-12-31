@@ -19,7 +19,7 @@ public final class DiwanCollectionsNullSortKeyException extends DiwanCollections
     /**
      * Creates the exception for the rejected value.
      *
-     * @param member the operation that read the key, for example {@code sortBy}
+     * @param member the operation that read the key, for example {@code sortedBy}
      * @param index the position of the element whose key was null
      * @throws NullPointerException if member is {@code null}
      */

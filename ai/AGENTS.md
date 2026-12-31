@@ -1,8 +1,8 @@
 # Diwan Collections rules
 
 Diwan Collections (`org.aristonis:diwan-collections`) gives Java read-only sequences and lists that
-turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>` and
-`AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
+turn into plain JDK collections: `Enumerable<T>`, `EnumerableList<T>`, `EnumerableMap<K, V>`, the
+lazy view `LazyEnumerable<T>` and the base class `AbstractEnumerableList<T>`, with the sort direction `SortDirection`, the split result
 `Partition<T>`, the abstract error base `DiwanCollectionsException` with its code enum
 `DiwanCollectionsErrorCode`, one exception class per error code such as `DiwanCollectionsItemNotFoundException`,
 the dot-path helper `Arr`, and a built-in JSON writer,
@@ -13,7 +13,7 @@ types live in these packages:
 
 | Package | Public types |
 |---|---|
-| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `SortDirection`, `DiwanCollectionsException`, `DiwanCollectionsErrorCode` |
+| `org.aristonis.diwan.collection` | `Enumerable`, `EnumerableList`, `EnumerableMap`, `LazyEnumerable`, `SortDirection`, `DiwanCollectionsException`, `DiwanCollectionsErrorCode` |
 | `org.aristonis.diwan.collection.exception` | one exception class per error code, such as `DiwanCollectionsItemNotFoundException` and `DiwanCollectionsRangeTooLargeException` |
 | `org.aristonis.diwan.collection.list` | `AbstractEnumerableList`, `Partition` |
 | `org.aristonis.diwan.collection.path` | `Arr` |
@@ -34,7 +34,7 @@ EnumerableList<String> names = EnumerableList.make("Ada", "Grace", "Alan");
 EnumerableList<Integer> tens = EnumerableList.times(3, i -> i * 10);   // i counts from 1
 EnumerableList<Integer> down = EnumerableList.range(3, 1);             // [3, 2, 1]
 String grace = names.sole(n -> n.startsWith("G"));
-EnumerableList<String> byLengthDesc = names.sortBy(String::length, SortDirection.DESC);
+EnumerableList<String> byLengthDesc = names.sortedBy(String::length, SortDirection.DESC);
 EnumerableList<String> distinct = names.unique();                      // first of each value
 Partition<String> split = names.partition(n -> n.startsWith("A"));     // split.passed(), split.failed()
 String text = names.implode(", ");                                     // "Ada, Grace, Alan"
@@ -118,34 +118,34 @@ Always:
   and the context keys for each code. Every `Arr` error carries only the member name, positions or
   depths and class names.
 - Pass a non-null predicate or function. A null one throws `NullPointerException`; so does a null
-  argument to `sortBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
+  argument to `sortedBy`, `sortUsing`, `diff`, `intersection`, `partition`, `pluck`, `implode`,
   `join`, `filter`, `reject`, `map`, `flatMap`, `each`, `eachWhile`, `tap`, `pipe`, `applyWhen`,
-  `applyUnless`, `applyWhenEmpty`, `shuffled(Random)`, `concat`, `zip`, `chunkBy`, and the `where` filters (`where`, `whereNull`, `whereNotNull(key)`,
+  `applyUnless`, `applyWhenEmpty`, `shuffled(Random)`, `concat`, `zip`, `zipAll`, `chunkBy`, and the `where` filters (`where`, `whereNull`, `whereNotNull(key)`,
   `whereIn`, `whereNotIn`, `whereBetween`, `whereNotBetween`, `whereInstanceOf`).
-- Expect `sortBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
+- Expect `sortedBy`, `sortUsing`, `unique`, `duplicates`, `diff`, `intersection` and `pluck` to return
   new read-only lists, and `Partition` to hold two read-only lists (`passed()`, `failed()`).
-  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `shuffled`, `zip`, `pad` and the `where` filters
+  `filter`, `reject`, `map`, `flatMap`, `concat`, `reverse`, `shuffled`, `zip`, `zipAll`, `pad` and the `where` filters
   also return new read-only lists (`whereInstanceOf(Class<R>)` returns a plain list of `R`); `each`,
   `eachWhile` and `tap` return the receiver itself.
 - `applyWhen`, `applyUnless` and `applyWhenEmpty` callbacks must not return null: it throws
   `DiwanCollectionsException` with `NULL_CALLBACK_RESULT` (use `tap` for side effects). The
   names let Kotlin call them. `flatMap` throws `DiwanCollectionsException` with `NULL_FLAT_MAP_RESULT` and
-  the context key `index` when the function returns null. `zip` is as long as the longer side, with null for the missing side. `pad`
+  the context key `index` when the function returns null. `zip` stops at the shorter side; `zipAll` runs to the longer side, with null for the missing side. `pad`
   adds at the end for a positive size and at the start for a negative size; a size no list can
   hold throws `PAD_SIZE_TOO_LARGE`, and a `range` of more than `Integer.MAX_VALUE` values throws
   `RANGE_TOO_LARGE`.
-- Slice and group with `take`, `skip`, `slice(offset)`, `slice(offset, length)`, `nth(step)`,
+- Slice and group with `take`, `takeLast`, `skip`, `slice(offset)`, `slice(offset, length)`, `nth(step)`,
   `nth(step, offset)`, `forPage(page, perPage)`, `takeUntil`, `takeWhile`, `skipUntil`,
   `skipWhile`, `chunk(size)`, `chunkWhile(test)`, `chunkBy(key)`, `split(groups)`, `splitIn(groups)`,
-  `sliding(size)` and `sliding(size, step)`. A negative count or offset counts from the end and
-  does not throw, so a computed negative number reads from the end. `forPage` pages start at 1.
+  `sliding(size)` and `sliding(size, step)`. A count below 0 in `take`, `takeLast` or `skip` throws
+  `COUNT_TOO_SMALL`. A negative `slice` or `nth` offset counts from the end and does not throw. `forPage` pages start at 1.
   `split` and `splitIn` give at most `groups` lists and never an empty one. Each returns a new
   read-only list; the nested ones return a plain outer list of read-only inner lists, built by
   `newList` on an `AbstractEnumerableList` subclass. A size or page size below 1 throws
   `SIZE_TOO_SMALL`, a group count below 1 `GROUP_COUNT_TOO_SMALL`, a step below 1
   `STEP_TOO_SMALL`. `sliding` copies each window (memory is about windows times size), and the
   position members read the list from the start.
-- Expect `sortBy` and `sortKeys(direction)` to be stable, and to throw `DiwanCollectionsException` with
+- Expect `sortedBy` and `sortKeys(direction)` to be stable, and to throw `DiwanCollectionsException` with
   `NULL_SORT_KEY` and the context key `index` when the key of an element is null. For descending, multi-key and null-aware orders use `sortUsing` with a
   `Comparator`; on a map, `sortKeys(Comparator)` keeps every key and leaves null keys to the comparator.
 - Expect `unique`, `duplicates`, `diff` and `intersection` to compare with `equals` and `hashCode`.
@@ -183,19 +183,21 @@ Always:
   copied, and a read-only copy for a plain JDK map or list.
 - On a subtype of `EnumerableList`: the result is a plain `EnumerableList` and keeps none of the
   subtype's extra members.
-- In Kotlin, `sortBy` and `partition` answer from the library, and a `Partition` destructures:
+- In Kotlin, never call `sortBy { }` on a list: it is Kotlin's in-place function and throws on a
+  read-only list. Use `sortedBy { }`. Use `reverse()`, not `reversed()`: with Java 21 or later,
+  `reversed()` gives a plain Kotlin list.
+- In Kotlin, `sortedBy` and `partition` answer from the library, and a `Partition` destructures:
   `val (passed, failed) = names.partition { ... }`. `intersect` and `distinct` stay the stdlib
   extensions; use `intersection` and `unique` for the library.
 - In Kotlin, `filter`, `map`, `flatMap`, `zip` and `reverse` on a list answer from the library and
   return an `EnumerableList`; `reverse()` returns a new list, not `Unit`.
-- In Kotlin, `take(2)`, `takeWhile { }` and `take(-1)` answer from the library and return an
-  `EnumerableList` (confirmed by a Kotlin run); `take(-1)` returns the last element and does not
-  throw.
+- In Kotlin, `take(2)`, `takeLast(2)` and `takeWhile { }` answer from the library and return an
+  `EnumerableList`.
 - In Kotlin, use the library names `firstOrFail`, `sole`, `findFirst` and `lastWhere`. Kotlin's
   `first()`, `last()` and `single()` are stdlib extensions: on an empty list they throw
   `NoSuchElementException`, not the library exceptions.
 - To shape the results of your own `AbstractEnumerableList` subclass, override the two protected
-  hooks. `newList(List<T> elements)` builds the result of `sortBy`, `sortUsing`, `unique`,
+  hooks. `newList(List<T> elements)` builds the result of `sortedBy`, `sortUsing`, `unique`,
   `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`, `reverse`, `partition`
   (twice) and each group of the one-function `groupBy(key)` when the hook source is this list (`groupBy(key, value)` never calls it: its groups hold the mapped values); return a read-only list with exactly those elements in order, never `this`. The
   default keeps the argument as the storage of the result, so do not keep another reference that
@@ -203,21 +205,21 @@ Always:
   `NULL_CALLBACK_RESULT` with `argument` set to `newList`.
   `sameness(Object element)` returns the key that `unique()`, `duplicates()`, `diff` and
   `intersection` compare with `equals` and `hashCode`; it must be pure, accept null and any type,
-  and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `pad`, `unique(key)`
+  and a null result means the element itself. `map`, `pluck`, `flatMap`, `zip`, `zipAll`, `pad`, `unique(key)`
   and `duplicates(function)` never call them. Both hooks exist only on the abstract class, not on
   the `EnumerableList` interface.
 - For a large, slow or cursor source, call `lazy()` first, then add steps (`filter`, `map`, `take`
-  and the rest of the steps, including `zip`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`)
+  and the rest of the steps, including `zip`, `zipAll`, `chunk`, `sliding`, `chunkWhile` and `chunkBy`)
   and end with
   `eager()`, `toList()`, `findFirst(test)`, `firstOrFail`, `sole`, `search` or a one-pass fold
   (`sum`, `avg`, `min`, `max`, `reduce`, `implode`, `join`). `filter`, `map` and
   `take` on a plain `Enumerable` are eager. `LazyEnumerable.times` is 1-based.
 - Expect a lazy pass to close an `AutoCloseable` source when it ends, stops early or fails;
   every terminal (`findFirst`, `sole`, `sum` and the rest) closes it once, `take(0)` never opens
-  it; a coded error wins over a close failure. `zip` pads the short side with `null`; never zip
+  it; a coded error wins over a close failure. `zip` stops at the shorter side and `zipAll` pads it with `null`; never zip
   two passes of one closeable source. A `break` out of a loop needs
   try-with-resources; `stream()` closes with the stream; `keepOpen()` leaves closing to you.
-  A negative `take` or `skip` count reads everything first. A `Throwable` ends the pass (no
+  `takeLast` reads everything first. A `Throwable` ends the pass (no
   catch-and-continue). A close that throws a checked exception gives `SOURCE_CLOSE_FAILED`. A view
   is not thread safe. In Kotlin, never rely on `first`, `any` or `find` to close a cursor.
   Details: `references/lazy.md` of the usage skill.
@@ -243,7 +245,7 @@ Never:
   null element, while `firstOrFail` and `sole` return it as `null`.
 - Call `Map.merge` (or `put`, `putAll`, `putIfAbsent`) on an `EnumerableMap` to combine maps. It is
   read-only and throws; use `mergeWith` (the other map wins) or `union` (this map wins).
-- Never pair two lists into a map with `zip` or `Collectors.toMap`; use `combine` (`zip` pads with null, `toMap` throws on a duplicate key).
+- Never pair two lists into a map with `zip` or `Collectors.toMap`; use `combine` (`zip` drops the extra items without an error, `toMap` throws on a duplicate key).
 - Put secrets or personal data in an issue or a report.
 
 ## Docs

@@ -78,20 +78,20 @@ class EnumerableListResultTest {
     // read-only results
 
     @Test
-    void sortByResultIsReadOnly() {
+    void sortedByResultIsReadOnly() {
         EnumerableList<String> list = receiver();
 
-        EnumerableList<String> result = list.sortBy(e -> e);
+        EnumerableList<String> result = list.sortedBy(e -> e);
 
         assertReadOnly(result, "x");
         assertReceiverUntouched(list, result);
     }
 
     @Test
-    void sortByWithDirectionResultIsReadOnly() {
+    void sortedByWithDirectionResultIsReadOnly() {
         EnumerableList<String> list = receiver();
 
-        EnumerableList<String> result = list.sortBy(e -> e, SortDirection.DESC);
+        EnumerableList<String> result = list.sortedBy(e -> e, SortDirection.DESC);
 
         assertReadOnly(result, "x");
         assertReceiverUntouched(list, result);
@@ -202,9 +202,9 @@ class EnumerableListResultTest {
     // independence from the source
 
     @Test
-    void sortByResultIgnoresLaterChangesToTheSource() {
+    void sortedByResultIgnoresLaterChangesToTheSource() {
         List<String> source = new ArrayList<>(asList("b", "a"));
-        EnumerableList<String> result = EnumerableList.of(source).sortBy(e -> e);
+        EnumerableList<String> result = EnumerableList.of(source).sortedBy(e -> e);
 
         source.add("z");
         source.set(0, "q");
@@ -257,8 +257,8 @@ class EnumerableListResultTest {
     // subtype receivers give a plain list
 
     @Test
-    void sortByOnASubtypeGivesAPlainList() {
-        EnumerableList<String> result = new ArrayBacked("b", "a").sortBy(e -> e);
+    void sortedByOnASubtypeGivesAPlainList() {
+        EnumerableList<String> result = new ArrayBacked("b", "a").sortedBy(e -> e);
 
         assertFalse(result instanceof ArrayBacked);
         assertEquals(strings("a", "b"), result);

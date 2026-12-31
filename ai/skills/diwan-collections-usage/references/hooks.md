@@ -4,7 +4,7 @@ Read this when the task writes a custom `Enumerable`, extends `AbstractEnumerabl
 
 ## The real API
 
-`AbstractEnumerableList` has two protected hooks. `newList(List<T>)` builds the result of `sortBy`,
+`AbstractEnumerableList` has two protected hooks. `newList(List<T>)` builds the result of `sortedBy`,
 `sortUsing`, `unique`, `duplicates()`, `diff`, `intersection`, `filter`, `reject`, `concat`,
 `reverse`, `partition` and the `where` filters except `whereInstanceOf(Class<R>)`, which builds a
 plain list; return a read-only list with exactly those elements, not `this`.
@@ -34,7 +34,7 @@ final class Names extends AbstractEnumerableList<String> {
 
     @Override
     protected EnumerableList<String> newList(List<String> elements) {
-        return new Names(elements);          // filter, sortBy ... keep the Names type
+        return new Names(elements);          // filter, sortedBy ... keep the Names type
     }
 
     @Override

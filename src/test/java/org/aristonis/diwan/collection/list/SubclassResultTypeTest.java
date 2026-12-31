@@ -88,19 +88,19 @@ class SubclassResultTypeTest {
     // operations that keep the subclass
 
     @Test
-    void sortByKeyKeepsTheSubclass() {
+    void sortedByKeyKeepsTheSubclass() {
         Marked source = marked();
 
-        EnumerableList<String> result = source.sortBy(s -> s);
+        EnumerableList<String> result = source.sortedBy(s -> s);
 
         assertKept(source, result, asList("a", "a", "b", "c"));
     }
 
     @Test
-    void sortByKeyWithDirectionKeepsTheSubclass() {
+    void sortedByKeyWithDirectionKeepsTheSubclass() {
         Marked source = marked();
 
-        EnumerableList<String> result = source.sortBy(s -> s, SortDirection.DESC);
+        EnumerableList<String> result = source.sortedBy(s -> s, SortDirection.DESC);
 
         assertKept(source, result, asList("c", "b", "a", "a"));
     }
@@ -264,6 +264,16 @@ class SubclassResultTypeTest {
                 source.zip(asList("1", "2", "3", "4"), (left, right) -> left + right);
 
         assertPlain(source, result, asList("b1", "a2", "c3", "a4"));
+    }
+
+    @Test
+    void zipAllGivesAPlainList() {
+        Marked source = marked();
+
+        EnumerableList<String> result =
+                source.zipAll(asList("1", "2", "3", "4", "5"), (left, right) -> left + right);
+
+        assertPlain(source, result, asList("b1", "a2", "c3", "a4", "null5"));
     }
 
     @Test

@@ -48,7 +48,7 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
     PAD_SIZE_TOO_LARGE(ErrorKind.USAGE, "size"),
 
     /**
-     * A sort key callback in {@code sortBy} that returned null for an item, or a null key met by
+     * A sort key callback in {@code sortedBy} that returned null for an item, or a null key met by
      * {@code sortKeys()} or {@code sortKeys(direction)}.
      *
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code index} holds the position of the item.
@@ -179,7 +179,14 @@ public enum DiwanCollectionsErrorCode implements ErrorCode {
      * <p>Kind {@link ErrorKind#USAGE}; context key {@code sizes} holds the size of every input
      * list, this list first.
      */
-    PRODUCT_TOO_LARGE(ErrorKind.USAGE, "sizes");
+    PRODUCT_TOO_LARGE(ErrorKind.USAGE, "sizes"),
+
+    /**
+     * A count below zero where at least zero is required.
+     *
+     * <p>Kind {@link ErrorKind#USAGE}; context key {@code count} holds the requested count.
+     */
+    COUNT_TOO_SMALL(ErrorKind.USAGE, "count");
 
     private static final String NAMESPACE = "diwan.collections";
 

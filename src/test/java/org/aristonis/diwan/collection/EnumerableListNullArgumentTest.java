@@ -46,11 +46,11 @@ class EnumerableListNullArgumentTest {
     private static final SortDirection NULL_DIRECTION = null;
 
     private static final List<NullCase> CASES = asList(
-            new NullCase("sortBy(key)", "key", list -> list.sortBy(NULL_KEY)),
-            new NullCase("sortBy(key, direction)", "direction",
-                    list -> list.sortBy(s -> s, NULL_DIRECTION)),
-            new NullCase("sortBy(null, direction)", "key",
-                    list -> list.sortBy(NULL_KEY, SortDirection.ASC)),
+            new NullCase("sortedBy(key)", "key", list -> list.sortedBy(NULL_KEY)),
+            new NullCase("sortedBy(key, direction)", "direction",
+                    list -> list.sortedBy(s -> s, NULL_DIRECTION)),
+            new NullCase("sortedBy(null, direction)", "key",
+                    list -> list.sortedBy(NULL_KEY, SortDirection.ASC)),
             new NullCase("sortUsing(order)", "order", list -> list.sortUsing(NULL_ORDER)),
             new NullCase("unique(key)", "key", list -> list.unique(NULL_KEY)),
             new NullCase("duplicates(value)", "value", list -> list.duplicates(NULL_KEY)),
@@ -152,6 +152,10 @@ class EnumerableListNullArgumentTest {
                     list -> list.zip(NULL_OTHERS, (a, b) -> a)),
             new NullCase("zip(items, null)", "combiner",
                     list -> list.zip(asList("x"), NULL_COMBINER)),
+            new NullCase("zipAll(other, combiner)", "other",
+                    list -> list.zipAll(NULL_OTHERS, (a, b) -> a)),
+            new NullCase("zipAll(items, null)", "combiner",
+                    list -> list.zipAll(asList("x"), NULL_COMBINER)),
             new NullCase("takeUntil(test)", "test", list -> list.takeUntil(NULL_TEST)),
             new NullCase("takeWhile(test)", "test", list -> list.takeWhile(NULL_TEST)),
             new NullCase("skipUntil(test)", "test", list -> list.skipUntil(NULL_TEST)),
@@ -309,21 +313,21 @@ class EnumerableListNullArgumentTest {
     }
 
     @Test
-    void sortByWithNullKeyAndNullDirectionThrowsNamingKeyFirst() {
+    void sortedByWithNullKeyAndNullDirectionThrowsNamingKeyFirst() {
         EnumerableList<String> list = strings("b", "a");
 
         NullPointerException e = assertThrows(
-                NullPointerException.class, () -> list.sortBy(NULL_KEY, NULL_DIRECTION));
+                NullPointerException.class, () -> list.sortedBy(NULL_KEY, NULL_DIRECTION));
 
         assertEquals("key", e.getMessage());
     }
 
     @Test
-    void sortByWithNullDirectionNeverCallsTheKeyFunction() {
+    void sortedByWithNullDirectionNeverCallsTheKeyFunction() {
         AtomicInteger calls = new AtomicInteger();
         EnumerableList<String> list = strings("b", "a");
 
-        assertThrows(NullPointerException.class, () -> list.sortBy(s -> {
+        assertThrows(NullPointerException.class, () -> list.sortedBy(s -> {
             calls.incrementAndGet();
             return s;
         }, NULL_DIRECTION));

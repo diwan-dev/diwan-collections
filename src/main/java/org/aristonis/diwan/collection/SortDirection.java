@@ -1,10 +1,11 @@
 // --- about start ---
-// desc: Ascending or descending order for sortBy.
+// desc: Ascending or descending order for sortedBy.
 // --- about end ---
 package org.aristonis.diwan.collection;
 
 /**
- * Names the order in which {@link EnumerableList#sortBy(java.util.function.Function, SortDirection)}
+ * Names the order in which
+ * {@link EnumerableList#sortedBy(java.util.function.Function, SortDirection)}
  * arranges its elements.
  */
 public enum SortDirection {
