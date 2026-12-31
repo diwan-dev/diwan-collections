@@ -91,6 +91,22 @@ own shape as it grows. A general rule against writing that narrates a change is 
 documentation which should read as though the current state were always the state. A contract other
 people implement is not that: the rejected alternative is part of what a reader needs.
 
+A18. Every Java file, main and test, opens with a file header in `//` lines, above the Javadoc and
+the `package` (or `module`) line, so codeintel `about` can say what the file does without opening
+it:
+
+```java
+// --- about start ---
+// desc: Combines a list with another iterable.
+// outline: concat, zip
+// --- about end ---
+```
+
+`desc` is one sentence and is required; `outline` lists the main members and is optional. Lines
+stay under 100 columns; a longer value continues on the next `//` line with no key. A new file
+gets its header when it is created, and a change to a file's job updates its `desc`. No planning
+ids, dates or names, as in A9.
+
 ## Part B: project docs
 
 B1. Six kinds of document, six homes.
@@ -104,8 +120,10 @@ B1. Six kinds of document, six homes.
 | Overview, glossary | `docs/*.md` | Living. |
 | Behavior | `docs/behavior/<feature>/README.md`, `user-stories.md`, `user-scenarios.md` | Living. What one feature does now, in plain language, with the test behind each edge case. |
 
-`README.md` and `CHANGELOG.md` stay at the repository root. A behavior folder also opens with a
-`README.md`, the one name B8's kebab-case rule does not cover. The changelog follows Keep a Changelog.
+`README.md`, `CHANGELOG.md` and `CHANGELOG_UNRELEASED.md` stay at the repository root. A behavior folder
+also opens with a `README.md`, the one name B8's kebab-case rule does not cover. The changelog follows
+Keep a Changelog. Work since the last release goes to `CHANGELOG_UNRELEASED.md`, whose top note says
+the entries can still change; at the release they move into `CHANGELOG.md` under the new version.
 
 B2. A design spec uses these sections in this order: purpose and scope, rules, contracts, naming,
 decisions, migration, open questions. Same shape for every area, so a reader knows where to look.

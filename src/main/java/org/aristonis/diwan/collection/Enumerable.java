@@ -1,3 +1,7 @@
+// --- about start ---
+// desc: Read-only sequence of results that turns into JDK collections.
+// outline: stream, toList, toSet, toMap, groupBy, count, isEmpty, findFirst, lazy
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import java.util.ArrayList;
@@ -12,6 +16,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.aristonis.diwan.collection.internal.ListKeying;
 
 /**
  * A read-only sequence of results that turns into JDK collections.
@@ -28,8 +33,13 @@ import java.util.stream.StreamSupport;
  * can be both a {@code List} and an {@code Enumerable}. Such a class overrides {@link #stream()} and
  * {@link #isEmpty()} to choose the {@code List} versions.
  *
- * <p>Every collection returned by a conversion is a new, unmodifiable collection that keeps
- * {@code null} elements; the sequence itself is not changed.
+ * <p>Every collection returned by {@code toList}, {@code toSet} and {@code toMap} is a new,
+ * unmodifiable JDK collection that keeps {@code null} elements; {@code groupBy} returns a
+ * read-only {@link EnumerableMap} of {@link EnumerableList} groups instead. The sequence itself
+ * is not changed.
+ *
+ * <p>{@link #lazy()} is the one way into the lazy steps, which live on {@link LazyEnumerable}
+ * only; this interface declares no step method.
  *
  * @param <T> the element type
  */
@@ -115,19 +125,39 @@ public interface Enumerable<T> extends Iterable<T> {
      *
      * @param key the function that yields the group key of an element; it may return {@code null}
      * @param <K> the key type
-     * @return a new unmodifiable map in first-seen key order, each key holding an unmodifiable list
-     *     of its elements in iteration order; a {@code null} key is allowed
+     * @return a new read-only {@link EnumerableMap} in first-seen key order, each key holding a
+     *     read-only {@link EnumerableList} of its elements in iteration order; a {@code null} key
+     *     is allowed
      * @throws NullPointerException if {@code key} is {@code null}
      */
-    default <K> Map<K, List<T>> groupBy(Function<? super T, ? extends K> key) {
-        Objects.requireNonNull(key, "key");
-        Map<K, List<T>> groups = new LinkedHashMap<>();
-        for (T element : this) {
-            groups.computeIfAbsent(key.apply(element), k -> new ArrayList<>()).add(element);
-        }
-        Map<K, List<T>> result = new LinkedHashMap<>();
-        groups.forEach((k, list) -> result.put(k, Collections.unmodifiableList(list)));
-        return Collections.unmodifiableMap(result);
+    default <K> EnumerableMap<K, EnumerableList<T>> groupBy(Function<? super T, ? extends K> key) {
+        return ListKeying.groupBy(this, null, key);
+    }
+
+    /**
+     * Groups the values a function gives for each element by the key another function gives.
+     *
+     * <p>Keys come in first-seen order and each group holds its values in iteration order. A
+     * {@code null} key and a {@code null} value are kept. For each element the key function runs
+     * first and the value function second.
+     *
+     * <p>The groups are read-only lists. A Kotlin call with two positional lambdas binds to this
+     * member; a call with named arguments ({@code keySelector =}, {@code valueTransform =}) binds
+     * to Kotlin's own {@code groupBy}, which gives mutable lists, because Kotlin cannot name the
+     * parameters of a Java method.
+     *
+     * @param key the function that yields the group key of an element; it may return {@code null}
+     * @param value the function that yields the value stored for an element; it may return
+     *     {@code null}
+     * @param <K> the key type
+     * @param <V> the value type
+     * @return a new read-only {@link EnumerableMap} in first-seen key order, each key holding a
+     *     read-only {@link EnumerableList} of its values in iteration order
+     * @throws NullPointerException if {@code key} or {@code value} is {@code null}
+     */
+    default <K, V> EnumerableMap<K, EnumerableList<V>> groupBy(
+            Function<? super T, ? extends K> key, Function<? super T, ? extends V> value) {
+        return ListKeying.groupByValue(this, key, value);
     }
 
     /**
@@ -169,5 +199,18 @@ public interface Enumerable<T> extends Iterable<T> {
     default Optional<T> findFirst() {
         java.util.Iterator<T> iterator = iterator();
         return iterator.hasNext() ? Optional.ofNullable(iterator.next()) : Optional.empty();
+    }
+
+    /**
+     * Returns a lazy view over this sequence; reads nothing.
+     *
+     * <p>The lazy steps (filter, map, take and the rest) are declared on {@link LazyEnumerable}
+     * only, never on this interface. When this sequence is {@link AutoCloseable}, the chain
+     * closes it by the rules of {@link LazyEnumerable#from(Iterable)}.
+     *
+     * @return a lazy view of this sequence; no element is read until the view is iterated
+     */
+    default LazyEnumerable<T> lazy() {
+        return LazyEnumerable.from(this);
     }
 }

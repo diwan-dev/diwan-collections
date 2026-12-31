@@ -1,14 +1,20 @@
+// --- about start ---
+// desc: Tests the factories: of, empty, make, times and range.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.RandomAccess;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListFactoryTest {
@@ -217,21 +223,31 @@ class EnumerableListFactoryTest {
     }
 
     @Test
-    void rangeThrowsWhenTheFullIntegerSpanCountsUp() {
-        IllegalArgumentException thrown = assertThrows(
-                IllegalArgumentException.class,
+    void rangeThrowsRangeTooLargeWhenTheFullIntegerSpanCountsUp() {
+        DiwanCollectionsException thrown = assertThrows(
+                DiwanCollectionsException.class,
                 () -> EnumerableList.range(Integer.MIN_VALUE, Integer.MAX_VALUE));
 
-        assertEquals("Range from -2147483648 to 2147483647 has more than 2147483647 values.", thrown.getMessage());
+        assertEquals(
+                "diwan.collections.RANGE_TOO_LARGE: Range from -2147483648 to 2147483647 "
+                        + "has more than 2147483647 values.",
+                thrown.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.RANGE_TOO_LARGE, thrown.errorCode());
+        assertEquals(Map.of("from", Integer.MIN_VALUE, "to", Integer.MAX_VALUE), thrown.context());
     }
 
     @Test
-    void rangeThrowsWhenTheFullIntegerSpanCountsDown() {
-        IllegalArgumentException thrown = assertThrows(
-                IllegalArgumentException.class,
+    void rangeThrowsRangeTooLargeWhenTheFullIntegerSpanCountsDown() {
+        DiwanCollectionsException thrown = assertThrows(
+                DiwanCollectionsException.class,
                 () -> EnumerableList.range(Integer.MAX_VALUE, Integer.MIN_VALUE));
 
-        assertEquals("Range from 2147483647 to -2147483648 has more than 2147483647 values.", thrown.getMessage());
+        assertEquals(
+                "diwan.collections.RANGE_TOO_LARGE: Range from 2147483647 to -2147483648 "
+                        + "has more than 2147483647 values.",
+                thrown.getMessage());
+        assertEquals(DiwanCollectionsErrorCode.RANGE_TOO_LARGE, thrown.errorCode());
+        assertEquals(Map.of("from", Integer.MAX_VALUE, "to", Integer.MIN_VALUE), thrown.context());
     }
 
     @Test
@@ -246,5 +262,57 @@ class EnumerableListFactoryTest {
         EnumerableList<Integer> list = EnumerableList.range(3, 3);
 
         assertFalse(list.isEmpty());
+    }
+
+    @Test
+    void ofCopiesASourceThatIsChangedLater() {
+        List<String> source = new ArrayList<>(Arrays.asList("a", "b"));
+        EnumerableList<String> list = EnumerableList.of(source);
+
+        source.add("d");
+
+        assertEquals(Arrays.asList("a", "b"), list);
+    }
+
+    @Test
+    void ofReturnsAnEarlierResultUnchanged() {
+        EnumerableList<String> result = EnumerableList.of(Arrays.asList("a", "b"));
+
+        assertSame(result, EnumerableList.of(result));
+    }
+
+    @Test
+    void ofReturnsAMakeResultUnchanged() {
+        EnumerableList<Integer> result = EnumerableList.make(1, 2);
+
+        assertSame(result, EnumerableList.of(result));
+    }
+
+    @Test
+    void ofReturnsATimesResultUnchanged() {
+        EnumerableList<Integer> result = EnumerableList.times(2, i -> i);
+
+        assertSame(result, EnumerableList.of(result));
+    }
+
+    @Test
+    void ofReturnsARangeResultUnchanged() {
+        EnumerableList<Integer> result = EnumerableList.range(1, 2);
+
+        assertSame(result, EnumerableList.of(result));
+    }
+
+    @Test
+    void ofReturnsAnEmptyResultUnchanged() {
+        EnumerableList<String> result = EnumerableList.empty();
+
+        assertSame(result, EnumerableList.of(result));
+    }
+
+    @Test
+    void ofResultIsRandomAccess() {
+        EnumerableList<String> list = EnumerableList.of(new ArrayList<>(Arrays.asList("a", "b")));
+
+        assertTrue(list instanceof RandomAccess);
     }
 }

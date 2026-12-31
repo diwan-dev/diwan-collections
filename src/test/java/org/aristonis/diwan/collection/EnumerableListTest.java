@@ -1,3 +1,6 @@
+// --- about start ---
+// desc: Tests the read-only list: of, stream, count, isEmpty and the refused mutators.
+// --- about end ---
 package org.aristonis.diwan.collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,10 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.aristonis.diwan.collection.list.AbstractEnumerableList;
 import org.junit.jupiter.api.Test;
 
 class EnumerableListTest {
@@ -89,7 +94,11 @@ class EnumerableListTest {
         assertEquals(3, list.size());
         assertEquals(2, list.indexOf("c"));
         assertEquals(Map.of("a", "a", "b", "b", "c", "c"), list.toMap(e -> e));
-        assertEquals(Map.of(1, Arrays.asList("a", "b", "c")), list.groupBy(e -> 1));
+        Map<Integer, List<String>> expectedGroups = new LinkedHashMap<>();
+        expectedGroups.put(1, Arrays.asList("a", "b", "c"));
+        Object groups = list.groupBy(e -> 1);
+        assertEquals(expectedGroups, groups);
+        assertTrue(groups instanceof EnumerableMap);
         assertEquals(Set.of("a", "b", "c"), list.toSet());
     }
 
