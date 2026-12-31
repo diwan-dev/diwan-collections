@@ -20,7 +20,7 @@ Read this file first. Open a reference file only when the task matches its row.
 
 ## Steps
 
-1. Add the dependency `org.aristonis:diwan-collections:0.1.0` (Maven Central). Its only runtime dependency is `org.aristonis:diwan-contracts`, which Gradle and Maven bring in.
+1. Add the dependency `org.aristonis:diwan-collections:0.2.0` (Maven Central). Its only runtime dependency is `org.aristonis:diwan-contracts`, which Gradle and Maven bring in.
 2. Import each type from the package it lives in:
 
 | Package | Public types |

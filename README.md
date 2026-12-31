@@ -24,7 +24,7 @@ The public types sit in five packages:
 Gradle (Kotlin DSL):
 
 ```kotlin
-implementation("org.aristonis:diwan-collections:0.1.0")
+implementation("org.aristonis:diwan-collections:0.2.0")
 ```
 
 Maven:
@@ -33,7 +33,7 @@ Maven:
 <dependency>
   <groupId>org.aristonis</groupId>
   <artifactId>diwan-collections</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
